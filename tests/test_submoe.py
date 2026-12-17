@@ -11,6 +11,8 @@ from submoe.calibrator import (
     verify_zero_loss_permutation,
 )
 from submoe.gguf_splicer import GGUFReader, ZeroRequantRowSplicer
+from submoe.bench_cli import estimate_hit_rate
+from submoe.serve_cli import select_llama_profile
 from submoe.offload_engine import (
     HybridOffloadScheduler,
     LFRUCoActCache,
@@ -111,6 +113,18 @@ class TestSubMoESplice(unittest.TestCase):
             n_gpu_hits=6, n_cpu_misses=2, gpu_ms_per_expert=0.01, cpu_ms_per_expert=0.10, pcie_ms_per_expert=0.15
         )
         self.assertLess(hyb_ms, sync_ms)
+
+    def test_bench_hit_rate_anchors_and_serve_profiles(self):
+        self.assertAlmostEqual(estimate_hit_rate(16), 0.599, places=3)
+        self.assertAlmostEqual(estimate_hit_rate(28), 0.718, places=3)
+        self.assertAlmostEqual(estimate_hit_rate(35), 0.745, places=3)
+        p4 = select_llama_profile(4096, ctx=131072, enable_mtp=True)
+        self.assertIn("-cmoe", p4["flags"])
+        self.assertIn("-ctkd", p4["flags"])
+        self.assertEqual(p4["mtp_n_max"], 1)
+        p16 = select_llama_profile(16384, ctx=131072, enable_mtp=True)
+        self.assertNotIn("-cmoe", p16["flags"])
+        self.assertEqual(p16["mtp_n_max"], 3)
 
     @unittest.skipUnless(os.path.exists(LOCAL_UNSLOTH_GGUF), "Local Qwen4 GGUF not present")
     def test_real_gguf_zero_requant_row_splicing_bit_exact(self):

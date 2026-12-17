@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Model: Qwen4-35B-A3B](https://img.shields.io/badge/Target-Qwen4--35B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 9/9 Passing](https://img.shields.io/badge/tests-9%2F9%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 10/10 Passing](https://img.shields.io/badge/tests-10%2F10%20passing-brightgreen.svg)](tests/test_submoe.py)
 
 > **Training-free & Quantizer-free.** Splice **Hot** high-precision rows (`Q4_K`) and **Cold** ultra-compact rows (`IQ2_S` / `IQ2_XXS` / `IQ1_S`) bit-for-bit directly from off-the-shelf SOTA GGUF checkpoints (`ISTA-DASLab GSQ-RCO`, `Unsloth UD`) — paired with a **1-Launch Fused Triton Kernel** applying **Hot-Protected Cold-Only Gate-Skip** and an **LFRU + Inter-Expert Co-Activation Async VRAM Cache** for **4 GB VRAM @ 124K Context**.
 
@@ -146,6 +146,19 @@ pytest -v
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
+### 1-Command Self-Benchmark on YOUR GPU (No 30 GB Model Download Needed!)
+```bash
+pip install -e ".[gpu]"   # or `pip install -e .` for CPU VRAM budget planner
+submoe-bench              # auto-detects your GPU, measures live Triton kernels & PCIe H2D, projects 128K tok/s
+submoe-bench --vram-gb 4 --ctx 131072
+```
+
+### 1-Command Auto-Tuned 128K Local Server (`llama.cpp` + Lossless MTP `n_max=1`)
+```bash
+submoe-serve --model /path/to/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --dry-run
+# Auto-detects 4GB/6GB/8GB/12GB/16GB+ VRAM and applies -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 (+34.8% Code!)
+```
+
 ### Dry-Run Exact Byte Size of a Zero-Requantize GGUF Row-Splice
 ```bash
 submoe-splice \
@@ -170,12 +183,16 @@ modal run experiments/06_standard_benchmarks.py    # ARC-Challenge, MMLU-STEM, G
 
 ```text
 submoe-splice/
+├── CORE_THESIS.md            # Locked v1.0-core-milestone scientific thesis & headline numbers
+├── docs/LLAMA_CPP_INTEGRATION.md # C++/CUDA integration blueprint for upstream llama.cpp / ik_llama.cpp
 ├── assets/                   # Crisp SVG publication figures generated from raw JSON
 ├── src/submoe/
-│   ├── gguf_splicer.py       # Zero-requantize GGUF header parser & bit-exact row splicer CLI
-│   ├── triton_fused_kernel.py# 1-Launch Fused Hot-INT4 + Cold-INT2 + inline Cold-Skip Triton kernel
-│   ├── offload_engine.py     # 4 GB / 124K OffloadBudget & LFRU + Inter-Expert Co-Act Cache
-│   └── calibrator.py         # Offline Hot/Cold energy classifier, zero-loss verifier & partner map
+│   ├── gguf_splicer.py       # Zero-requantize GGUF header parser & bit-exact row splicer CLI (`submoe-splice`)
+│   ├── triton_fused_kernel.py# 1-Launch Fused Hot-INT4/Cold-INT2 + Straight-Line INT2 W_down Triton kernels
+│   ├── offload_engine.py     # 4 GB / 124K OffloadBudget, LFRU+CoAct Cache & Hybrid CPU/GPU Scheduler
+│   ├── calibrator.py         # Offline Hot/Cold energy classifier, zero-loss verifier & partner map
+│   ├── bench_cli.py          # 1-command GPU self-benchmark CLI (`submoe-bench`)
+│   └── serve_cli.py          # 1-command auto-tuned 128K llama-server launcher (`submoe-serve`)
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..06)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json

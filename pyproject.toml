@@ -27,6 +27,8 @@ dev = [
 
 [project.scripts]
 submoe-splice = "submoe.gguf_splicer:main"
+submoe-bench = "submoe.bench_cli:main"
+submoe-serve = "submoe.serve_cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
