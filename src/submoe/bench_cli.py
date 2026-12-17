@@ -104,10 +104,14 @@ def run_cuda_triton_bench(iters: int = 200) -> Optional[Dict[str, float]]:
         torch.cuda.synchronize()
         return e0.elapsed_time(e1) * 1000.0 / iters
 
-    t_fp16_gu = time_us(lambda: F.silu(torch.bmm(wg, x.unsqueeze(-1)).squeeze(-1)) * torch.bmm(wu, x.unsqueeze(-1)).squeeze(-1))
-    t_fused_gu = time_us(lambda: fused_spliced_swiglu(x, hot_w, cold_w, tau=tau))
-    t_fp16_full = time_us(lambda: torch.bmm(wd, (F.silu(torch.bmm(wg, x.unsqueeze(-1)).squeeze(-1)) * torch.bmm(wu, x.unsqueeze(-1)).squeeze(-1)).unsqueeze(-1)).squeeze(-1))
-    t_v2_full = time_us(lambda: fused_spliced_full_mlp(x, hot_w, cold_w, wd_col, tau=tau, mode="straight_line_int2"))
+    try:
+        t_fp16_gu = time_us(lambda: F.silu(torch.bmm(wg, x.unsqueeze(-1)).squeeze(-1)) * torch.bmm(wu, x.unsqueeze(-1)).squeeze(-1))
+        t_fused_gu = time_us(lambda: fused_spliced_swiglu(x, hot_w, cold_w, tau=tau))
+        t_fp16_full = time_us(lambda: torch.bmm(wd, (F.silu(torch.bmm(wg, x.unsqueeze(-1)).squeeze(-1)) * torch.bmm(wu, x.unsqueeze(-1)).squeeze(-1)).unsqueeze(-1)).squeeze(-1))
+        t_v2_full = time_us(lambda: fused_spliced_full_mlp(x, hot_w, cold_w, wd_col, tau=tau, mode="straight_line_int2"))
+    except Exception as exc:
+        print(f"[WARN] Triton JIT unavailable ({type(exc).__name__}: install `python3-dev` or use a uv-managed Python with Python.h). Falling back to hardware budget planner.")
+        return None
 
     # Measure real Pinned RAM -> GPU PCIe H2D bandwidth for 1 A3 expert (~1.13 MB)
     exp_bytes = int(3 * D * N_ALL * 2.88 / 8)

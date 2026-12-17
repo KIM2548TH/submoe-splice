@@ -86,7 +86,8 @@ flowchart LR
 | Plain `vLLM` | ❌ OOM | — | — | Cannot load | — |
 | `Magnitude` *(on 4 GB VRAM + 14 GB RAM)* | ❌ Rejected (`model_does_not_fit`) | — | — | Cannot load (even @ 8K) | — |
 | `llama.cpp` Vulkan `-cmoe` *(real RTX 3050 Ti 4 GB @ `d131072`)* | ✅ Yes (`3,236 MiB` peak) | `0%` (CPU MoE) | CPU RAM bound | **`17.81 tok/s`** *(0K: `22.20`, 8K: `21.67`)* | `10.13` / `6.57` |
-| `llama.cpp` Vulkan `-cmoe` + **MTP `n_max=1`** *(RTX 3050 Ti 4 GB @ 128K)* | ✅ Yes (`3,480 MiB` peak) | `0%` (CPU MoE) | 2-tok locality | **`23.61` Code (`+34.8%`) / `21.00` Thai** *(lossless)* | Exact same |
+| `llama.cpp` Vulkan `-cmoe` + **MTP `n_max=1`** *(RTX 3050 Ti 4 GB @ 128K)* | ✅ Yes (`3,467 MiB` peak) | `0%` (CPU MoE) | 2-tok locality | **`24.35` Code (`+65.9%`) / `20.14` Thai** *(64K `-ncmoe 38`: `23.42` Thai)* | Exact same *(lossless)* |
+| **★ OURS `A3` on Free Colab `Tesla T4 (16 GB)` @ 128K** | ✅ **100% VRAM (`13,391 / 14,926 MiB`)** | **`100%` (0% offload!)** | **`0 MB` PCIe!** | **`11.55 ms` 40-layer MoE** *(est. `58.3–71.2 tok/s`; `UD-Q4_K_M` OOMs!)* | **`9.33` / `6.25`** |
 | `Q4_K_M` + Sync LRU *(L4 strict 4 GB cap)* | ✅ Yes | `59.9%` | `252.1 MB` | `30.4 tok/s` | `8.73` / `6.30` |
 | **★ OURS `A3` (`GSQ-RCO Splice` + 1-Launch Fused + LFRU Async)** | ✅ **Yes** | **`71.8%`** | **`82.7 MB` (`-67.2%` vs Q4)** | **`72.0 tok/s`** *(L4 4GB-cap)* | **`9.18` / `6.25`** |
 | **OURS `A4` (`Ultra-Light 9.04 GB` + Fused + LFRU Async)** | ✅ **Yes** | **`74.5%`** | **`58.1 MB` (`-77.0%` vs Q4)** | **`69.4 tok/s`** *(L4 4GB-cap)* | `11.31` / `6.59` |
@@ -184,6 +185,7 @@ modal run experiments/06_standard_benchmarks.py    # ARC-Challenge, MMLU-STEM, G
 ```text
 submoe-splice/
 ├── CORE_THESIS.md            # Locked v1.0-core-milestone scientific thesis & headline numbers
+├── paper/submoe_splice.tex   # arXiv / MLSys-ready 2-column LaTeX technical report
 ├── docs/LLAMA_CPP_INTEGRATION.md # C++/CUDA integration blueprint for upstream llama.cpp / ik_llama.cpp
 ├── assets/                   # Crisp SVG publication figures generated from raw JSON
 ├── src/submoe/

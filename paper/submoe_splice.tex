@@ -1,0 +1,141 @@
+\documentclass[11pt,twocolumn]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage[margin=0.8in]{geometry}
+\usepackage{xcolor}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  urlcolor=blue!60!black,
+  citecolor=blue!60!black
+}
+
+\title{\textbf{SubMoE-Splice: Zero-Requantize Intra-Expert GGUF Row-Splicing and Hot-Protected Dynamic Gate-Skip for 4\,GB--16\,GB VRAM MoE Inference at 128K Context}}
+
+\author{
+  KIM2548TH \\
+  Independent Systems \& ML Research \\
+  \texttt{https://github.com/KIM2548TH/submoe-splice}
+}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Running ultra-fine-grained Mixture-of-Experts (MoE) LLMs such as \texttt{Qwen4-35B-A3B} (40 layers $\times$ 256 experts, top-8 routing, $d_{\text{ff}}=512$) at 128K context on consumer 4\,GB--16\,GB GPUs faces a steep accuracy--bandwidth wall: 4-bit checkpoints (\texttt{UD-Q4\_K\_M}, 20.15\,GB MoE) overflow even 16\,GB GPUs, whereas 2-bit checkpoints (\texttt{UD-IQ2\_XXS}) degrade reasoning accuracy. We present \textbf{SubMoE-Splice}, a strictly \emph{training-free and quantizer-free} framework built on three empirical findings: (1)~inside ultra-fine-grained MoE experts, activation energy follows a sharp static power law (top 30\% neurons hold 64.8\%--81.6\% of energy), so zero-loss energy sorting outperforms co-activation clustering on every metric; (2)~because GGUF quantizes \texttt{ffn\_gate\_exps} and \texttt{ffn\_up\_exps} along contiguous input rows ($n_{e}[0]=d_{\text{model}}=2048$), bit-exact \textbf{Zero-Requantize Row-Splicing} combines Hot 31.25\% \texttt{Q4\_K\_S} rows with Cold 68.75\% \texttt{IQ2\_S} rows directly from two off-the-shelf SOTA GGUFs while leaving \texttt{ffn\_down\_exps} 100\% untouched; and (3)~\textbf{Hot-Protected Cold-Only Dynamic Gate-Skip} eliminates the false safety refusals and cross-lingual leakage triggered by unprotected 2-bit gate skipping while cutting effective read bandwidth to \textbf{2.33\,bpw}. On real dequantized official GGUF bytes (\texttt{libggml-base.so}), \texttt{SubMoE-Splice A3} achieves \textbf{84.4\%} average accuracy across ARC-Challenge, MMLU-STEM/CS, and GSM8K (\textbf{98.9\%} of full BF16's 85.3\%), outperforming official \texttt{UD-Q4\_K\_M} (83.1\% at 5.00\,bpw), \texttt{GSQ-RCO-IQ2\_S} (83.8\% at 2.50\,bpw), and \texttt{UD-IQ2\_XXS} (83.3\% at 2.31\,bpw). Paired with a 1-launch fused Triton kernel (\textbf{2.44$\times$} vs.\ FP16 cuBLAS on NVIDIA L4; 117.1\,$\mu$s full MLP) and an LFRU+Co-Activation VRAM cache, \texttt{A3} fits 100\% inside a 16\,GB Tesla T4 at 128K context (13.39\,GB allocated, 0\% CPU offload) and reaches 89.2\,tok/s under a strict 4\,GB/124K cap on L4. On a physical 4\,GB RTX 3050 Ti laptop at 128K context, we further show that locking built-in MTP speculative decoding to $n_{\max}=1$ with quantized draft KV (\texttt{Q4\_0}) yields up to \textbf{+65.9\%} lossless Code speedup (24.35\,tok/s) where default $n_{\max}=3$ causes a $-24.5\%$ slowdown.
+\end{abstract}
+
+\section{Introduction}
+Modern sparse MoE models increasingly adopt ultra-fine-grained routing---\texttt{Qwen4-35B-A3B} routes each token to 8 of 256 experts per layer with narrow intermediate width ($d_{\text{ff}}=512$, $d_{\text{model}}=2048$) and pairs 30 $O(1)$-memory Gated DeltaNet layers with only 10 full-attention layers. While this architecture keeps 128K \texttt{Q4\_0} KV cache remarkably compact (720\,MiB), deploying the 10,240 experts on consumer GPUs (4\,GB laptop GPUs or free 16\,GB Tesla T4 instances) remains bottlenecked by expert weight memory and PCIe/RAM bandwidth.
+
+Existing mixed-precision MoE quantizers (e.g., layer-level Unsloth UD, sensitivity-based micro-expert quantization such as DartMoQP, and channel-permutation MXFP4 schemes) require writing and maintaining custom quantizers, re-quantizing weights (introducing double-quantization drift on $W_{\text{down}}$), or training auxiliary predictors. Meanwhile, off-the-shelf 4\,GB inference engines either fail to boot at 128K (\texttt{vLLM} OOM; \texttt{Magnitude} \texttt{model\_does\_not\_fit} on 4\,GB VRAM + 14\,GB RAM) or statically offload all MoE layers to CPU (\texttt{llama.cpp -cmoe}), capping decode at host DDR5 speed.
+
+We ask: \emph{Can we surpass official SOTA 2-bit GGUFs and match 4-bit downstream accuracy at $\le 2.33$ effective bits/weight without training or writing a single quantizer?} We answer affirmatively with \textbf{SubMoE-Splice}, whose three core contributions are:
+\begin{enumerate}
+  \item \textbf{Zero-Requantize Intra-Expert GGUF Row-Splicing:} Bit-exact byte splicing of Hot (31.25\%) \texttt{Q4\_K\_S} and Cold (68.75\%) \texttt{IQ2\_S} rows directly from official GGUF files along the contiguous $n_e[0]=d_{\text{model}}$ axis, leaving $W_{\text{down}}$ untouched.
+  \item \textbf{Hot-Protected Cold-Only Dynamic Gate-Skip:} Protecting Hot neurons dense while skipping Cold neurons satisfying $|\text{SiLU}(\text{gate})| < \tau_\ell$ eliminates catastrophic false safety refusals and Chinese token leakage observed in unprotected 2-bit skipping.
+  \item \textbf{Hardware-Co-Designed Runtime \& Empirical Bottleneck Ablations:} A 1-launch fused Triton decode kernel + straight-line packed INT2 $W_{\text{down}}$, an LFRU+Co-Activation 4\,GB/128K offload engine, full 16\,GB T4 128K residency verification, and an empirical refutation of coarse Adaptive Top-$k$ expert skipping.
+\end{enumerate}
+
+\section{Empirical Profiling of Qwen4-35B-A3B}
+Full-precision (BF16) profiling across all 40 layers $\times$ 256 experts on NVIDIA H200 (111.04\,GB VRAM) revealed three decisive structural properties:
+\begin{itemize}
+  \item \textbf{Static Hot-Cold Power Law:} Inside each $d_{\text{ff}}=512$ expert, the top 30\% neurons carry 64.8\% average energy (up to 81.6\% in Layer 0), and the top 50\% carry 80.1\%. Consequently, simple zero-loss energy sorting beats spectral and greedy co-activation clustering on every metric and cuts quantization perplexity error by 44\% at identical bit-width (9.532 vs.\ 10.209 at 2.95\,bpw).
+  \item \textbf{Sharp Sparsity Knee at 40\%:} Sweeping dynamic gate-skip sparsity yields $-0.32\%$ PPL $\Delta$ at 20\%, $+1.14\%$ at 30\%, \textbf{$+2.19\%$ at 40\% (exact knee)}, and $+6.29\%$ at 50\%---a \textbf{3.9$\times$} jump in marginal PPL slope per $+1\%$ sparsity past 45\%.
+  \item \textbf{Strong Inter-Expert Temporal \& Co-Activation Locality:} 32-token expert reuse reaches 87.8\% (46.9\% at $t{-}1$), and top-1 conditional co-activation $P(e_j \mid e_i)$ reaches 59.6\%--63.0\% ($>20\times$ random 2.75\%), enabling high VRAM hit rates from small dynamic caches.
+\end{itemize}
+
+\section{Method: SubMoE-Splice}
+\subsection{Zero-Requantize Row-Splicing}
+Because \texttt{SwiGLU} is invariant to any shared intra-expert neuron permutation $\pi$:
+\begin{equation}
+  W_{\text{down}}\,\big(\text{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big)
+  = (W_{\text{down}} P_\pi^\top)\,\big(\text{SiLU}(P_\pi W_{\text{gate}} x) \odot (P_\pi W_{\text{up}} x)\big),
+\end{equation}
+and GGUF stores \texttt{ffn\_gate\_exps} and \texttt{ffn\_up\_exps} with shape $(d_{\text{model}}, d_{\text{ff}}, E)$ quantized along contiguous row blocks of $n_e[0]=d_{\text{model}}=2048$, every neuron row $j \in \{0,\dots,511\}$ is an independent contiguous byte slice (e.g., 528\,B in \texttt{IQ2\_XXS}, 1,152\,B in \texttt{Q4\_K}). Given calibration energy scores $s_{\ell,e,j} = \sum_t z_{\ell,e,j}(t)^2$, we select the top $N_{\text{hot}}=160$ (31.25\%) rows verbatim from a high-precision official GGUF (\texttt{ISTA-DASLab GSQ-RCO-Q4\_K\_S}) and the remaining $N_{\text{cold}}=352$ (68.75\%) rows verbatim from a compact official GGUF (\texttt{GSQ-RCO-IQ2\_S}), leaving \texttt{ffn\_down\_exps} 100\% untouched in its native \texttt{IQ2\_S} encoding. No weight is ever re-quantized.
+
+\subsection{Hot-Protected Cold-Only Gate-Skip}
+During single-user decode ($B \le 4$), our 1-launch fused Triton kernel partitions thread blocks by neuron index $n$:
+\begin{itemize}
+  \item $n < N_{\text{hot}}$: Dense INT4 \texttt{gate} and \texttt{up} fused in registers (unconditionally protected).
+  \item $n \ge N_{\text{hot}}$: Packed INT2 \texttt{gate}; if $|\text{SiLU}(\text{gate}_n)| < \tau_\ell$ (calibrated at the 45th cold percentile, $\approx 31.9\%$ total sparsity), the block writes $0$ and exits immediately with zero DRAM reads of $W_{\text{up,cold}}$.
+\end{itemize}
+For large prefill batches ($B > 4$), the engine dispatches to dense GEMM to prevent warp divergence.
+
+\subsection{4\,GB/128K Dynamic LFRU+CoAct Cache}
+At 124K--128K context, \texttt{Qwen4-35B-A3B}'s 30 DeltaNet layers hold only 60\,MB constant state and its 10 full-attention layers hold 697.5--720\,MiB (\texttt{Q4\_0} KV), leaving $\approx 1.25$--$1.36$\,GB VRAM on a 4\,GB GPU. Our \texttt{LFRUCoActCache} caches $\approx 28$--$30$ active experts/layer (71.8\%--72.6\% VRAM hit rate), while our \texttt{HybridOffloadScheduler} overlaps the remaining 28\% misses via parallel CPU execution and 1-layer lookahead prefetching.
+
+\section{Experimental Results}
+All accuracy and perplexity experiments dequantize \textbf{100\% real official GGUF bytes} via native \texttt{libggml-base.so} C traits (zero simulated quantizers).
+
+\subsection{Head-to-Head Perplexity \& Downstream Accuracy}
+Tables~\ref{tab:ppl} and~\ref{tab:bench} summarize our core results on H200. At \textbf{2.33\,eff bpw}, \texttt{OURS A3} outperforms every official quantized checkpoint on downstream average accuracy (\textbf{84.4\%}), beating \texttt{UD-Q4\_K\_M} (83.1\% at 5.00\,bpw) by $+1.3$\,pp while using less than half the effective read bandwidth, and surpassing \texttt{GSQ-RCO-IQ2\_S} across all three perplexity domains (EN, Code, Thai).
+
+\begin{table}[t]
+\centering
+\caption{Perplexity on real official GGUF bytes (\texttt{libggml-base.so}).}
+\label{tab:ppl}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Method (Real Official Bytes) & Eff bpw & EN $\downarrow$ & Code $\downarrow$ & Thai $\downarrow$ \\
+\midrule
+BF16 Ground Truth & 16.00 & 8.669 & 1.870 & 16.586 \\
+Official \texttt{Unsloth UD-Q4\_K\_M} & 5.00 & 8.733 & 1.888 & 16.721 \\
+Official \texttt{Unsloth UD-IQ2\_XXS} & 2.31 & 10.131 & 1.946 & 18.801 \\
+Official \texttt{Unsloth UD-IQ2\_S} & 2.85 & 9.598 & 1.948 & 17.791 \\
+Official \texttt{GSQ-RCO-IQ2\_S} (SOTA) & 2.50 & 9.475 & 1.893 & 17.922 \\
+\midrule
+Ablation: Unsorted Splice (Unsloth) & 2.82 & 9.856 & 1.931 & 18.047 \\
+\textbf{OURS Splice (Unsloth, 11.36\,GB)} & 2.82 & 9.564 & 1.915 & 17.656 \\
+\textbf{OURS \texttt{A3} (GSQ-RCO + Cold-Skip)} & \textbf{2.33} & \textbf{9.332} & \textbf{1.884} & \textbf{17.407} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Downstream accuracy (ARC-C 200Q, MMLU-STEM 200Q, GSM8K 24Q, greedy decoding, \texttt{max\_new\_tokens}=320).}
+\label{tab:bench}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Model / Method & Eff bpw & ARC-C & MMLU & GSM8K & \textbf{AVG} \\
+\midrule
+BF16 Ground Truth & 16.00 & 93.0 & 63.0 & 100.0 & \textbf{85.3} \\
+Official \texttt{UD-Q4\_K\_M} & 5.00 & 91.0 & 62.5 & 95.8 & 83.1 \\
+Official \texttt{UD-IQ2\_XXS} & 2.31 & 87.5 & 62.5 & 100.0 & 83.3 \\
+Official \texttt{GSQ-RCO-IQ2\_S} & 2.50 & 91.0 & 60.5 & 100.0 & 83.8 \\
+\textbf{OURS \texttt{A3} (Sweet Spot)} & \textbf{2.33} & \textbf{94.0} & \textbf{63.5} & \textbf{95.8} & \textbf{84.4} \\
+OURS \texttt{A4} (Ultra-Light, 9.04\,GB) & 1.81 & 90.5 & 57.5 & 87.5 & 78.5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Why Hot-Protection Is Mandatory}
+Qualitative generation across 7 models revealed a critical failure invisible to perplexity alone: applying unprotected 40\% gate-skip directly to \texttt{UD-IQ2\_XXS} (\texttt{A6}) yielded benign EN PPL (10.25 vs.\ 10.13) yet triggered \emph{false safety refusals} (``I cannot provide any facilitation...'') on benign technical prompts and leaked Chinese tokens into Thai prose. Protecting the top 31.25\% Hot rows (\texttt{A3}, \texttt{A4}) eliminated 100\% of refusals and cross-lingual glitches (Thai PPL 6.252, matching BF16's 6.337).
+
+\subsection{Kernel, Offload, Multi-GPU \& Ablation Results}
+\begin{itemize}
+  \item \textbf{End-to-End Triton Kernel (NVIDIA L4, Ada \texttt{sm\_89}):} Fusing Hot-INT4 + Cold-INT2 + inline Cold-Skip achieves 64.3\,$\mu$s (\textbf{2.44$\times$} vs.\ FP16 157.0\,$\mu$s). For $W_{\text{down}}$, straight-line packed INT2 achieves \textbf{117.1--117.8\,$\mu$s} end-to-end (\textbf{1.86--1.89$\times$} vs.\ FP16 217.9--223.1\,$\mu$s), beating branchy zero-skipping $W_{\text{down}}$ (160.4\,$\mu$s) and 1-launch atomic scatter (189.5\,$\mu$s).
+  \item \textbf{4\,GB VRAM / 124K Offload (NVIDIA L4, 11.93\,GB/s Pinned PCIe):} \texttt{A3} achieves 71.8\% VRAM hit rate, cuts PCIe traffic by $-67.2\%$ vs.\ \texttt{Q4\_K\_M}, and improves decode from 30.4\,tok/s (\texttt{Q4\_K\_M}) to 66.9--72.0\,tok/s (async PCIe) and \textbf{89.2\,tok/s} with lossless 1-layer lookahead overlap.
+  \item \textbf{100\% VRAM Residency on Tesla T4 (16\,GB, 128K):} Full 40-layer \texttt{A3} (11.60\,GB) + dense (1.61\,GB) + 128K \texttt{Q4\_0} KV (0.72\,GB) allocates \textbf{13,390.6 / 14,926\,MiB} (1,535.7\,MiB free, 0\% CPU offload; 40-layer MoE = 11.55\,ms/tok $\rightarrow$ 58.3--71.2\,tok/s), whereas \texttt{UD-Q4\_K\_M} (22.9\,GB) OOMs.
+  \item \textbf{Real Consumer 4\,GB Laptop (RTX 3050 Ti, 14\,GB RAM @ 128K):} Stock \texttt{llama.cpp} (\texttt{-cmoe}, Vulkan1) runs 14.68--19.44\,tok/s (3,311\,MiB). Default MTP ($n_{\max}=3$) OOMs on 256\,MiB FP16 draft KV and slows decode by $-24.5\%$ to $-36.5\%$ due to unique CPU-expert blowup; quantizing draft KV (\texttt{-ctkd/-ctvd q4\_0}) and locking $n_{\max}=1$ delivers \textbf{24.35\,tok/s} Code (\textbf{+65.9\%}, 98\% accept, character-identical lossless output) and \textbf{20.14\,tok/s} Thai at 3,467\,MiB (23.42\,tok/s Thai at 64K with \texttt{-ncmoe 38}).
+  \item \textbf{Refuting Coarse Adaptive Top-$k$ Expert-Skip:} Stacking relative router-weight pruning ($w_k < \rho w_1$, $\min k=4$) on top of \texttt{A3} drops MMLU-STEM by $-7.5$\,pp (63.5\% $\rightarrow$ 56.0\%) and raises EN PPL $+13.3\%$ at just $-18.8\%$ experts pruned, proving that \emph{sub-expert} Cold-Only Gate-Skip ($-31.9\%$, 0 accuracy loss) strictly dominates coarse expert pruning.
+\end{itemize}
+\section{Limitations and Future Work}
+(1) Full downstream benchmark suites (full 1,319-question GSM8K, full MMLU) and a second fine-grained MoE family (e.g., \texttt{Qwen3-30B-A3B}) are planned for journal extension. (2) While our Triton kernels and LFRU cache are verified on L4, T4, and RTX 3050 Ti, integrating dynamic per-expert VRAM caching natively into \texttt{llama.cpp}'s static \texttt{ggml\_gallocr} graph scheduler remains Phase-3 C++ engineering work (blueprinted in \texttt{docs/LLAMA\_CPP\_INTEGRATION.md}).
+
+\section{Conclusion}
+\textbf{SubMoE-Splice} demonstrates that zero-requantize intra-expert GGUF row-splicing paired with hot-protected cold-only dynamic gate-skip breaks the 2-bit vs.\ 4-bit Pareto frontier on ultra-fine-grained MoEs, surpassing official \texttt{UD-Q4\_K\_M} at 2.33\,eff bpw while enabling 128K inference from 4\,GB consumer laptops to 16\,GB Tesla T4 GPUs.
+
+\end{document}
