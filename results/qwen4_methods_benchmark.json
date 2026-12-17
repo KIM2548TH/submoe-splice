@@ -1,0 +1,1063 @@
+{
+  "meta": {
+    "model_id": "Qwen/Qwen4-35B-A3B",
+    "gpu": "NVIDIA H200",
+    "total_runtime_sec": 602.1,
+    "group_size": 32,
+    "bpw_map": {
+      "16.0": 16.0,
+      "4.0": 4.5,
+      "3.0": 3.4,
+      "2.0": 2.25,
+      "1.58": 1.68
+    }
+  },
+  "method_results": [
+    {
+      "id": "M0",
+      "name": "BF16 Full Precision (Ground Truth)",
+      "stored_bpw": 16.0,
+      "eff_read_bpw": 16.0,
+      "moe_total_gb": 64.42,
+      "active_mb_per_tok": 2013.3,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 8.6691,
+        "code": 1.959,
+        "thai": 15.7453
+      },
+      "en_delta_vs_bf16_pct": 0.0
+    },
+    {
+      "id": "M1",
+      "name": "Uniform Q4 (Baseline 4-bit)",
+      "hot_bits": 4.0,
+      "cold_bits": 4.0,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 4.5,
+      "eff_read_bpw": 4.5,
+      "moe_total_gb": 18.12,
+      "active_mb_per_tok": 566.2,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 8.7068,
+        "code": 1.9996,
+        "thai": 16.6488
+      },
+      "en_delta_vs_bf16_pct": 0.43
+    },
+    {
+      "id": "M10",
+      "name": "Uniform Q4 + Gate-Skip 40%",
+      "hot_bits": 4.0,
+      "cold_bits": 4.0,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 4.5,
+      "eff_read_bpw": 3.299,
+      "moe_total_gb": 18.12,
+      "active_mb_per_tok": 415.1,
+      "actual_sparsity_pct": 40.0,
+      "ppl": {
+        "en": 8.9399,
+        "code": 2.0141,
+        "thai": 17.4614
+      },
+      "en_delta_vs_bf16_pct": 3.12
+    },
+    {
+      "id": "M2",
+      "name": "Uniform Q3 (Baseline 3-bit)",
+      "hot_bits": 3.0,
+      "cold_bits": 3.0,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 3.4,
+      "eff_read_bpw": 3.4,
+      "moe_total_gb": 13.69,
+      "active_mb_per_tok": 427.8,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.1572,
+        "code": 2.0089,
+        "thai": 16.9157
+      },
+      "en_delta_vs_bf16_pct": 5.63
+    },
+    {
+      "id": "M3",
+      "name": "Uniform Q2 (IQ2_XXS-tier Baseline)",
+      "hot_bits": 2.0,
+      "cold_bits": 2.0,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 2.25,
+      "eff_read_bpw": 2.25,
+      "moe_total_gb": 9.06,
+      "active_mb_per_tok": 283.1,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 10.7708,
+        "code": 2.1228,
+        "thai": 20.7845
+      },
+      "en_delta_vs_bf16_pct": 24.24
+    },
+    {
+      "id": "M11",
+      "name": "Uniform Q2 + Gate-Skip 40%",
+      "hot_bits": 2.0,
+      "cold_bits": 2.0,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 2.25,
+      "eff_read_bpw": 1.62,
+      "moe_total_gb": 9.06,
+      "active_mb_per_tok": 203.8,
+      "actual_sparsity_pct": 42.0,
+      "ppl": {
+        "en": 11.0145,
+        "code": 2.1104,
+        "thai": 21.1436
+      },
+      "en_delta_vs_bf16_pct": 27.05
+    },
+    {
+      "id": "M4",
+      "name": "Uniform Q1.58 Ternary (IQ1_S-tier)",
+      "hot_bits": 1.58,
+      "cold_bits": 1.58,
+      "k_hot": 512,
+      "freq_sorted": false,
+      "stored_bpw": 1.68,
+      "eff_read_bpw": 1.68,
+      "moe_total_gb": 6.76,
+      "active_mb_per_tok": 211.4,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 15.7509,
+        "code": 2.5535,
+        "thai": 67.1733
+      },
+      "en_delta_vs_bf16_pct": 81.69
+    },
+    {
+      "id": "M5",
+      "name": "Ablation: UNSORTED 31% Q4 + 69% Q2",
+      "hot_bits": 4.0,
+      "cold_bits": 2.0,
+      "k_hot": 160,
+      "freq_sorted": false,
+      "stored_bpw": 2.953,
+      "eff_read_bpw": 2.953,
+      "moe_total_gb": 11.89,
+      "active_mb_per_tok": 371.6,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 10.2085,
+        "code": 2.0736,
+        "thai": 18.548
+      },
+      "en_delta_vs_bf16_pct": 17.76
+    },
+    {
+      "id": "M6",
+      "name": "OURS: Freq-Sorted 50% Q4 + 50% Q2",
+      "hot_bits": 4.0,
+      "cold_bits": 2.0,
+      "k_hot": 256,
+      "freq_sorted": true,
+      "stored_bpw": 3.375,
+      "eff_read_bpw": 3.375,
+      "moe_total_gb": 13.59,
+      "active_mb_per_tok": 424.7,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.4272,
+        "code": 1.9901,
+        "thai": 16.7139
+      },
+      "en_delta_vs_bf16_pct": 8.74
+    },
+    {
+      "id": "M7",
+      "name": "OURS: Freq-Sorted 31% Q4 + 69% Q2",
+      "hot_bits": 4.0,
+      "cold_bits": 2.0,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.953,
+      "eff_read_bpw": 2.953,
+      "moe_total_gb": 11.89,
+      "active_mb_per_tok": 371.6,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.5317,
+        "code": 1.9859,
+        "thai": 16.8324
+      },
+      "en_delta_vs_bf16_pct": 9.95
+    },
+    {
+      "id": "M12",
+      "name": "OURS COMBO: Freq 31%Q4+69%Q2 + Gate-Skip 40%",
+      "hot_bits": 4.0,
+      "cold_bits": 2.0,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.953,
+      "eff_read_bpw": 2.142,
+      "moe_total_gb": 11.89,
+      "active_mb_per_tok": 269.5,
+      "actual_sparsity_pct": 41.2,
+      "ppl": {
+        "en": 10.0147,
+        "code": 2.0022,
+        "thai": 17.2893
+      },
+      "en_delta_vs_bf16_pct": 15.52
+    },
+    {
+      "id": "M14",
+      "name": "OURS HOT-PROTECT: Freq 31%Q4+69%Q2 + Cold-Only Skip",
+      "hot_bits": 4.0,
+      "cold_bits": 2.0,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.953,
+      "eff_read_bpw": 2.46,
+      "moe_total_gb": 11.89,
+      "active_mb_per_tok": 309.5,
+      "actual_sparsity_pct": 32.9,
+      "ppl": {
+        "en": 9.8935,
+        "code": 1.9842,
+        "thai": 17.3754
+      },
+      "en_delta_vs_bf16_pct": 14.12
+    },
+    {
+      "id": "M8",
+      "name": "OURS: Freq-Sorted 31% Q4 + 69% Q1.58",
+      "hot_bits": 4.0,
+      "cold_bits": 1.58,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.561,
+      "eff_read_bpw": 2.561,
+      "moe_total_gb": 10.31,
+      "active_mb_per_tok": 322.3,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 11.2271,
+        "code": 1.9729,
+        "thai": 17.2624
+      },
+      "en_delta_vs_bf16_pct": 29.51
+    },
+    {
+      "id": "M13",
+      "name": "OURS COMBO: Freq 31%Q4+69%Q1.58 + Gate-Skip 40%",
+      "hot_bits": 4.0,
+      "cold_bits": 1.58,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.561,
+      "eff_read_bpw": 1.82,
+      "moe_total_gb": 10.31,
+      "active_mb_per_tok": 229.1,
+      "actual_sparsity_pct": 43.4,
+      "ppl": {
+        "en": 11.4495,
+        "code": 1.9964,
+        "thai": 17.4275
+      },
+      "en_delta_vs_bf16_pct": 32.07
+    },
+    {
+      "id": "M15",
+      "name": "OURS HOT-PROTECT: Freq 31%Q4+69%Q1.58 + Cold-Only Skip",
+      "hot_bits": 4.0,
+      "cold_bits": 1.58,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 2.561,
+      "eff_read_bpw": 2.167,
+      "moe_total_gb": 10.31,
+      "active_mb_per_tok": 272.7,
+      "actual_sparsity_pct": 35.2,
+      "ppl": {
+        "en": 11.4033,
+        "code": 1.9855,
+        "thai": 17.2753
+      },
+      "en_delta_vs_bf16_pct": 31.54
+    },
+    {
+      "id": "M9",
+      "name": "OURS Ultra-Small: Freq-Sorted 31% Q2 + 69% Q1.58",
+      "hot_bits": 2.0,
+      "cold_bits": 1.58,
+      "k_hot": 160,
+      "freq_sorted": true,
+      "stored_bpw": 1.858,
+      "eff_read_bpw": 1.858,
+      "moe_total_gb": 7.48,
+      "active_mb_per_tok": 233.8,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 12.5905,
+        "code": 2.1197,
+        "thai": 19.8674
+      },
+      "en_delta_vs_bf16_pct": 45.23
+    }
+  ],
+  "offload_sim_results": {
+    "4GB_GPU (RTX 3050 Ti, ~1.3GB MoE cache)": {
+      "en": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 18,
+          "vram_hit_rate_pct": 61.2,
+          "pcie_mb_per_tok": 219.4,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 25.4
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 36,
+          "vram_hit_rate_pct": 75.4,
+          "pcie_mb_per_tok": 69.7,
+          "vs_q4_pcie_pct": -68.2,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 48.3
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 69.8,
+          "pcie_mb_per_tok": 112.3,
+          "vs_q4_pcie_pct": -48.8,
+          "vs_q2_pcie_pct": 61.1,
+          "est_decode_tps": 38.4
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 69.8,
+          "pcie_mb_per_tok": 82.4,
+          "vs_q4_pcie_pct": -62.5,
+          "vs_q2_pcie_pct": 18.1,
+          "est_decode_tps": 44.9
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 84.6,
+          "pcie_mb_per_tok": 150.5,
+          "vs_q4_pcie_pct": -31.4,
+          "vs_q2_pcie_pct": 116.0,
+          "est_decode_tps": 32.4
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 32,
+          "vram_hit_rate_pct": 73.1,
+          "pcie_mb_per_tok": 86.6,
+          "vs_q4_pcie_pct": -60.5,
+          "vs_q2_pcie_pct": 24.3,
+          "est_decode_tps": 43.8
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 84.6,
+          "pcie_mb_per_tok": 119.3,
+          "vs_q4_pcie_pct": -45.6,
+          "vs_q2_pcie_pct": 71.2,
+          "est_decode_tps": 37.2
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 71.4,
+          "pcie_mb_per_tok": 78.0,
+          "vs_q4_pcie_pct": -64.5,
+          "vs_q2_pcie_pct": 11.9,
+          "est_decode_tps": 46.0
+        }
+      ],
+      "code": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 18,
+          "vram_hit_rate_pct": 59.0,
+          "pcie_mb_per_tok": 232.0,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 24.4
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 36,
+          "vram_hit_rate_pct": 75.5,
+          "pcie_mb_per_tok": 69.5,
+          "vs_q4_pcie_pct": -70.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 48.3
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 69.1,
+          "pcie_mb_per_tok": 114.9,
+          "vs_q4_pcie_pct": -50.5,
+          "vs_q2_pcie_pct": 65.4,
+          "est_decode_tps": 37.9
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 69.1,
+          "pcie_mb_per_tok": 84.3,
+          "vs_q4_pcie_pct": -63.7,
+          "vs_q2_pcie_pct": 21.3,
+          "est_decode_tps": 44.4
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 85.1,
+          "pcie_mb_per_tok": 149.6,
+          "vs_q4_pcie_pct": -35.5,
+          "vs_q2_pcie_pct": 115.4,
+          "est_decode_tps": 32.6
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 32,
+          "vram_hit_rate_pct": 72.9,
+          "pcie_mb_per_tok": 87.5,
+          "vs_q4_pcie_pct": -62.3,
+          "vs_q2_pcie_pct": 25.9,
+          "est_decode_tps": 43.6
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 85.1,
+          "pcie_mb_per_tok": 118.4,
+          "vs_q4_pcie_pct": -49.0,
+          "vs_q2_pcie_pct": 70.4,
+          "est_decode_tps": 37.3
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 71.0,
+          "pcie_mb_per_tok": 79.0,
+          "vs_q4_pcie_pct": -65.9,
+          "vs_q2_pcie_pct": 13.7,
+          "est_decode_tps": 45.7
+        }
+      ],
+      "thai": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 18,
+          "vram_hit_rate_pct": 64.8,
+          "pcie_mb_per_tok": 199.3,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 27.1
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 36,
+          "vram_hit_rate_pct": 77.6,
+          "pcie_mb_per_tok": 63.4,
+          "vs_q4_pcie_pct": -68.2,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 50.2
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 72.5,
+          "pcie_mb_per_tok": 102.0,
+          "vs_q4_pcie_pct": -48.8,
+          "vs_q2_pcie_pct": 60.9,
+          "est_decode_tps": 40.4
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 72.5,
+          "pcie_mb_per_tok": 74.8,
+          "vs_q4_pcie_pct": -62.5,
+          "vs_q2_pcie_pct": 18.0,
+          "est_decode_tps": 46.8
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 85.5,
+          "pcie_mb_per_tok": 148.9,
+          "vs_q4_pcie_pct": -25.3,
+          "vs_q2_pcie_pct": 134.8,
+          "est_decode_tps": 32.7
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 32,
+          "vram_hit_rate_pct": 75.5,
+          "pcie_mb_per_tok": 78.9,
+          "vs_q4_pcie_pct": -60.4,
+          "vs_q2_pcie_pct": 24.4,
+          "est_decode_tps": 45.7
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 58,
+          "vram_hit_rate_pct": 85.5,
+          "pcie_mb_per_tok": 117.7,
+          "vs_q4_pcie_pct": -41.0,
+          "vs_q2_pcie_pct": 85.6,
+          "est_decode_tps": 37.4
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 27,
+          "vram_hit_rate_pct": 74.5,
+          "pcie_mb_per_tok": 69.4,
+          "vs_q4_pcie_pct": -65.2,
+          "vs_q2_pcie_pct": 9.5,
+          "est_decode_tps": 48.4
+        }
+      ]
+    },
+    "6GB_GPU (RTX 3060/1660S, ~3.3GB MoE cache)": {
+      "en": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 46,
+          "vram_hit_rate_pct": 80.1,
+          "pcie_mb_per_tok": 112.6,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 46.8
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 93,
+          "vram_hit_rate_pct": 92.8,
+          "pcie_mb_per_tok": 20.2,
+          "vs_q4_pcie_pct": -82.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 73.1
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.4,
+          "pcie_mb_per_tok": 43.2,
+          "vs_q4_pcie_pct": -61.6,
+          "vs_q2_pcie_pct": 113.5,
+          "est_decode_tps": 64.1
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.4,
+          "pcie_mb_per_tok": 31.7,
+          "vs_q4_pcie_pct": -71.9,
+          "vs_q2_pcie_pct": 56.6,
+          "est_decode_tps": 68.3
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 98.0,
+          "pcie_mb_per_tok": 126.8,
+          "vs_q4_pcie_pct": 12.6,
+          "vs_q2_pcie_pct": 526.4,
+          "est_decode_tps": 44.3
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 81,
+          "vram_hit_rate_pct": 90.7,
+          "pcie_mb_per_tok": 30.0,
+          "vs_q4_pcie_pct": -73.3,
+          "vs_q2_pcie_pct": 48.4,
+          "est_decode_tps": 68.9
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 98.0,
+          "pcie_mb_per_tok": 95.6,
+          "vs_q4_pcie_pct": -15.1,
+          "vs_q2_pcie_pct": 372.1,
+          "est_decode_tps": 50.1
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.8,
+          "pcie_mb_per_tok": 32.8,
+          "vs_q4_pcie_pct": -70.9,
+          "vs_q2_pcie_pct": 61.9,
+          "est_decode_tps": 67.9
+        }
+      ],
+      "code": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 46,
+          "vram_hit_rate_pct": 80.7,
+          "pcie_mb_per_tok": 109.2,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 47.4
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 93,
+          "vram_hit_rate_pct": 91.9,
+          "pcie_mb_per_tok": 23.0,
+          "vs_q4_pcie_pct": -78.9,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 71.8
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.4,
+          "pcie_mb_per_tok": 43.1,
+          "vs_q4_pcie_pct": -60.5,
+          "vs_q2_pcie_pct": 87.2,
+          "est_decode_tps": 64.1
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.4,
+          "pcie_mb_per_tok": 31.6,
+          "vs_q4_pcie_pct": -71.0,
+          "vs_q2_pcie_pct": 37.3,
+          "est_decode_tps": 68.3
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.0,
+          "pcie_mb_per_tok": 130.3,
+          "vs_q4_pcie_pct": 19.3,
+          "vs_q2_pcie_pct": 465.3,
+          "est_decode_tps": 43.8
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 81,
+          "vram_hit_rate_pct": 90.2,
+          "pcie_mb_per_tok": 31.5,
+          "vs_q4_pcie_pct": -71.1,
+          "vs_q2_pcie_pct": 36.8,
+          "est_decode_tps": 68.4
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.0,
+          "pcie_mb_per_tok": 99.0,
+          "vs_q4_pcie_pct": -9.3,
+          "vs_q2_pcie_pct": 329.8,
+          "est_decode_tps": 49.4
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.7,
+          "pcie_mb_per_tok": 32.8,
+          "vs_q4_pcie_pct": -69.9,
+          "vs_q2_pcie_pct": 42.4,
+          "est_decode_tps": 67.9
+        }
+      ],
+      "thai": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 46,
+          "vram_hit_rate_pct": 81.7,
+          "pcie_mb_per_tok": 103.5,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 48.5
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 93,
+          "vram_hit_rate_pct": 92.4,
+          "pcie_mb_per_tok": 21.6,
+          "vs_q4_pcie_pct": -79.1,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 72.4
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.7,
+          "pcie_mb_per_tok": 42.1,
+          "vs_q4_pcie_pct": -59.3,
+          "vs_q2_pcie_pct": 94.3,
+          "est_decode_tps": 64.5
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 88.7,
+          "pcie_mb_per_tok": 30.8,
+          "vs_q4_pcie_pct": -70.2,
+          "vs_q2_pcie_pct": 42.5,
+          "est_decode_tps": 68.6
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.8,
+          "pcie_mb_per_tok": 128.9,
+          "vs_q4_pcie_pct": 24.6,
+          "vs_q2_pcie_pct": 495.5,
+          "est_decode_tps": 44.0
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 81,
+          "vram_hit_rate_pct": 90.5,
+          "pcie_mb_per_tok": 30.6,
+          "vs_q4_pcie_pct": -70.5,
+          "vs_q2_pcie_pct": 41.2,
+          "est_decode_tps": 68.7
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.8,
+          "pcie_mb_per_tok": 97.7,
+          "vs_q4_pcie_pct": -5.6,
+          "vs_q2_pcie_pct": 351.3,
+          "est_decode_tps": 49.6
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 71,
+          "vram_hit_rate_pct": 89.2,
+          "pcie_mb_per_tok": 31.7,
+          "vs_q4_pcie_pct": -69.4,
+          "vs_q2_pcie_pct": 46.5,
+          "est_decode_tps": 68.3
+        }
+      ]
+    },
+    "8GB_GPU (RTX 4060/3060Ti, ~5.3GB MoE cache)": {
+      "en": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 74,
+          "vram_hit_rate_pct": 89.1,
+          "pcie_mb_per_tok": 61.7,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 63.1
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 98.0,
+          "pcie_mb_per_tok": 5.7,
+          "vs_q4_pcie_pct": -90.8,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 80.9
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 95.5,
+          "pcie_mb_per_tok": 16.6,
+          "vs_q4_pcie_pct": -73.1,
+          "vs_q2_pcie_pct": 193.4,
+          "est_decode_tps": 76.7
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 95.5,
+          "pcie_mb_per_tok": 12.2,
+          "vs_q4_pcie_pct": -80.3,
+          "vs_q2_pcie_pct": 115.1,
+          "est_decode_tps": 78.4
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 99.2,
+          "pcie_mb_per_tok": 124.8,
+          "vs_q4_pcie_pct": 102.1,
+          "vs_q2_pcie_pct": 2105.7,
+          "est_decode_tps": 50.5
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 131,
+          "vram_hit_rate_pct": 97.0,
+          "pcie_mb_per_tok": 9.8,
+          "vs_q4_pcie_pct": -84.2,
+          "vs_q2_pcie_pct": 72.5,
+          "est_decode_tps": 79.3
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 99.2,
+          "pcie_mb_per_tok": 93.5,
+          "vs_q4_pcie_pct": 51.5,
+          "vs_q2_pcie_pct": 1553.6,
+          "est_decode_tps": 56.0
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 95.7,
+          "pcie_mb_per_tok": 12.6,
+          "vs_q4_pcie_pct": -79.6,
+          "vs_q2_pcie_pct": 122.6,
+          "est_decode_tps": 78.2
+        }
+      ],
+      "code": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 74,
+          "vram_hit_rate_pct": 89.0,
+          "pcie_mb_per_tok": 62.3,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 62.9
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.0,
+          "pcie_mb_per_tok": 11.2,
+          "vs_q4_pcie_pct": -82.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 78.7
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 93.9,
+          "pcie_mb_per_tok": 22.6,
+          "vs_q4_pcie_pct": -63.7,
+          "vs_q2_pcie_pct": 101.8,
+          "est_decode_tps": 74.6
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 93.9,
+          "pcie_mb_per_tok": 16.6,
+          "vs_q4_pcie_pct": -73.4,
+          "vs_q2_pcie_pct": 48.0,
+          "est_decode_tps": 76.7
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 97.5,
+          "pcie_mb_per_tok": 127.7,
+          "vs_q4_pcie_pct": 105.1,
+          "vs_q2_pcie_pct": 1039.9,
+          "est_decode_tps": 50.0
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 131,
+          "vram_hit_rate_pct": 95.1,
+          "pcie_mb_per_tok": 15.7,
+          "vs_q4_pcie_pct": -74.8,
+          "vs_q2_pcie_pct": 40.3,
+          "est_decode_tps": 77.0
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 97.5,
+          "pcie_mb_per_tok": 96.5,
+          "vs_q4_pcie_pct": 55.0,
+          "vs_q2_pcie_pct": 761.3,
+          "est_decode_tps": 55.5
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 94.0,
+          "pcie_mb_per_tok": 17.3,
+          "vs_q4_pcie_pct": -72.3,
+          "vs_q2_pcie_pct": 54.2,
+          "est_decode_tps": 76.5
+        }
+      ],
+      "thai": [
+        {
+          "id": "Q4_Baseline_LRU",
+          "name": "Q4_K_M (4.50b) + LRU",
+          "slots_per_layer": 74,
+          "vram_hit_rate_pct": 89.3,
+          "pcie_mb_per_tok": 60.6,
+          "vs_q4_pcie_pct": 0.0,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 63.3
+        },
+        {
+          "id": "Q2_Baseline_LRU",
+          "name": "IQ2_XXS (2.25b) + LRU",
+          "slots_per_layer": 149,
+          "vram_hit_rate_pct": 96.8,
+          "pcie_mb_per_tok": 9.0,
+          "vs_q4_pcie_pct": -85.1,
+          "vs_q2_pcie_pct": 0.0,
+          "est_decode_tps": 79.6
+        },
+        {
+          "id": "OURS_M7_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q2 (2.95b) + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 94.7,
+          "pcie_mb_per_tok": 19.7,
+          "vs_q4_pcie_pct": -67.5,
+          "vs_q2_pcie_pct": 118.1,
+          "est_decode_tps": 75.6
+        },
+        {
+          "id": "OURS_M12_LRU_Skip",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LRU",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 94.7,
+          "pcie_mb_per_tok": 14.5,
+          "vs_q4_pcie_pct": -76.1,
+          "vs_q2_pcie_pct": 60.0,
+          "est_decode_tps": 77.5
+        },
+        {
+          "id": "OURS_M14_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q2 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 97.8,
+          "pcie_mb_per_tok": 127.1,
+          "vs_q4_pcie_pct": 109.7,
+          "vs_q2_pcie_pct": 1305.6,
+          "est_decode_tps": 50.1
+        },
+        {
+          "id": "OURS_M8_LRU",
+          "name": "Freq-Mixed 31%Q4+69%Q1.58 (2.56b) + LRU",
+          "slots_per_layer": 131,
+          "vram_hit_rate_pct": 95.9,
+          "pcie_mb_per_tok": 13.1,
+          "vs_q4_pcie_pct": -78.3,
+          "vs_q2_pcie_pct": 45.4,
+          "est_decode_tps": 78.0
+        },
+        {
+          "id": "OURS_M15_2Tier",
+          "name": "2-Tier: Hot 31% Q4 VRAM + Cold 69% Q1.58 (55% Skip)",
+          "slots_per_layer": 239,
+          "vram_hit_rate_pct": 97.8,
+          "pcie_mb_per_tok": 95.9,
+          "vs_q4_pcie_pct": 58.2,
+          "vs_q2_pcie_pct": 960.3,
+          "est_decode_tps": 55.6
+        },
+        {
+          "id": "OURS_M12_CoAct",
+          "name": "Freq-Mixed (2.95b) + Gate-Skip 40% + LFRU-CoAct",
+          "slots_per_layer": 114,
+          "vram_hit_rate_pct": 94.9,
+          "pcie_mb_per_tok": 14.8,
+          "vs_q4_pcie_pct": -75.5,
+          "vs_q2_pcie_pct": 64.2,
+          "est_decode_tps": 77.4
+        }
+      ]
+    }
+  }
+}

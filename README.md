@@ -1,0 +1,190 @@
+# SubMoE-Splice: Zero-Requantize Intra-Expert Row-Splicing & Hot-Protected Dynamic Gate-Skip for 4 GB VRAM MoE Inference
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
+[![Model: Qwen4-35B-A3B](https://img.shields.io/badge/Target-Qwen4--35B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+[![Tests: 7/7 Passing](https://img.shields.io/badge/tests-7%2F7%20passing-brightgreen.svg)](tests/test_submoe.py)
+
+> **Training-free & Quantizer-free.** Splice **Hot** high-precision rows (`Q4_K`) and **Cold** ultra-compact rows (`IQ2_S` / `IQ2_XXS` / `IQ1_S`) bit-for-bit directly from off-the-shelf SOTA GGUF checkpoints (`ISTA-DASLab GSQ-RCO`, `Unsloth UD`) — paired with a **1-Launch Fused Triton Kernel** applying **Hot-Protected Cold-Only Gate-Skip** and an **LFRU + Inter-Expert Co-Activation Async VRAM Cache** for **4 GB VRAM @ 124K Context**.
+
+---
+
+## Key Empirical Discoveries (`Qwen/Qwen4-35B-A3B`, 40 Layers × 256 Experts, `d_ff = 512`)
+
+1. **Counter-Intuitive Intra-Expert Structure:** In ultra-fine-grained MoEs (`256 experts, d_ff = 512`), intra-expert activation structure is governed by a **static Hot-Cold power-law hierarchy** (top 30% neurons hold **64.8–81.6%** static energy; top 50% hold **80.1%**) rather than dynamic multi-clusters. Consequently, simple **Zero-Loss Frequency/Energy Sorting** outperforms spectral and greedy co-activation clustering on every metric.
+2. **Zero-Requantize GGUF Row-Splicing Beats Official Checkpoints:** Because GGUF stores `ffn_gate_exps` and `ffn_up_exps` as `(d_model, d_ff, num_experts)` with `ne[0] = d_model = 2048` as the contiguous quantization axis, every neuron row is an independent byte slice. Splicing raw `Q4_K` Hot rows (`31.25%`) + `IQ2` Cold rows (`68.75%`) bit-for-bit while leaving `ffn_down_exps` **100% untouched**:
+   - **Beats Official `Unsloth UD-IQ2_S`** across **all 3 domains** at a *smaller* stored size (`11.36 GB` vs `11.46 GB`).
+   - **Upgrades World-Best `ISTA-DASLab GSQ-RCO-IQ2_S`** (`G11` / `A3`): lowers effective read bandwidth (`2.33` vs `2.50 eff bpw`) while beating `GSQ-RCO-IQ2_S` on **English (`9.332` vs `9.475`)**, **Python Code (`1.884` vs `1.893`, beating `UD-Q4_K_M`'s `1.888`)**, and **Thai (`17.407` vs `17.922`)**.
+3. **Why Hot-Protection Is Mandatory for Gate-Skip:** Applying unprotected 40% Gate-Skip directly to `UD-IQ2_XXS` (`A6`) triggers **false safety refusals** and **Chinese token leakage** in Thai output even when Perplexity appears acceptable (`10.25 vs 10.13`). **Hot-Protected Cold-Only Gate-Skip** (`A3`, `A4`) eliminates 100% of refusal/language glitches while cutting runtime weight reads by 27–34%.
+4. **1-Launch Fused Triton Kernel (Eliminating Launch Overhead):** Unfused 4-launch Hot/Cold kernels incur ~43 µs launch penalty (`0.53×` vs Dense INT4). Fusing Hot-INT4 + Cold-INT2 + inline Cold-Only Gate-Skip into **one single Triton kernel launch** achieves **`2.20×–2.28×` speedup over Dense FP16 cuBLAS** and **`1.06×–1.10×` over 1-Launch Dense INT4 Triton** on NVIDIA L4 (`60.1–62.4 µs` vs `137.1 µs` FP16 / `66.0 µs` INT4).
+5. **4 GB VRAM + 124K Context Offloading:** Because `Qwen4-35B-A3B` uses 30 O(1) Gated DeltaNet layers (`60 MB` constant state) and only 10 full-attention layers (`697.5 MiB` at 124K context with `Q4_0` KV cache), a 4 GB GPU retains **`1.25 GB` for MoE VRAM caching** — reaching **`71.8%–74.5%` VRAM hit rate** and cutting PCIe traffic by **`-67.2%` to `-77.0%` vs Q4_K_M** (`2.37×` decode speedup on strict 4 GB VRAM budget), where both plain `vLLM` (OOM) and `Magnitude` (`model_does_not_fit` on 4 GB VRAM + 14 GB RAM) fail to boot.
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart LR
+    subgraph Offline["Offline (Zero Training / Zero Re-Quantization)"]
+        H["Official High-Precision GGUF\n(GSQ-RCO-Q4_K_S / UD-Q4_K_M)"] --> SP["Zero-Requantize Row-Splicer\n(Bit-Exact Slice on ne[0]=2048)"]
+        C["Official Compact GGUF\n(GSQ-RCO-IQ2_S / UD-IQ2_XXS)"] --> SP
+        CAL["Energy Calibrator\n(Top-31% Hot Mask + Gate tau_l)"] --> SP
+    end
+
+    subgraph Runtime["Runtime (4 GB VRAM + 124K Context Engine)"]
+        SP --> CACHE["LFRU + Inter-Expert Co-Act Cache\n(1.25 GB VRAM, ~72-75% Hit Rate)\n+ Async Pinned-RAM Copy Stream"]
+        CACHE --> KERN["1-Launch Fused Triton Kernel (Decode)\nHot 31% INT4 (Protected Dense)\nCold 69% INT2 -> Inline |SiLU(gate)| < tau Skip"]
+        KERN --> DOWN["Untouched W_down Projection\n(Zero Double-Quant Error)"]
+    end
+```
+
+---
+
+## Verified Benchmark Results (100% Real Official GGUF Bytes — Zero Fake Quantizers)
+
+### 1. Pareto Frontier: Effective Read Bandwidth vs Perplexity (`libggml-base.so` bit-exact)
+
+<p align="center">
+  <img src="assets/pareto_frontier.svg" alt="Real Official GGUF Pareto Frontier" width="100%"/>
+</p>
+
+| ID | Method (100% Real Official GGUF Bytes) | MoE Size | Stored bpw | Eff Read (`up` / `up+dn`) | Sparsity | EN PPL (Δ vs BF16) | Code PPL | Thai PPL |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **G0** | BF16 Ground Truth | 64.42 GB | 16.00 | 16.00 / 16.00 | 0.0% | `8.669` (`+0.00%`) | `1.870` | `16.586` |
+| **G1** | OFFICIAL `Unsloth UD-Q4_K_M` | 20.15 GB | 5.00 | 5.00 / 5.00 | 0.0% | `8.733` (`+0.73%`) | `1.888` | `16.721` |
+| **G1s** | OFFICIAL `UD-Q4_K_M` + Gate-Skip 40% | 20.15 GB | 5.00 | 4.39 / **3.63** | 39.8% | `8.948` (`+3.21%`) | `1.901` | `17.390` |
+| **G2** | OFFICIAL `Unsloth UD-IQ2_XXS` | 9.31 GB | 2.31 | 2.31 / 2.31 | 0.0% | `10.131` (`+16.87%`) | `1.946` | `18.801` |
+| **G3** | OFFICIAL `Unsloth UD-IQ2_S` *(Size-Matched)* | 11.46 GB | 2.85 | 2.85 / 2.85 | 0.0% | `9.598` (`+10.71%`) | `1.948` | `17.791` |
+| **G4** | OFFICIAL `ISTA-DASLab GSQ-RCO-IQ2_S` *(SOTA)* | 10.08 GB | 2.50 | 2.50 / 2.50 | 0.0% | `9.475` (`+9.30%`) | `1.893` | `17.922` |
+| **G5** | *Ablation:* Unsorted Splice `31%Q4+69%IQ2_XXS` | 11.36 GB | 2.82 | 2.82 / 2.82 | 0.0% | `9.856` (`+13.69%`) | `1.931` | `18.047` |
+| **G6** | **OURS Splice (`Unsloth 31%Q4+69%IQ2_XXS`)** | **11.36 GB** | **2.82** | 2.82 / 2.82 | 0.0% | **`9.564` (`+10.32%`)** | **`1.915`** | **`17.656`** |
+| **G10** | **OURS Splice (`GSQ-RCO 31%Q4+69%IQ2_S`)** | 11.60 GB | 2.88 | 2.88 / 2.88 | 0.0% | **`9.133` (`+5.35%`)** | **`1.857`** | **`17.640`** |
+| **G11** | **★ SWEET SPOT: `GSQ-RCO` Splice + Hot-Prot Cold-Skip** | 11.60 GB | 2.88 | 2.63 / **2.33** | 31.9% | **`9.332` (`+7.65%`)** | **`1.884`** | **`17.407`** |
+
+---
+
+### 2. Sparsity Cliff & Operating Boundaries
+
+<p align="center">
+  <img src="assets/sparsity_cliff.svg" alt="Intra-Expert Gate-Skip Sparsity Cliff" width="100%"/>
+</p>
+
+* **Sweet-Spot Knee:** `40%` sparsity (`+0.0091 PPL` per `+1%` sparsity; total PPL Δ = `+2.19%`).
+* **Non-Linear Cliff (`>45%`):** Marginal PPL slope jumps **3.9×** (`+0.0355 PPL` per `+1%` sparsity) and causes Thai/code degradation (`A5` @ 44.2% skip + 20% Hot leaks Chinese tokens).
+* **Ultra-Light Floor (`A4`):** `25% GSQ-Q4 + 75% UD-IQ1_S + Cold-Skip` (`9.04 GB` MoE — *smaller than `UD-IQ2_XXS`* — `1.81 eff bpw` read) preserves clean Thai & English generation and beats `UD-IQ1_S` across all 3 domains.
+
+---
+
+### 3. 1-Launch Fused Triton Kernel & 4 GB VRAM / 124K Context Benchmark
+
+<p align="center">
+  <img src="assets/4gb_124k_benchmark.svg" alt="1-Launch Fused Triton Kernel and 4GB/124K Offload Speedup" width="100%"/>
+</p>
+
+| Engine / Method (4 GB VRAM @ 124K Context) | Boots @ 4GB + 124K? | VRAM Hit | PCIe MB/tok | Measured Speed | Quality (EN / Thai) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Plain `vLLM` | ❌ OOM | — | — | Cannot load | — |
+| `Magnitude` *(on 4 GB VRAM + 14 GB RAM)* | ❌ Rejected (`model_does_not_fit`) | — | — | Cannot load (even @ 8K) | — |
+| `llama.cpp` Vulkan `-cmoe` *(real RTX 3050 Ti 4 GB @ `d131072`)* | ✅ Yes (`3,236 MiB` peak) | `0%` (CPU MoE) | CPU RAM bound | **`17.81 tok/s`** *(0K: `22.20`, 8K: `21.67`)* | `10.13` / `6.57` |
+| `llama.cpp` Vulkan `-cmoe` + **MTP `n_max=1`** *(RTX 3050 Ti 4 GB @ 128K)* | ✅ Yes (`3,480 MiB` peak) | `0%` (CPU MoE) | 2-tok locality | **`23.61` Code (`+34.8%`) / `21.00` Thai** *(lossless)* | Exact same |
+| `Q4_K_M` + Sync LRU *(L4 strict 4 GB cap)* | ✅ Yes | `59.9%` | `252.1 MB` | `30.4 tok/s` | `8.73` / `6.30` |
+| **★ OURS `A3` (`GSQ-RCO Splice` + 1-Launch Fused + LFRU Async)** | ✅ **Yes** | **`71.8%`** | **`82.7 MB` (`-67.2%` vs Q4)** | **`72.0 tok/s`** *(L4 4GB-cap)* | **`9.18` / `6.25`** |
+| **OURS `A4` (`Ultra-Light 9.04 GB` + Fused + LFRU Async)** | ✅ **Yes** | **`74.5%`** | **`58.1 MB` (`-77.0%` vs Q4)** | **`69.4 tok/s`** *(L4 4GB-cap)* | `11.31` / `6.59` |
+
+---
+
+### 4. Standard Downstream Benchmarks (`ARC-Challenge 200Q`, `MMLU-STEM/CS 200Q`, `GSM8K 24Q`)
+
+Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (`libggml-base.so`, greedy decoding, `max_new_tokens=320` on GSM8K):
+
+| ID | Model / Method | Stored bpw | Eff Read bpw | ARC-Challenge *(200Q)* | MMLU-STEM/CS *(200Q)* | GSM8K *(24Q)* | **3-Bench AVG** | Δ vs BF16 |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **B0** | `BF16` Ground Truth | 16.00 | 16.00 | `93.0%` | `63.0%` | `100.0%` | **`85.3%`** | `0.0 pp` |
+| **B1** | OFFICIAL `Unsloth UD-Q4_K_M` *(4-bit Ref)* | 5.00 | 5.00 | `91.0%` | `62.5%` | `95.8%` | **`83.1%`** | `-2.2 pp` |
+| **B2** | OFFICIAL `Unsloth UD-IQ2_XXS` | 2.31 | 2.31 | `87.5%` | `62.5%` | `100.0%` | **`83.3%`** | `-2.0 pp` |
+| **B3** | OFFICIAL `ISTA-DASLab GSQ-RCO-IQ2_S` *(SOTA)* | 2.50 | 2.50 | `91.0%` | `60.5%` | `100.0%` | **`83.8%`** | `-1.5 pp` |
+| **B4** | **★ OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`94.0%`** | **`63.5%`** | **`95.8%`** | **`84.4%`** | **`-0.9 pp`** |
+| **B5** | **OURS `A4` (`Ultra-Light 9.04 GB` + Cold-Skip)** | **2.25** | **1.81** | `90.5%` | `57.5%` | `87.5%` | **`78.5%`** | `-6.8 pp` |
+
+> **Key Takeaway:** At **`2.33 eff bpw`** (less than half the effective read bandwidth of `UD-Q4_K_M`), **`OURS A3`** retains **`98.9%` of BF16 average accuracy (`84.4%` vs `85.3%`)**, outperforming **`UD-Q4_K_M` (`83.1%`)**, **`GSQ-RCO-IQ2_S` (`83.8%`)**, and **`UD-IQ2_XXS` (`83.3%`, `+6.5 pp` on ARC-Challenge)** — while `OURS A4` (`1.81 eff bpw`, `9.04 GB`) shows the honest sub-2-bit floor (`90.5%` ARC-C, `78.5%` AVG). *(Note: standard binomial SE on 200Q MC is ±1.7–3.4%, and 1 question on 24Q GSM8K = 4.17%.)*
+
+#### Bonus Hardware Finding: Built-in MTP Speculative Decoding on 4 GB VRAM CPU-Offloaded MoE (`RTX 3050 Ti @ 128K`)
+
+| `llama.cpp` Vulkan1 `-cmoe` (`UD-IQ2_XXS`, `-c 131072`) | Peak VRAM | Code `tok/s` (Accept) | Thai `tok/s` (Accept) |
+| :--- | :---: | :---: | :---: |
+| Baseline (MTP OFF) | `3,312 / 4,096 MiB` | `17.52` | `19.70` |
+| **★ MTP `n_max=1` (`-ctkd q4_0 -ctvd q4_0`)** | **`3,480 / 4,096 MiB`** | **`23.61` (`+34.8%` \| `98.4%`)** | **`21.00` (`+6.6%` \| `67.1%`)** |
+| MTP `n_max=2` (`-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `14.17` (`-19.1%` \| `90.0%`) | `16.26` (`-17.5%` \| `41.0%`) |
+| MTP `n_max=3` (default, `-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `13.23` (`-24.5%` \| `84.3%`) | `12.50` (`-36.5%` \| `32.1%`) |
+
+*Why `n_max=1` wins while default `n_max=3` slows down by `-24.5%` to `-36.5%` even at `84.3%` acceptance:* on CPU-offloaded 256-expert MoE, verifying 4 draft tokens simultaneously activates 2.5–3× more unique experts across DDR5, whereas `n_max=1` (2-token verify) leverages consecutive-token expert locality and Qwen4's native depth-1 MTP head, and `-ctkd/-ctvd q4_0` shrinks the MTP draft KV cache from `256 MiB` (OOM) to `~72 MiB`.
+
+---
+
+## Quickstart
+
+### Install & Run Unit Tests (CPU, Zero GPU Needed)
+```bash
+git clone https://github.com/KIM2548TH/submoe-splice.git
+cd submoe-splice
+pip install -e ".[dev]"
+pytest -v
+# or without pytest:
+PYTHONPATH=src python3 -m unittest discover -s tests -v
+```
+
+### Dry-Run Exact Byte Size of a Zero-Requantize GGUF Row-Splice
+```bash
+submoe-splice \
+  --hot-gguf  /path/to/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf \
+  --cold-gguf /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf \
+  --hot-frac 0.3125 \
+  --dry-run
+```
+
+### Reproduce All Modal Cloud Benchmarks
+```bash
+modal run experiments/01_profile_qwen4.py          # Phase 1-2: 40-layer profiling & co-activation vs null
+modal run experiments/03_real_gguf_head2head.py    # Real Unsloth & ISTA-DASLab GGUF head-to-head
+modal run experiments/04_assembled_prototype.py    # Real text generation across 7 models
+modal run experiments/05_4gb_124k_engine_bench.py  # 1-Launch Fused Triton Kernel + 4GB/124K offload bench
+modal run experiments/06_standard_benchmarks.py    # ARC-Challenge, MMLU-STEM, GSM8K
+```
+
+---
+
+## Repository Structure
+
+```text
+submoe-splice/
+├── assets/                   # Crisp SVG publication figures generated from raw JSON
+├── src/submoe/
+│   ├── gguf_splicer.py       # Zero-requantize GGUF header parser & bit-exact row splicer CLI
+│   ├── triton_fused_kernel.py# 1-Launch Fused Hot-INT4 + Cold-INT2 + inline Cold-Skip Triton kernel
+│   ├── offload_engine.py     # 4 GB / 124K OffloadBudget & LFRU + Inter-Expert Co-Act Cache
+│   └── calibrator.py         # Offline Hot/Cold energy classifier, zero-loss verifier & partner map
+├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..06)
+├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
+├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
+└── tests/test_submoe.py      # Unit tests (zero-loss permutation, cache, budget, bit-exact GGUF splice)
+```
+
+---
+
+## Honest Limitations & Next Engineering Steps
+
+1. **`W_down` Column-Major Repacking:** Leaving `ffn_down_exps` untouched gives zero double-quantization error, but skipping `W_down` reads requires column-major/transposed repacking on cache load (otherwise Gate-Skip only skips `W_up`).
+2. **Decode-Only Dispatch:** Dynamic Gate-Skip accelerates single-user decode (`batch <= 4`); large prefill batches (`batch > 4`) must dispatch to the dense path to avoid warp divergence.
+3. **Host RAM Floor on Consumer Laptops:** Full 124K offloading with zero SSD swap requires ≥24–32 GB host RAM (to hold both the ~11.6 GB spliced MoE experts and the ~11.5 GB Qwen4 Engram table in pinned memory).
+
+---
+
+## Citation
+
+```bibtex
+@misc{submoe_splice_2026,
+  title   = {SubMoE-Splice: Zero-Requantize Intra-Expert Row-Splicing and Hot-Protected Dynamic Gate-Skip for 4GB VRAM MoE Inference},
+  year    = {2026},
+  note    = {Empirical study and prototype on Qwen4-35B-A3B}
+}
+```

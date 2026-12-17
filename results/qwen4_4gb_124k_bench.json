@@ -1,0 +1,98 @@
+{
+  "meta": {
+    "gpu": "NVIDIA L4",
+    "measured_pcie_h2d_gbps": 11.5,
+    "fixed_8k_ms": 6.52,
+    "fixed_124k_ms": 2.18,
+    "total_runtime_sec": 15.5
+  },
+  "triton_1launch_fused_kernel": {
+    "gpu": "NVIDIA L4",
+    "max_abs_err": 0.03125,
+    "dense_fp16_cublas_us": 137.1,
+    "dense_int4_fused_us": 66.0,
+    "ours_1launch_fused_0skip_us": 73.6,
+    "ours_1launch_fused_50coldskip_us": 62.4,
+    "ours_1launch_fused_60coldskip_us": 60.1,
+    "speedup_vs_fp16": 2.2,
+    "speedup_vs_dense_int4": 1.06
+  },
+  "engine_4gb_benchmark": {
+    "124K_Context (Q4_0 KV=732MB -> 1.25 GB MoE VRAM Cache)": [
+      {
+        "name": "Q4_K_M (5.00b) + Sync LRU (Baseline)",
+        "slots_per_layer": 15,
+        "vram_hit_pct": 59.9,
+        "pcie_mb_per_tok": 252.1,
+        "measured_l4_ms_tok": 32.93,
+        "measured_l4_tps": 30.4,
+        "projected_3050ti_4gb_tps": 20.6
+      },
+      {
+        "name": "UD-IQ2_XXS (2.31b) + Async LRU",
+        "slots_per_layer": 34,
+        "vram_hit_pct": 71.8,
+        "pcie_mb_per_tok": 81.9,
+        "measured_l4_ms_tok": 13.06,
+        "measured_l4_tps": 76.5,
+        "projected_3050ti_4gb_tps": 56.3
+      },
+      {
+        "name": "OURS A3: GSQ-RCO Splice (2.88b) + 1-Launch Fused Cold-Skip + LFRU Async",
+        "slots_per_layer": 27,
+        "vram_hit_pct": 71.8,
+        "pcie_mb_per_tok": 82.7,
+        "measured_l4_ms_tok": 13.89,
+        "measured_l4_tps": 72.0,
+        "projected_3050ti_4gb_tps": 52.6
+      },
+      {
+        "name": "OURS A4: Ultra-Light (2.25b) + 1-Launch Fused Cold-Skip + LFRU Async",
+        "slots_per_layer": 35,
+        "vram_hit_pct": 74.5,
+        "pcie_mb_per_tok": 58.1,
+        "measured_l4_ms_tok": 14.41,
+        "measured_l4_tps": 69.4,
+        "projected_3050ti_4gb_tps": 48.6
+      }
+    ],
+    "8K_Context (Q4_0 KV=48MB -> 1.94 GB MoE VRAM Cache)": [
+      {
+        "name": "Q4_K_M (5.00b) + Sync LRU (Baseline)",
+        "slots_per_layer": 24,
+        "vram_hit_pct": 67.1,
+        "pcie_mb_per_tok": 206.9,
+        "measured_l4_ms_tok": 28.43,
+        "measured_l4_tps": 35.2,
+        "projected_3050ti_4gb_tps": 23.8
+      },
+      {
+        "name": "UD-IQ2_XXS (2.31b) + Async LRU",
+        "slots_per_layer": 53,
+        "vram_hit_pct": 78.1,
+        "pcie_mb_per_tok": 63.8,
+        "measured_l4_ms_tok": 11.94,
+        "measured_l4_tps": 83.7,
+        "projected_3050ti_4gb_tps": 60.3
+      },
+      {
+        "name": "OURS A3: GSQ-RCO Splice (2.88b) + 1-Launch Fused Cold-Skip + LFRU Async",
+        "slots_per_layer": 42,
+        "vram_hit_pct": 76.3,
+        "pcie_mb_per_tok": 69.4,
+        "measured_l4_ms_tok": 13.83,
+        "measured_l4_tps": 72.3,
+        "projected_3050ti_4gb_tps": 51.7
+      },
+      {
+        "name": "OURS A4: Ultra-Light (2.25b) + 1-Launch Fused Cold-Skip + LFRU Async",
+        "slots_per_layer": 54,
+        "vram_hit_pct": 79.1,
+        "pcie_mb_per_tok": 47.5,
+        "measured_l4_ms_tok": 13.0,
+        "measured_l4_tps": 76.9,
+        "projected_3050ti_4gb_tps": 53.5
+      }
+    ]
+  }
+}

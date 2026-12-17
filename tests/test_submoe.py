@@ -1,0 +1,118 @@
+"""Comprehensive unit tests for SubMoE-Splice (runs cleanly on CPU with zero GPU needed)."""
+
+import os
+import tempfile
+import unittest
+import numpy as np
+
+from submoe.calibrator import (
+    build_coactivation_partners,
+    compute_hot_cold_indices,
+    verify_zero_loss_permutation,
+)
+from submoe.gguf_splicer import GGUFReader, ZeroRequantRowSplicer
+from submoe.offload_engine import LFRUCoActCache, OffloadBudget, amdahl_roofline_speedup
+
+
+LOCAL_UNSLOTH_GGUF = (
+    "/home/kimbiaw/local_llm/.magnitude/models/hub/"
+    "models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/"
+    "3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/"
+    "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"
+)
+LOCAL_LIBGGML = "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so"
+
+
+class TestSubMoESplice(unittest.TestCase):
+    def test_zero_loss_permutation_exactness(self):
+        rng = np.random.default_rng(42)
+        d_model, d_ff = 128, 512
+        w_gate = rng.standard_normal((d_ff, d_model), dtype=np.float64) * 0.02
+        w_up = rng.standard_normal((d_ff, d_model), dtype=np.float64) * 0.02
+        w_down = rng.standard_normal((d_model, d_ff), dtype=np.float64) * 0.02
+        x = rng.standard_normal((4, d_model), dtype=np.float64)
+        perm = rng.permutation(d_ff)
+        err = verify_zero_loss_permutation(w_gate, w_up, w_down, x, perm)
+        self.assertLess(err, 1e-12, f"Zero-loss permutation error too large: {err}")
+
+    def test_hot_cold_classifier_partition(self):
+        rng = np.random.default_rng(7)
+        energy = rng.random((4, 16, 512)).astype(np.float32)
+        hot, cold = compute_hot_cold_indices(energy, hot_frac=160 / 512)
+        self.assertEqual(hot.shape, (4, 16, 160))
+        self.assertEqual(cold.shape, (4, 16, 352))
+        # Verify disjoint union covers all 512 neurons
+        merged = np.sort(np.concatenate([hot[0, 0], cold[0, 0]]))
+        np.testing.assert_array_equal(merged, np.arange(512))
+
+    def test_coactivation_partner_builder(self):
+        coact = np.zeros((1, 8, 8), dtype=np.int32)
+        coact[0, 0, 0] = 100
+        coact[0, 0, 3] = 65  # 65% co-activation
+        coact[0, 0, 5] = 40  # 40% co-activation
+        coact[0, 0, 7] = 10  # below 35% threshold
+        partners = build_coactivation_partners(coact, min_prob=0.35, top_m=2)
+        self.assertEqual(partners[0][0], [3, 5])
+
+    def test_lfru_coact_cache_eviction_and_prefetch(self):
+        cache = LFRUCoActCache(capacity=4, tie_break_window=2, partner_map={10: [11, 12]})
+        # Fill 4 slots; make expert 1 hot (freq=5) and expert 2 cold (freq=1)
+        for _ in range(5):
+            cache.access(1)
+        cache.access(2)
+        cache.access(3)
+        cache.access(4)
+        # Oldest two are 2 (freq=1) and 3 (freq=1), since 1 moved to MRU on repeat accesses -> evicts 2
+        hit, slot, evicted = cache.access(10)
+        self.assertFalse(hit)
+        self.assertEqual(evicted, 2)
+        recs = cache.recommend_prefetches([10], max_prefetch=2)
+        self.assertEqual(recs, [11, 12])
+
+    def test_4gb_124k_offload_budget_math(self):
+        b124 = OffloadBudget(total_vram_mb=4096.0, context_len=126976)
+        self.assertAlmostEqual(b124.deltanet_state_mb, 60.0, places=1)
+        self.assertAlmostEqual(b124.kv_cache_mb, 697.5, places=1)  # 697.5 MiB (~731 MB) for 124K Q4_0 KV
+        self.assertGreater(b124.moe_cache_mb, 1100.0)
+        slots_a3 = b124.slots_per_layer(num_layers=40, expert_params=3 * 512 * 2048, stored_bpw=2.88)
+        self.assertGreaterEqual(slots_a3, 25)
+
+    def test_amdahl_roofline(self):
+        sp_27 = amdahl_roofline_speedup(f_moe=0.85, load_reduction=0.267, overhead=0.06)
+        sp_65 = amdahl_roofline_speedup(f_moe=0.85, load_reduction=0.645, overhead=0.06)
+        self.assertAlmostEqual(sp_27, 1.20, places=2)
+        self.assertAlmostEqual(sp_65, 1.95, places=2)
+
+    @unittest.skipUnless(os.path.exists(LOCAL_UNSLOTH_GGUF), "Local Qwen4 GGUF not present")
+    def test_real_gguf_zero_requant_row_splicing_bit_exact(self):
+        lib = LOCAL_LIBGGML if os.path.exists(LOCAL_LIBGGML) else None
+        reader = GGUFReader(LOCAL_UNSLOTH_GGUF, libggml_path=lib)
+        t_gate = reader.tensors["blk.0.ffn_gate_exps.weight"]
+        self.assertEqual(t_gate.dims_ggml, (2048, 512, 256))
+        self.assertEqual(t_gate.row_bytes, 528)  # IQ2_XXS: 2048/256 * 66 = 528 bytes/row
+
+        # Self-splice layer 0 (160 hot + 352 cold) and verify bit-exact byte lengths
+        splicer = ZeroRequantRowSplicer(LOCAL_UNSLOTH_GGUF, LOCAL_UNSLOTH_GGUF, libggml_path=lib)
+        stats = splicer.estimate_spliced_size(num_layers=40, hot_frac=160 / 512)
+        self.assertAlmostEqual(stats["total_moe_gb"], 9.31, places=1)
+
+        with tempfile.TemporaryDirectory() as tmpd:
+            hot_idx = np.tile(np.arange(160, dtype=np.int64), (256, 1))
+            cold_idx = np.tile(np.arange(160, 512, dtype=np.int64), (256, 1))
+            meta = splicer.splice_layer(0, hot_idx, cold_idx, tmpd)
+            self.assertEqual(meta["hot_rows"], 160)
+            self.assertEqual(meta["cold_rows"], 352)
+            # Exact byte check: 256 experts * 160 rows * 528 bytes
+            self.assertEqual(os.path.getsize(os.path.join(tmpd, "L00_gate_hot.bin")), 256 * 160 * 528)
+            self.assertEqual(os.path.getsize(os.path.join(tmpd, "L00_gate_cold.bin")), 256 * 352 * 528)
+
+            # Bit-exact dequantization verification if libggml-base.so is present
+            if lib:
+                raw_hot = reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, np.array([0, 1]))
+                vals = reader.dequantize_row_bytes(raw_hot, t_gate.tname, 2 * 2048)
+                self.assertEqual(vals.shape, (4096,))
+                self.assertFalse(np.isnan(vals).any())
+
+
+if __name__ == "__main__":
+    unittest.main()

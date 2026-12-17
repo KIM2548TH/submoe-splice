@@ -1,0 +1,59 @@
+{
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU (4096 MiB VRAM)",
+    "cpu": "AMD Ryzen 5 6600H (6C/12T)",
+    "ram_gib": 14,
+    "backend": "llama.cpp b13385 Vulkan1 (-ngl 99 -cmoe -fa on -ctk q4_0 -ctv q4_0 -c 131072)"
+  },
+  "model": "Unsloth Qwen4-35B-A3B-UD-IQ2_XXS (built-in blk.40 MTP weights)",
+  "llama_bench_real_context_fill": [
+    {"context": "0K (-ncmoe 35)", "peak_vram_mib": null, "pp128_tps": 139.0, "tg_tps": 22.20},
+    {"context": "8K (-ncmoe 35 @ d8192)", "peak_vram_mib": null, "pp128_tps": 156.2, "tg_tps": 21.67},
+    {"context": "128K (-ncmoe 40 @ d131072, full 131072 tokens prefilled)", "peak_vram_mib": 3236, "pp_tps": 300.0, "tg_tps": 17.81}
+  ],
+  "mtp_speculative_sweep_128k": [
+    {
+      "config": "Baseline (MTP OFF)",
+      "flags": "-c 131072 -ctk q4_0 -ctv q4_0",
+      "vram_mib": 3312,
+      "code_tps": 17.52,
+      "code_accept_pct": null,
+      "thai_tps": 19.70,
+      "thai_accept_pct": null
+    },
+    {
+      "config": "MTP n_max=1 (Sweet Spot)",
+      "flags": "--spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1",
+      "vram_mib": 3480,
+      "code_tps": 23.61,
+      "code_speedup_pct": 34.8,
+      "code_accept_pct": 98.4,
+      "thai_tps": 21.00,
+      "thai_speedup_pct": 6.6,
+      "thai_accept_pct": 67.1
+    },
+    {
+      "config": "MTP n_max=2",
+      "flags": "--spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2",
+      "vram_mib": 3480,
+      "code_tps": 14.17,
+      "code_speedup_pct": -19.1,
+      "code_accept_pct": 90.0,
+      "thai_tps": 16.26,
+      "thai_speedup_pct": -17.5,
+      "thai_accept_pct": 41.0
+    },
+    {
+      "config": "MTP n_max=3 (llama.cpp default)",
+      "flags": "--spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 3",
+      "vram_mib": 3480,
+      "code_tps": 13.23,
+      "code_speedup_pct": -24.5,
+      "code_accept_pct": 84.3,
+      "thai_tps": 12.50,
+      "thai_speedup_pct": -36.5,
+      "thai_accept_pct": 32.1
+    }
+  ],
+  "key_finding": "On 4GB VRAM CPU-offloaded MoE (-cmoe), default MTP n_max=3 slows decode by -24.5% to -36.5% even at 84.3% acceptance because verifying 4 tokens activates 2.5-3x more unique CPU experts across DDR5. Setting --spec-draft-n-max 1 with quantized draft KV (-ctkd q4_0 -ctvd q4_0) avoids 256 MiB OOM and exploits consecutive-token expert locality for a +34.8% lossless Code speedup (23.61 tok/s) and +6.6% Thai speedup (21.00 tok/s) inside 3,480 / 4,096 MiB VRAM at 128K context."
+}

@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "gpu": "NVIDIA H200",
+    "runtime_sec": 1321.3,
+    "n_arc": 200,
+    "n_mmlu": 200,
+    "n_gsm8k": 24
+  },
+  "results": [
+    {
+      "id": "B0",
+      "name": "BF16 Ground Truth",
+      "stored_bpw": 16.0,
+      "eff_bpw": 16.0,
+      "arc_c": 93.0,
+      "mmlu_stem": 63.0,
+      "gsm8k": 100.0,
+      "avg": 85.33
+    },
+    {
+      "id": "B1",
+      "name": "OFFICIAL Unsloth UD-Q4_K_M",
+      "stored_bpw": 5.0,
+      "eff_bpw": 5.0,
+      "arc_c": 91.0,
+      "mmlu_stem": 62.5,
+      "gsm8k": 95.83,
+      "avg": 83.11
+    },
+    {
+      "id": "B2",
+      "name": "OFFICIAL Unsloth UD-IQ2_XXS",
+      "stored_bpw": 2.31,
+      "eff_bpw": 2.31,
+      "arc_c": 87.5,
+      "mmlu_stem": 62.5,
+      "gsm8k": 100.0,
+      "avg": 83.33
+    },
+    {
+      "id": "B3",
+      "name": "OFFICIAL ISTA-DASLab GSQ-RCO-IQ2_S",
+      "stored_bpw": 2.5,
+      "eff_bpw": 2.5,
+      "arc_c": 91.0,
+      "mmlu_stem": 60.5,
+      "gsm8k": 100.0,
+      "avg": 83.83
+    },
+    {
+      "id": "B4",
+      "name": "OURS A3: GSQ-RCO Splice + Hot-Prot Cold-Skip",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.33,
+      "arc_c": 94.0,
+      "mmlu_stem": 63.5,
+      "gsm8k": 95.83,
+      "avg": 84.44
+    },
+    {
+      "id": "B5",
+      "name": "OURS A4: Ultra-Light 25%Q4+75%IQ1_S + Cold-Skip",
+      "stored_bpw": 2.25,
+      "eff_bpw": 1.81,
+      "arc_c": 90.5,
+      "mmlu_stem": 57.5,
+      "gsm8k": 87.5,
+      "avg": 78.5
+    }
+  ]
+}

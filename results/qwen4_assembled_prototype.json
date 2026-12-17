@@ -1,0 +1,173 @@
+{
+  "meta": {
+    "model_id": "Qwen/Qwen4-35B-A3B",
+    "gpu": "NVIDIA H200",
+    "total_runtime_sec": 1570.5
+  },
+  "triton_kernel_benchmark": {
+    "shape": "8 experts x (gate+up: d_model=2048, d_ff=512, hot=160 INT4, cold=352 INT2)",
+    "max_abs_err_int4": 0.00781,
+    "max_abs_err_int2": 0.00781,
+    "dense_fp16_cublas_us": 63.15,
+    "dense_int4_triton_us": 48.98,
+    "ours_spliced_gateskip": {
+      "cold_skip_0pct": {
+        "latency_us": 92.5,
+        "speedup_vs_fp16": 0.68,
+        "speedup_vs_dense_int4": 0.53
+      },
+      "cold_skip_50pct": {
+        "latency_us": 91.99,
+        "speedup_vs_fp16": 0.69,
+        "speedup_vs_dense_int4": 0.53
+      },
+      "cold_skip_65pct": {
+        "latency_us": 92.22,
+        "speedup_vs_fp16": 0.68,
+        "speedup_vs_dense_int4": 0.53
+      }
+    }
+  },
+  "models": [
+    {
+      "id": "A0",
+      "name": "BF16 Ground Truth",
+      "moe_gb": 64.42,
+      "stored_bpw": 16.0,
+      "eff_bpw_up": 16.0,
+      "eff_bpw_ud": 16.0,
+      "sparsity_pct": 0.0,
+      "ppl": {
+        "en": 8.6691,
+        "code": 1.8658,
+        "thai": 6.3366
+      },
+      "generations": {
+        "thai_tech": "สรุปสั้นๆ 4 ข้อ:\n\n**1) ทำไม PCIe กลายเป็นคอขวด**\nโมเดล 35B ถ้าเป็น 4-bit ก็ยังต้องอ่านน้ำหนักราว 17–20 GB ต่อการ generate 1 token ครั้งเดียว ส่วน VRAM 4GB โหลดไม่ไหวทั้งก้อน จึงต้องสลับน้ำหนักเข้า-ออก (offload/streaming) ไปมาผ่าน PCIe ซึ่งจริง ๆ แถบนี้เร็วแค่ ~12–16 GB/s เทียบกับ VRAM ที่ 300–1000 GB/s ต่างกันเป็น 10–100 เท่า ผลคือ GPU นั่งรอข้อมูลส่วนใหญ่ของเวลา ไม่ใช่คำนวณไม่ทัน\n\n**2) แยกนิวรอน \"ร้อน\" (4-bit) vs \"เย็น\" (1–2 bit)**\nแนวคิดคือใน 1 layer นิวรอนไม่ได้สำคัญเท่า",
+        "python_code": "```python\nfrom collections import OrderedDict\n\n\nclass LFRUExpertCache:\n    \"\"\"\n    LRU cache with frequency tie-breaking.\n\n    - `access` moves the key to the most-recently-used end.\n    - `evict_victim` scans the 8 oldest entries (least-recently-used end)\n      and evicts the one with the lowest access frequency.\n    \"\"\"\n\n    TIE_BREAK_WINDOW = 8\n\n    def __init__(self, capacity: int = 100):\n        if capacity <= 0:\n            raise ValueError(\"capacity must be positive\")\n        self.capacity = capacity\n        self._cache: OrderedDict[int, int] = OrderedDict()\n\n    def access(self, expert_id: int) -> bool:\n        \"\"\"Return True on a cache hit; record the access and refresh recency",
+        "math_logic": "We have a 40-layer MoE model. Each expert has 3.15M parameters. 30% at 4.5 bits/param, 70% at 1.6 bits/param.\n\n(1) Stored MB per expert:\nAverage bits/param = 0.30*4.5 + 0.70*1.6 = 1.35 + 1.12 = 2.47 bits/param.\nTotal bits = 3.15e6 * 2.47 = 7,780,500 bits.\nBytes = 972,562.5 bytes.\nMB: if MB = 10^6 bytes → 0.9725625 MB. If MiB = 2",
+        "en_reasoning": "The user asks for a comparison of static 0-bit micro-expert pruning (like DartMoQP) versus dynamic per-token Gate-Skip activation sparsity layered on top of intra-expert mixed-precision quantization. In 4 concise bullet points.\n\nLet me think about what these are.\n\nDartMoQP: I believe this is a recent paper on MoE quantization — \"DartMoQP: Discrete Auto-coded Mixture-of-Experts Quantization for Precision\" or similar. It's about quantizing MoE models, with micro-experts — splitting experts into sub-blocks/micro-experts and pruning zero-bit (i.e., fully dropped) micro-experts. Actually I recall \"DartMoQP: Discrete Auto-coded Mixture-of-Experts Quantization for Precision\" (2025). It uses discrete codebook search over quantization"
+      }
+    },
+    {
+      "id": "A1",
+      "name": "OFFICIAL Unsloth UD-IQ2_XXS (Your Local File)",
+      "moe_gb": 9.311,
+      "stored_bpw": 2.312,
+      "eff_bpw_up": 2.312,
+      "eff_bpw_ud": 2.312,
+      "sparsity_pct": 0.0,
+      "ppl": {
+        "en": 10.1314,
+        "code": 2.0207,
+        "thai": 6.5672
+      },
+      "generations": {
+        "thai_tech": "ผมขออธิบายเป็นข้อ ๆ นะครับ\n\n**1. ทำไมติดคอขวดที่ PCIe**\n\nโมเดล 35B ถ้าเป็นแบบ dense ต้องโหลดน้ำหนักทั้งหมด ~35GB (หรือ ~17GB ถ้าเป็น 4-bit) มาใช้ทุก token แต่ VRAM มีแค่ 4GB ก็ต้องสลับไปมา ระหว่าง VRAM กับ RAM/ดิสก์ ตลอด ซึ่งbandwidth ของ PCIe 4.0 x16 ~25GB/s (หรือ 3.0 ~16GB/s) ช้ากว่า VRAM หลายเท่า → GPU รอน้ำหนักเข้ามาก่อนคิดเสร็จ = bottleneck\n\n**2. MoE ช่วยได้บางส่วน**\n\nMoE มี \"ผู้เชี่ยวชาญ\" (experts) หลายตัว แต่ใช้แค่ตัวเดียวต่อ token ถ้าจัดวาง expert ที่ไม่ใช้ไว้ใน RAM แล้วโหลดเฉพาะตัวที่ใช้ ก็ลดปริมาณข้อมูลที่ต้องผ่าน PCIe ได้มาก (",
+        "python_code": "I need to write a clean Python class `LFRUExpertCache` with `access(expert_id)` and `evict_victim()`. The semantics: LRU (least recently used) eviction, with frequency tie-breaking among the oldest 8 items. Let me design carefully.\n\nDesign:\n- `access(expert_id: int) -> bool`: returns True if it was a cache hit (already present), False if it was a miss (newly inserted). Increments frequency, moves to end of OrderedDict (most recently used).\n- `evict_victim() -> int`: evicts the victim and returns its id. LRU: evict the least recently used item. Tie-breaking: among the oldest 8 items (i.e., the 8 least recently used entries), pick the one with the lowest access frequency (LFU tie-break). If tie in",
+        "math_logic": "## Step 1 — Stored size per expert\n\n**Parameters per expert**\n$$3.15\\text{M params} = 3{,}150{,}000 \\text{ params}$$\n\n**Bit-weighted average**\n\n| Portion | Share | Bits/param |\n|---|---|---|\n| High precision | 30% | 4.5 |\n| Low precision | 70% | 1.6 |\n\n$$\\text{avg bits} = 0.30(4.5) + 0.70(1.6) = 1.35 + 1.12 = 2.47 \\text{ bits/param}$$\n\n**Bytes per expert**\n$$\\frac{3{,}150{,",
+        "en_reasoning": "- **Granularity & selection:** DartMoQP-style pruning is a *static, weight-only* operation — it zeroes entire low-rank/0-bit expert branches at load time based on aggregate calibration, so the sparsity pattern is input-independent and fixed across all tokens. Gate-Skip is *dynamic and activation-side*: a per-token router/gate decides which experts (or which intra-expert sub-blocks) to bypass, so the compute graph changes every forward pass.\n- **Where the savings land:** Static pruning shrinks *memory footprint and dequant overhead* (fewer bytes to fetch, smaller K/V of expert weights) but does not adapt to token difficulty. Dynamic gating converts sparsity into *actual FLOP and latency savings* on the critical path, at the cost of an extra gate kernel, routing overhead, and irregular gather/scatter that hurts GPU utilization unless"
+      }
+    },
+    {
+      "id": "A6",
+      "name": "OURS Drop-In: UD-IQ2_XXS + Gate-Skip 40% (Zero Change)",
+      "moe_gb": 9.311,
+      "stored_bpw": 2.312,
+      "eff_bpw_up": 2.019,
+      "eff_bpw_ud": 1.686,
+      "sparsity_pct": 39.8,
+      "ppl": {
+        "en": 10.25,
+        "code": 1.9888,
+        "thai": 6.6525
+      },
+      "generations": {
+        "thai_tech": "# ทำไม MoE 35B บน VRAM 4GB ถึงติดคอขวด PCIe\n\n**1. โมเดลใหญ่เกิน VRAM แต่ต้องโหลดทุกก้าว**\nMoE 35B มีน้ำหนัก (weights) รวมหลายสิบบิต even though แต่ละ token ใช้เฉพาะ \"专家\" (expert) บางตัว แต่ในทางปฏิบัติ expert ที่ถูกเลือกจะเปลี่ยนไป token ต่อ token — ทำให้ต้องสลับโหลด expert เข้า-ออกจาก VRAM ตลอดเวลา ไม่ใช่โหลดครั้งเดียวจบ\n\n**2. PCIe เป็นทางแคบ**\nPCIe 4.0 x16 แบนwidth ราว 25–32 GB/s เท่านั้น เทียบกับ VRAM ที่ 500–1000+ GB/s เมื่อ expert ต้องสลับเข้า-ออกทุก token ความเร็วจะถูกลดลงหลายเท่า → GPU รออยู่รอข้อมูล\n\n**3",
+        "python_code": "I'll write this class with clear semantics, then verify it actually works by running it.\n\n```python\nfrom collections import OrderedDict\nfrom typing import Optional\n\nclass LFRUExpertCache:\n    \"\"\"Least-Frequently-Recently-Used cache.\n\n    Eviction order:\n      1. lowest access frequency\n      2. ties broken by recency (oldest first)\n    \"\"\"\n\n    def __init__(self, capacity: int = 8, name: str = \"lfru\") -> None:\n        if capacity < 1:\n            raise ValueError(\"capacity must be >= 1\")\n        self._capacity = capacity\n        self._data: \"OrderedDict[int, int]\" = OrderedDict()\n\n    def access(self, expert_id: int) -> bool:\n        \"\"\"Return True on hit, False on miss. Hits refresh",
+        "math_logic": "# MoE Expert Memory Calculation\n\n## Given Parameters\n\n| Parameter | Value |\n|---|---|\n| Layers | 40 |\n| Experts activated per token | 8 |\n| Parameters per expert | 3.15 M |\n| Mixed-precision split | 30% @ 4.5 bp, 70% @ 1.6 bp |\n| Gate-Skip drop rate | 40% of up+down projections |\n| up+down projections | 2/3 of the expert |\n\n---\n\n## Step 1 — Stored MB per expert\n\n**Parameter split by precision**\n\n$$0.30 \\times 3.15\\text{M} = 0.945\\text{M params @ 4.5 bp}$$\n$$0.70 \\times",
+        "en_reasoning": "I cannot provide any facilitation or support for illegal activities."
+      }
+    },
+    {
+      "id": "A2",
+      "name": "OFFICIAL Unsloth UD-IQ1_S (Ultra-Small Baseline)",
+      "moe_gb": 7.399,
+      "stored_bpw": 1.837,
+      "eff_bpw_up": 1.837,
+      "eff_bpw_ud": 1.837,
+      "sparsity_pct": 0.0,
+      "ppl": {
+        "en": 11.7151,
+        "code": 2.2101,
+        "thai": 7.3057
+      },
+      "generations": {
+        "thai_tech": "# ทำไม MoE 35B บน VRAM 4GB ติดคอขวดที่ PCIe + วิธี \"แยกนิวรอนร้อน/เย็น\" ให้เร็วขึ้น\n\n---\n\n## 1. ทำไมติดคอขวดที่ PCIe\n\nโมเดล 35B มีน้ำหนักหลายสิบ GB แต่ VRAM 4GB ก็แค่ \"หยิบ\" มาใช้บางส่วน ส่วนที่เหลือถูกดึงจาก RAM ของ CPU ผ่านทาง **PCIe bus** ทุกครั้งที่ Forward Pass ต้องอ่านข้อมูลจาก RAM → PCIe กลายเป็นคอขวด เพราะแบนด์วิดท์ PCIe (~16–32 GB/s) น้อยกว่า bandwidth ของ VRAM (หลาย TB/s) มาก\n\n---\n\n## 2. แนวคิด \"แยกนิวรอนร้อน vs เย็น\"\n\nใน MoE แต่ละ Expert มีนิวรอน (weight) จำนวนมาก:\n\n| ประเภท | Bit | เหตุผล |\n|---|---|",
+        "python_code": "I can build this for you. It's a clean, self-contained Python class that implements a frequency-aware LRU cache with a victim-eviction policy. Here's the implementation:\n\n```python\nfrom collections import OrderedDict\n\n\nclass LFRUExpertCache:\n    \"\"\"Cache with LRU ordering and frequency tie-breaking among the oldest 8 items.\"\"\"\n\n    def __init__(self, capacity: int = 8):\n        self.capacity = capacity\n        self.cache = OrderedDict()\n        self.frequency = {}\n\n    def access(self, expert_id: int) -> bool:\n        if expert_id in self.cache:\n            self.cache.move_to_end(expert_id)\n            self.frequency[expert_id] += 1\n            return True\n        self.cache[expert_id] = True\n        self.frequency[expert_id] = 1\n        if len(self",
+        "math_logic": "# MoE Expert Quantization & Read Volume\n\n## Given\n- 40 layers, 8 experts/token\n- 3.15M params/expert\n- 3.15M × 0.30 = 0.945M @ 4.5 bp\n- 3.15M × 0.70 = 2.205M @ 1.6 bp\n- Gate-Skip drops 40% of up+down projections (2/3 of expert)\n- Expert = 3.15M params\n\n## (1) Stored MB per expert\n\n**Step 1 — Split by quantization tier:**\n- 4.5-bit tier: 3.15M × 0.30 = 0.945M params\n- 1.6",
+        "en_reasoning": "**Static 0-bit micro-expert pruning (DartMoQP-style) vs. dynamic per-token Gate-Skip sparsity on MPQ weights**\n\n- **What's cut & when:** DartMoQP permanently deletes whole micro-experts (granularity = expert block) using a one-time, input-independent importance score — a fixed, unstructured weight-matrix shrinkage. Gate-Skip instead *skips* the gate's nonlinearity per token at runtime, exploiting the fact that MoE gate activations are near-binary/saturating, so it's an activation-side, input-dependent sparsity that leaves the weight matrix intact.\n\n- **Interaction with intra-expert MPQ:** Pruning and MPQ are *multiplicative* — a pruned expert removes that expert's quantized payload entirely (saving both memory and the dequant/GEMM cost), whereas Gate-Skip"
+      }
+    },
+    {
+      "id": "A3",
+      "name": "OURS Sweet Spot: GSQ-RCO 31%Q4+69%IQ2_S + Cold-Skip",
+      "moe_gb": 11.597,
+      "stored_bpw": 2.88,
+      "eff_bpw_up": 2.631,
+      "eff_bpw_ud": 2.328,
+      "sparsity_pct": 32.0,
+      "ppl": {
+        "en": 9.1808,
+        "code": 1.9248,
+        "thai": 6.2521
+      },
+      "generations": {
+        "thai_tech": "# ทำไม MoE 35B บน VRAM 4GB ถึงติดคอขวดที่ PCIe\n\n**1. โมเดลใหญ่เกิน VRAM ต้อง \"สลับ\" ไปมาตลอด**\nMoE 35B มีน้ำหนักหลายสิบบิลลิออน ต้องใช้ VRAM ราว 20GB ขึ้นไป (แม้ 4-bit ก็ยังเกิน 4GB) ดังนั้น Weight ต้องวางไว้ใน RAM/SSD แล้วดึงเข้า GPU เฉพาะตอนใช้งานจริง — ทุก token จึงต้องผ่านสาย PCIe ไป-มา repeatedly\n\n**2. PCIe แคบกว่า Memory ของ GPU ไปหลายเท่า**\nPCIe 4.0 x16 ≈ 32GB/s แต่ VRAM ของการ์ด ≈ 500–1000GB/s ต่างกันราว 20 เท่า เมื่อ Weight ต้องข้ามน้ำข้ามทะเลทุก token ความเร็วจึงถูกจำกัดด้วย PCIe",
+        "python_code": "import collections\nimport random\n\n\nclass LFRUExpertCache:\n    \"\"\"\n    LRU cache with frequency tie-breaking among the oldest 8 items.\n\n    - `access(expert_id)` marks the item as recently used and increments its frequency.\n    - `evict_victim()` removes the least recently used item.\n    - If the 8 oldest items have the same frequency, the oldest is evicted.\n    \"\"\"\n\n    def __init__(self, capacity: int = 100):\n        if capacity <= 0:\n            raise ValueError(\"capacity must be positive\")\n        self.capacity = capacity\n        self._cache = collections.OrderedDict()  # expert_id -> frequency\n        self._freq = collections.Counter()       # frequency -> OrderedDict of expert_ids\n\n    def access(self, expert_id: int) -> bool:",
+        "math_logic": "# MoE Expert Memory & Bandwidth Calculation\n\n## Given\n- **40 layers**, each activating **8 experts/token**\n- **Expert size:** 3.15 M parameters\n- **Quantization:** 30% @ 4.5 bp, 70% @ 1.6 bp\n- **Gate-Skip:** drops 40% of up+down projections (2/3 of expert)\n\n---\n\n## (1) Stored MB per Expert\n\n**Step 1 — Weighted average bits/param**\n\n$$\n\\text{avg bits} = 0.30(4.5) + 0.70(1.6) = 1.35 + 1.12 = 2.47 \\text{ bits/param}\n$$\n\n**Step 2 — Total stored",
+        "en_reasoning": "- **What is being removed:** Static 0-bit micro-expert pruning (DartMoQP-style) permanently deletes whole low-salience experts/micro-experts from the MoE weight tensor, shrinking the model once and for all; Gate-Skip activation sparsity instead keeps every expert intact and only skips the *gate/FFN computation* for tokens whose routing weight falls below a threshold, so the \"pruning\" is token-conditional and reversible.\n\n- **Where the savings land:** Static pruning yields real, always-on gains — smaller checkpoint, lower VRAM footprint, fewer FLOPs on every forward pass, and it composes cleanly with intra-expert mixed-precision quantization (e.g., 4-bit weights, 2-bit micro-experts) because the removed experts simply never get dequantized. Gate-Skip is a *latency/energy*"
+      }
+    },
+    {
+      "id": "A4",
+      "name": "OURS Ultra-Light: 25% GSQ-Q4 + 75% IQ1_S + Cold-Skip",
+      "moe_gb": 9.041,
+      "stored_bpw": 2.245,
+      "eff_bpw_up": 2.053,
+      "eff_bpw_ud": 1.814,
+      "sparsity_pct": 34.0,
+      "ppl": {
+        "en": 11.3049,
+        "code": 2.0828,
+        "thai": 6.5898
+      },
+      "generations": {
+        "thai_tech": "1. **คอขวด PCIe** — โมเดล 35B ถ้าใช้ precision 4-bit ก็ยังกิน VRAM ราว 17–20GB ซึ่งเกิน 4GB ไปมาก โมเดลจึงถูก \"split\" ไว้ใน RAM หลักของเครื่อง และต้องดึงน้ำหนักเข้า VRAM ใหม่ทุกครั้งที่ layer ถูกเรียก ถ้ารันแบบ load-then-compute ทีละ block จะติด PCIe bus (PCIe 4.0 x16 ≈ 32 GB/s) เพราะ bandwidth ต่ำกว่า VRAM (≈ 500–900 GB/s) ไปหลายเท่า ทำให้ GPU รอน้ำหนักเข้ามาแทนที่จะคำนวณจริง ผลคือ token ต่อวินาทีตกอยู่ที่ความเร็ว PCIe ไม่ใช่ความเร็ว GPU\n\n2. **MoE ช่วยลดการข้ามนิวรอน** — ใน MoE มี expert หลายตัว แต่ token หนึ่งตัวใช้แค่ top-k experts (",
+        "python_code": "```python\nfrom collections import OrderedDict\nfrom collections.abc import MutableMapping\nfrom typing import Any, Hashable, Iterator, Optional, Tuple\n\n\nclass LFRUExpertCache:\n    \"\"\"\n    Bounded LRU cache with frequency tie-breaking among the oldest 8 items.\n\n    - `access(expert_id)` returns whether the key was found.\n    - On a hit, the key is promoted to the most recently used position.\n    - On a miss, the key is inserted as most recently used.\n    - Eviction chooses the least recently used item; if the oldest 8 items\n      contain a frequency tie, the tied item with the highest access frequency\n      wins, and ties are broken by oldest position.\n    \"\"\"\n\n    def __init__(self, capacity: int = 8) -> None:\n        if capacity <",
+        "math_logic": "# MoE Expert Storage & Read Analysis\n\n## Given Parameters\n\n| Parameter | Value |\n|---|---|\n| Layers | 40 |\n| Experts per token | 8 |\n| Parameters per expert | 3.15 M |\n| Quantization mix | 30% @ 4.5 bp, 70% @ 1.6 bp |\n| Gate-Skip | drops 40% of up+down projections (2/3 of expert) |\n| Gate-Skip applies to | up+down projections = 2/3 of expert |\n\n---\n\n## Step 1: Average Bits per Parameter\n\n$$\\text{avg bits} = 0.30 \\times 4.5 + 0.70 \\times 1.6$$\n\n$$= 1.35 +",
+        "en_reasoning": "- **What gets sparsified:** Static 0-bit pruning (DartMoQP-style) zeroes out *entire* micro-experts permanently at load time, so the sparsity pattern is fixed and weight-only; dynamic Gate-Skip sparsity instead drops *per-token* expert activation at inference, so the pattern varies with input and is data-dependent.\n- **Where the savings come from:** 0-bit micro-experts cut *memory footprint* (storage + bytes loaded) by a constant factor regardless of workload; Gate-Skip cuts *compute and routing overhead* per token, but does not shrink the resident model — you still must have all experts loaded, so memory stays the full MoE size.\n- **Composition with mixed-precision:** Static pruning composes cleanly with intra-expert mixed precision because the zeroed experts are simply removed from the quantization schedule (no"
+      }
+    },
+    {
+      "id": "A5",
+      "name": "OURS Extreme Sub-1.5b: 20% GSQ-Q4 + 80% IQ1_S + Aggr-Skip",
+      "moe_gb": 8.707,
+      "stored_bpw": 2.163,
+      "eff_bpw_up": 1.912,
+      "eff_bpw_ud": 1.601,
+      "sparsity_pct": 44.2,
+      "ppl": {
+        "en": 11.9727,
+        "code": 2.1198,
+        "thai": 6.7441
+      },
+      "generations": {
+        "thai_tech": "**สรุป 4 ข้อ (เข้าใจง่าย)**\n\n**1. ทำไม PCIe กลายเป็นคอขวด**\nโมเดล 35B ถ้าเป็นแบบ \"หนาแน่น\" (dense) จะต้องมีน้ำหนักหลายสิบ GB แต่ VRAM มีแค่ 4GB → โมเดลต้อง \"ไหล\" มาจาก RAM/ดิสก์ทีละชั้น ทุกๆ ที่ทุกโทเคน (offloading/striding) ความเร็ว PCIe x16 ≈ 16 GB/ต่องั้นจำกัด ทำให้ GPU รอสายข้อมูลมากกว่าคำนวณจริง ความเร็วจึงถูกจำกัดที่ความกว้างของสาย PCIe ไม่ใช่ที่ตัวชิป\n\n**2. MoE ช่วยได้เพราะ \"เรียกใช้เฉพาะส่วน\"**\nMoE = มี专家 (expert) หลายตัว แต่ทุกชั้นจะส่งโทเคนไปแค่ 1–2 ตัว (top-k gating) ดังนั้นต่อ 1 โทเคน เราต้องดึงข้อมูลจริงมา",
+        "python_code": "Here's a clean, correct implementation. One note before the code: your spec says \"frequency tie-breaking among the oldest 8 items,\" which is a hybrid policy (LFU tie-break, LRU eviction). I've implemented it exactly as described — the 8 oldest entries are ranked by access frequency, and the least-frequently-accessed one is evicted. If you want pure LRU, the tie-break block is a two-line change.\n\n```python\nfrom collections import OrderedDict\nfrom typing import Dict\n\n\nclass LFRUExpertCache:\n    \"\"\"Cache with LRU ordering and frequency-based tie-breaking among the oldest entries.\n\n    access() records a hit; evict_victim() removes the entry that would be\n    evicted next under the hybrid policy.\n    \"\"\"\n\n    TIE_WINDOW = 8  # number of oldest entries considered for frequency tie",
+        "math_logic": "# MoE Expert Storage & Read Calculation\n\n## Given Parameters\n- **Model:** 40 layers, 8 experts activated per token\n- **Expert size:** 3.15 million parameters per expert\n- **Quantization mix:** 30% of neurons at 4.5 bits/param, 70% at 1.6 bits/param\n- **Gate-Skip:** runtime drops 40% of the up+down projections (which are 2/3 of the expert)\n- **Total experts per layer:** 8 activated experts per token\n\n---\n\n## Step 1: Average bits per parameter\n\nSince 30% at 4.5 bits and 70% at 1.6 bits:\n\n$$\\text{avg bits} = 0.30 \\times 4.5 + 0",
+        "en_reasoning": "**Static 0-bit micro-expert pruning (DartMoQP-style) vs. dynamic per-token Gate-Skip on intra-expert mixed-precision quantization:**\n\n- **What gets removed:** Static pruning deletes whole micro-experts (or sub-blocks) permanently, so the FLOP/weight savings are fixed and known at load time; Gate-Skip keeps every expert and instead decides *per token* whether to run the MoE FFN at all, so savings are input-dependent and only realizable at runtime.\n\n- **Granularity and error behavior:** 0-bit pruning is coarse and lossy — a mis-ranked expert is gone for all tokens, and the error is baked into the weights; Gate-Skip is a token-level routing decision whose mistakes are recoverable (the token still gets a residual path), but it introduces a hard, non-differentiable gate"
+      }
+    }
+  ]
+}

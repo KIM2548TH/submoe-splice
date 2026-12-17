@@ -1,0 +1,271 @@
+{
+  "meta": {
+    "model_id": "Qwen/Qwen4-35B-A3B",
+    "gpu": "NVIDIA H200",
+    "total_runtime_sec": 835.3,
+    "gguf_stats": {
+      "unsloth_iq2_xxs": {
+        "gate_gb": 2.97,
+        "up_gb": 2.97,
+        "down_gb": 3.372,
+        "total_moe_gb": 9.311,
+        "avg_bpw": 2.312,
+        "gate_bpw": 2.212,
+        "up_bpw": 2.212,
+        "down_bpw": 2.513
+      },
+      "unsloth_iq2_s": {
+        "gate_gb": 3.574,
+        "up_gb": 3.574,
+        "down_gb": 4.312,
+        "total_moe_gb": 11.459,
+        "avg_bpw": 2.846,
+        "gate_bpw": 2.663,
+        "up_bpw": 2.663,
+        "down_bpw": 3.212
+      },
+      "unsloth_q4_k_m": {
+        "gate_gb": 6.241,
+        "up_gb": 6.241,
+        "down_gb": 7.667,
+        "total_moe_gb": 20.149,
+        "avg_bpw": 5.004,
+        "gate_bpw": 4.65,
+        "up_bpw": 4.65,
+        "down_bpw": 5.713
+      },
+      "ista_iq2_s": {
+        "gate_gb": 3.135,
+        "up_gb": 3.135,
+        "down_gb": 3.808,
+        "total_moe_gb": 10.079,
+        "avg_bpw": 2.503,
+        "gate_bpw": 2.336,
+        "up_bpw": 2.336,
+        "down_bpw": 2.837
+      },
+      "ista_q4_k_s": {
+        "gate_gb": 5.566,
+        "up_gb": 5.566,
+        "down_gb": 5.813,
+        "total_moe_gb": 16.945,
+        "avg_bpw": 4.208,
+        "gate_bpw": 4.147,
+        "up_bpw": 4.147,
+        "down_bpw": 4.331
+      }
+    }
+  },
+  "results": [
+    {
+      "id": "G0",
+      "name": "BF16 Ground Truth",
+      "moe_gb": 64.42,
+      "stored_bpw": 16.0,
+      "eff_read_bpw_up_only": 16.0,
+      "eff_read_bpw_up_down": 16.0,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 8.6691,
+        "code": 1.87,
+        "thai": 16.5864
+      },
+      "en_delta_pct": 0.0
+    },
+    {
+      "id": "G1",
+      "name": "OFFICIAL Unsloth UD-Q4_K_M",
+      "moe_gb": 20.149,
+      "stored_bpw": 5.004,
+      "eff_read_bpw_up_only": 5.004,
+      "eff_read_bpw_up_down": 5.004,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 8.7328,
+        "code": 1.8876,
+        "thai": 16.7215
+      },
+      "en_delta_pct": 0.73
+    },
+    {
+      "id": "G1s",
+      "name": "OFFICIAL Unsloth UD-Q4_K_M + Gate-Skip 40% (Drop-in)",
+      "moe_gb": 20.149,
+      "stored_bpw": 5.004,
+      "eff_read_bpw_up_only": 4.387,
+      "eff_read_bpw_up_down": 3.628,
+      "actual_sparsity_pct": 39.8,
+      "ppl": {
+        "en": 8.9477,
+        "code": 1.9015,
+        "thai": 17.3899
+      },
+      "en_delta_pct": 3.21
+    },
+    {
+      "id": "G2",
+      "name": "OFFICIAL Unsloth UD-IQ2_XXS (Your Local File!)",
+      "moe_gb": 9.311,
+      "stored_bpw": 2.312,
+      "eff_read_bpw_up_only": 2.312,
+      "eff_read_bpw_up_down": 2.312,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 10.1314,
+        "code": 1.9463,
+        "thai": 18.8011
+      },
+      "en_delta_pct": 16.87
+    },
+    {
+      "id": "G9",
+      "name": "OURS Drop-in: Unsloth UD-IQ2_XXS + Gate-Skip 40%",
+      "moe_gb": 9.311,
+      "stored_bpw": 2.312,
+      "eff_read_bpw_up_only": 2.02,
+      "eff_read_bpw_up_down": 1.687,
+      "actual_sparsity_pct": 39.7,
+      "ppl": {
+        "en": 10.1981,
+        "code": 1.9339,
+        "thai": 19.5241
+      },
+      "en_delta_pct": 17.64
+    },
+    {
+      "id": "G3",
+      "name": "OFFICIAL Unsloth UD-IQ2_S (Size-Matched Competitor)",
+      "moe_gb": 11.459,
+      "stored_bpw": 2.846,
+      "eff_read_bpw_up_only": 2.846,
+      "eff_read_bpw_up_down": 2.846,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.5976,
+        "code": 1.9479,
+        "thai": 17.7909
+      },
+      "en_delta_pct": 10.71
+    },
+    {
+      "id": "G4",
+      "name": "OFFICIAL ISTA-DASLab GSQ-RCO-IQ2_S (SOTA 2-bit)",
+      "moe_gb": 10.079,
+      "stored_bpw": 2.503,
+      "eff_read_bpw_up_only": 2.503,
+      "eff_read_bpw_up_down": 2.503,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.4749,
+        "code": 1.8928,
+        "thai": 17.9215
+      },
+      "en_delta_pct": 9.3
+    },
+    {
+      "id": "G5",
+      "name": "Ablation: UNSORTED Row-Splice 31%Q4+69%IQ2_XXS (gate+up)",
+      "moe_gb": 11.356,
+      "stored_bpw": 2.82,
+      "eff_read_bpw_up_only": 2.82,
+      "eff_read_bpw_up_down": 2.82,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.8558,
+        "code": 1.9305,
+        "thai": 18.0467
+      },
+      "en_delta_pct": 13.69
+    },
+    {
+      "id": "G6",
+      "name": "OURS Zero-Requant Splice: Unsloth 31%Q4+69%IQ2_XXS",
+      "moe_gb": 11.356,
+      "stored_bpw": 2.82,
+      "eff_read_bpw_up_only": 2.82,
+      "eff_read_bpw_up_down": 2.82,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.5636,
+        "code": 1.9148,
+        "thai": 17.6564
+      },
+      "en_delta_pct": 10.32
+    },
+    {
+      "id": "G7",
+      "name": "OURS Splice + Hot-Protected Cold-Only Gate-Skip",
+      "moe_gb": 11.356,
+      "stored_bpw": 2.82,
+      "eff_read_bpw_up_only": 2.589,
+      "eff_read_bpw_up_down": 2.327,
+      "actual_sparsity_pct": 31.4,
+      "ppl": {
+        "en": 9.9072,
+        "code": 1.898,
+        "thai": 17.927
+      },
+      "en_delta_pct": 14.28
+    },
+    {
+      "id": "G8",
+      "name": "OURS Splice + Full Gate-Skip 40%",
+      "moe_gb": 11.356,
+      "stored_bpw": 2.82,
+      "eff_read_bpw_up_only": 2.426,
+      "eff_read_bpw_up_down": 2.093,
+      "actual_sparsity_pct": 39.8,
+      "ppl": {
+        "en": 9.8015,
+        "code": 1.9404,
+        "thai": 18.5298
+      },
+      "en_delta_pct": 13.06
+    },
+    {
+      "id": "G12",
+      "name": "OURS Compact Splice: Unsloth 20%Q4+80%IQ2_XXS",
+      "moe_gb": 10.615,
+      "stored_bpw": 2.636,
+      "eff_read_bpw_up_only": 2.636,
+      "eff_read_bpw_up_down": 2.636,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.8026,
+        "code": 1.9329,
+        "thai": 18.1759
+      },
+      "en_delta_pct": 13.08
+    },
+    {
+      "id": "G10",
+      "name": "OURS Zero-Requant Splice: GSQ-RCO 31%Q4+69%IQ2_S",
+      "moe_gb": 11.597,
+      "stored_bpw": 2.88,
+      "eff_read_bpw_up_only": 2.88,
+      "eff_read_bpw_up_down": 2.88,
+      "actual_sparsity_pct": 0.0,
+      "ppl": {
+        "en": 9.1331,
+        "code": 1.8569,
+        "thai": 17.6404
+      },
+      "en_delta_pct": 5.35
+    },
+    {
+      "id": "G11",
+      "name": "OURS GSQ-RCO Splice + Hot-Protected Cold-Only Skip",
+      "moe_gb": 11.597,
+      "stored_bpw": 2.88,
+      "eff_read_bpw_up_only": 2.632,
+      "eff_read_bpw_up_down": 2.33,
+      "actual_sparsity_pct": 31.9,
+      "ppl": {
+        "en": 9.3319,
+        "code": 1.8837,
+        "thai": 17.4072
+      },
+      "en_delta_pct": 7.65
+    }
+  ]
+}
