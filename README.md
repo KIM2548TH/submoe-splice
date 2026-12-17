@@ -227,11 +227,18 @@ submoe-splice/
 
 ---
 
-## Honest Limitations & Next Engineering Steps
+## Honest Limitations & Roadmap
 
-1. **`W_down` Column-Major Repacking:** Leaving `ffn_down_exps` untouched gives zero double-quantization error, but skipping `W_down` reads requires column-major/transposed repacking on cache load (otherwise Gate-Skip only skips `W_up`).
+### Current Limitations
+1. **`W_down` Layout Trade-Off:** Leaving `ffn_down_exps` untouched gives zero double-quantization error, and straight-line packed INT2 `W_down` (`117.1 µs` full MLP) proved faster than branchy zero-skipping on GPU (`160.4 µs`).
 2. **Decode-Only Dispatch:** Dynamic Gate-Skip accelerates single-user decode (`batch <= 4`); large prefill batches (`batch > 4`) must dispatch to the dense path to avoid warp divergence.
-3. **Host RAM Floor on Consumer Laptops:** Full 124K offloading with zero SSD swap requires ≥24–32 GB host RAM (to hold both the ~11.6 GB spliced MoE experts and the ~11.5 GB Qwen4 Engram table in pinned memory).
+3. **Host RAM Floor on Consumer Laptops:** Full 128K offloading with zero SSD swap requires ≥24–32 GB host RAM (to hold both the ~11.6 GB spliced MoE experts and the ~11.0 GB Qwen4 Engram table cleanly in RAM).
+
+### Planned Roadmap
+- [ ] **Native `llama.cpp` / `ik_llama.cpp` C++/CUDA PR:** Dynamic Per-Expert LFRU VRAM Cache + Spliced GGUF loader (see [docs/LLAMA_CPP_INTEGRATION.md](docs/LLAMA_CPP_INTEGRATION.md)).
+- [ ] **`vLLM` / `SGLang` Triton MoE Plug-In:** Drop-in `FusedMoE` dispatch using our 1-launch Triton kernels for 16 GB T4 / 24 GB L4 serving.
+- [ ] **Cross-Architecture Validation:** Replicate Zero-Requantize Row-Splicing + Hot-Protected Cold-Skip on a second fine-grained MoE family (e.g., `Qwen3-30B-A3B`).
+- [ ] **Full-Split `lm-eval` Suite:** Expand from 1,885Q/model to full un-subsampled test splits for journal publication.
 
 ---
 
