@@ -94,7 +94,21 @@ flowchart LR
 
 ---
 
-### 4. Standard Downstream Benchmarks (`ARC-Challenge 200Q`, `MMLU-STEM/CS 200Q`, `GSM8K 24Q`)
+### 4. Official Industry Benchmarks (`EleutherAI lm-evaluation-harness v0.4.13`, 9,425 Evaluations)
+
+Evaluated on NVIDIA H200 using **100% real dequantized official GGUF bytes** (`libggml-base.so`, 0-shot standard harness, `1,885` questions/model across 5 canonical benchmarks including **all 57 MMLU subjects**):
+
+| ID | Model / Method | Stored bpw | Eff Read bpw | ARC-C *(500Q, acc\_norm)* | WinoGrande *(500Q)* | HellaSwag *(300Q, acc\_norm)* | MMLU 57-Subj *(285Q)* | BoolQ *(300Q)* | **5-Bench AVG** | Δ vs BF16 |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **L0** | `BF16` Ground Truth | 16.00 | 16.00 | `59.00` | `72.60` | `73.33` | `84.91` | `84.33` | **`74.83%`** | `0.00 pp` |
+| **L1** | OFFICIAL `Unsloth UD-Q4_K_M` *(4-bit Ref)* | 5.00 | 5.00 | `58.80` | `70.40` | `73.67` | `82.81` | `83.00` | **`73.74%`** | `-1.09 pp` |
+| **L2** | OFFICIAL `Unsloth UD-IQ2_XXS` | 2.31 | 2.31 | `56.20` | `72.60` | `69.00` | `83.86` | `82.67` | **`72.87%`** | `-1.96 pp` |
+| **L3** | OFFICIAL `ISTA-DASLab GSQ-RCO-IQ2_S` *(SOTA)* | 2.50 | 2.50 | `59.80` | `73.00` | `71.33` | `81.40` | `82.67` | **`73.64%`** | `-1.19 pp` |
+| **L4** | **★ OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`59.40`** | **`73.40`** | **`71.33`** | **`84.21`** | **`83.33`** | **`74.33%`** | **`-0.50 pp`** |
+
+> **Headline Industry Validation (`lm-eval v0.4.13`):** At **`2.33 eff bpw`**, **`OURS A3`** retains **`99.3%` of full BF16 accuracy (`74.33%` vs `74.83%`, only `-0.50 pp` gap)** — outperforming **`Unsloth UD-Q4_K_M` (`73.74%`, `+0.59 pp`, winning 4/5 benchmarks at <½ read bandwidth)**, **`GSQ-RCO-IQ2_S` (`73.64%`, `+0.69 pp`, `+2.81 pp` on 57-subject MMLU)**, and **`UD-IQ2_XXS` (`72.87%`, `+1.46 pp`, winning 5/5 benchmarks)**!
+
+#### Supplementary Instruct/Reasoning Suite (`ARC-Challenge 200Q`, `MMLU-STEM/CS 200Q`, `GSM8K 24Q`)
 
 Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (`libggml-base.so`, greedy decoding, `max_new_tokens=320` on GSM8K):
 
@@ -119,6 +133,16 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (
 | MTP `n_max=3` (default, `-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `13.23` (`-24.5%` \| `84.3%`) | `12.50` (`-36.5%` \| `32.1%`) |
 
 *Why `n_max=1` wins while default `n_max=3` slows down by `-24.5%` to `-36.5%` even at `84.3%` acceptance:* on CPU-offloaded 256-expert MoE, verifying 4 draft tokens simultaneously activates 2.5–3× more unique experts across DDR5, whereas `n_max=1` (2-token verify) leverages consecutive-token expert locality and Qwen4's native depth-1 MTP head, and `-ctkd/-ctvd q4_0` shrinks the MTP draft KV cache from `256 MiB` (OOM) to `~72 MiB`.
+
+#### Multi-Tier Hardware Comparison (`4 GB` vs `6 GB` vs `100% GPU-Resident @ 128K`, NVIDIA L4)
+
+| Model | 128K Total VRAM *(vs Q4)* | Min GPU (0% offload) | `6 GB` VRAM Hit / Async `tok/s` | `4 GB` VRAM Hit / Async `tok/s` | `lm-eval` 5-Bench AVG |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Official `UD-Q4_K_M` | `22.48 GB` (`0%`) | `24 GB` | `77.0%` / `56.4 t/s` | `60.9%` / `38.3 t/s` | `73.74%` |
+| Official `GSQ-RCO-IQ2_S` | `12.41 GB` (`-44.8%`) | `16 GB` | `86.8%` / `95.6 t/s` | `74.1%` / `78.6 t/s` | `73.64%` |
+| Official `UD-IQ2_XXS` | `11.64 GB` (`-48.2%`) | `16 GB` | `87.8%` / `98.6 t/s` | `75.1%` / `83.9 t/s` | `72.87%` |
+| **★ OURS `A3` (Sweet Spot)** | **`13.93 GB` (`-38.0%`)** | **`16 GB`** *(fits T4!)* | **`85.1%` / `94.6 t/s`** | **`72.6%` / `70.6 t/s`** | **`74.33%` 🏆** |
+| **OURS `A4` (Ultra-Light)** | **`11.37 GB` (`-49.4%`)** | **`12 GB`** *(fits 3060!)* | **`88.2%` / `101.1 t/s`** | **`75.4%` / `85.9 t/s`** | *(`78.5%` on 3-bench)* |
 
 ---
 

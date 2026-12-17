@@ -1,0 +1,76 @@
+{
+  "meta": {
+    "harness": "EleutherAI lm-evaluation-harness",
+    "lm_eval_version": "0.4.13",
+    "gpu": "NVIDIA H200",
+    "total_questions_per_model": 1885,
+    "runtime_sec": 2718.7
+  },
+  "results": [
+    {
+      "id": "L0",
+      "name": "BF16 Ground Truth",
+      "stored_bpw": 16.0,
+      "eff_bpw": 16.0,
+      "arc_challenge_500": 59.0,
+      "winogrande_500": 72.6,
+      "hellaswag_300": 73.33,
+      "mmlu_57subj_285": 84.91,
+      "boolq_300": 84.33,
+      "avg_5bench": 74.83,
+      "elapsed_sec": 560.8
+    },
+    {
+      "id": "L1",
+      "name": "OFFICIAL Unsloth UD-Q4_K_M",
+      "stored_bpw": 5.0,
+      "eff_bpw": 5.0,
+      "arc_challenge_500": 58.8,
+      "winogrande_500": 70.4,
+      "hellaswag_300": 73.67,
+      "mmlu_57subj_285": 82.81,
+      "boolq_300": 83.0,
+      "avg_5bench": 73.74,
+      "elapsed_sec": 452.8
+    },
+    {
+      "id": "L2",
+      "name": "OFFICIAL Unsloth UD-IQ2_XXS",
+      "stored_bpw": 2.31,
+      "eff_bpw": 2.31,
+      "arc_challenge_500": 56.2,
+      "winogrande_500": 72.6,
+      "hellaswag_300": 69.0,
+      "mmlu_57subj_285": 83.86,
+      "boolq_300": 82.67,
+      "avg_5bench": 72.87,
+      "elapsed_sec": 455.9
+    },
+    {
+      "id": "L3",
+      "name": "OFFICIAL ISTA-DASLab GSQ-RCO-IQ2_S",
+      "stored_bpw": 2.5,
+      "eff_bpw": 2.5,
+      "arc_challenge_500": 59.8,
+      "winogrande_500": 73.0,
+      "hellaswag_300": 71.33,
+      "mmlu_57subj_285": 81.4,
+      "boolq_300": 82.67,
+      "avg_5bench": 73.64,
+      "elapsed_sec": 454.9
+    },
+    {
+      "id": "L4",
+      "name": "OURS A3: GSQ-RCO Splice + Cold-Skip",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.33,
+      "arc_challenge_500": 59.4,
+      "winogrande_500": 73.4,
+      "hellaswag_300": 71.33,
+      "mmlu_57subj_285": 84.21,
+      "boolq_300": 83.33,
+      "avg_5bench": 74.33,
+      "elapsed_sec": 565.2
+    }
+  ]
+}

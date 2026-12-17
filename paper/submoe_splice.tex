@@ -31,7 +31,7 @@
 \maketitle
 
 \begin{abstract}
-Running ultra-fine-grained Mixture-of-Experts (MoE) LLMs such as \texttt{Qwen4-35B-A3B} (40 layers $\times$ 256 experts, top-8 routing, $d_{\text{ff}}=512$) at 128K context on consumer 4\,GB--16\,GB GPUs faces a steep accuracy--bandwidth wall: 4-bit checkpoints (\texttt{UD-Q4\_K\_M}, 20.15\,GB MoE) overflow even 16\,GB GPUs, whereas 2-bit checkpoints (\texttt{UD-IQ2\_XXS}) degrade reasoning accuracy. We present \textbf{SubMoE-Splice}, a strictly \emph{training-free and quantizer-free} framework built on three empirical findings: (1)~inside ultra-fine-grained MoE experts, activation energy follows a sharp static power law (top 30\% neurons hold 64.8\%--81.6\% of energy), so zero-loss energy sorting outperforms co-activation clustering on every metric; (2)~because GGUF quantizes \texttt{ffn\_gate\_exps} and \texttt{ffn\_up\_exps} along contiguous input rows ($n_{e}[0]=d_{\text{model}}=2048$), bit-exact \textbf{Zero-Requantize Row-Splicing} combines Hot 31.25\% \texttt{Q4\_K\_S} rows with Cold 68.75\% \texttt{IQ2\_S} rows directly from two off-the-shelf SOTA GGUFs while leaving \texttt{ffn\_down\_exps} 100\% untouched; and (3)~\textbf{Hot-Protected Cold-Only Dynamic Gate-Skip} eliminates the false safety refusals and cross-lingual leakage triggered by unprotected 2-bit gate skipping while cutting effective read bandwidth to \textbf{2.33\,bpw}. On real dequantized official GGUF bytes (\texttt{libggml-base.so}), \texttt{SubMoE-Splice A3} achieves \textbf{84.4\%} average accuracy across ARC-Challenge, MMLU-STEM/CS, and GSM8K (\textbf{98.9\%} of full BF16's 85.3\%), outperforming official \texttt{UD-Q4\_K\_M} (83.1\% at 5.00\,bpw), \texttt{GSQ-RCO-IQ2\_S} (83.8\% at 2.50\,bpw), and \texttt{UD-IQ2\_XXS} (83.3\% at 2.31\,bpw). Paired with a 1-launch fused Triton kernel (\textbf{2.44$\times$} vs.\ FP16 cuBLAS on NVIDIA L4; 117.1\,$\mu$s full MLP) and an LFRU+Co-Activation VRAM cache, \texttt{A3} fits 100\% inside a 16\,GB Tesla T4 at 128K context (13.39\,GB allocated, 0\% CPU offload) and reaches 89.2\,tok/s under a strict 4\,GB/124K cap on L4. On a physical 4\,GB RTX 3050 Ti laptop at 128K context, we further show that locking built-in MTP speculative decoding to $n_{\max}=1$ with quantized draft KV (\texttt{Q4\_0}) yields up to \textbf{+65.9\%} lossless Code speedup (24.35\,tok/s) where default $n_{\max}=3$ causes a $-24.5\%$ slowdown.
+Running ultra-fine-grained Mixture-of-Experts (MoE) LLMs such as \texttt{Qwen4-35B-A3B} (40 layers $\times$ 256 experts, top-8 routing, $d_{\text{ff}}=512$) at 128K context on consumer 4\,GB--16\,GB GPUs faces a steep accuracy--bandwidth wall: 4-bit checkpoints (\texttt{UD-Q4\_K\_M}, 20.15\,GB MoE) overflow even 16\,GB GPUs, whereas 2-bit checkpoints (\texttt{UD-IQ2\_XXS}) degrade reasoning accuracy. We present \textbf{SubMoE-Splice}, a strictly \emph{training-free and quantizer-free} framework built on three empirical findings: (1)~inside ultra-fine-grained MoE experts, activation energy follows a sharp static power law (top 30\% neurons hold 64.8\%--81.6\% of energy), so zero-loss energy sorting outperforms co-activation clustering on every metric; (2)~because GGUF quantizes \texttt{ffn\_gate\_exps} and \texttt{ffn\_up\_exps} along contiguous input rows ($n_{e}[0]=d_{\text{model}}=2048$), bit-exact \textbf{Zero-Requantize Row-Splicing} combines Hot 31.25\% \texttt{Q4\_K\_S} rows with Cold 68.75\% \texttt{IQ2\_S} rows directly from two off-the-shelf SOTA GGUFs while leaving \texttt{ffn\_down\_exps} 100\% untouched; and (3)~\textbf{Hot-Protected Cold-Only Dynamic Gate-Skip} eliminates the false safety refusals and cross-lingual leakage triggered by unprotected 2-bit gate skipping while cutting effective read bandwidth to \textbf{2.33\,bpw}. On real dequantized official GGUF bytes (\texttt{libggml-base.so}), \texttt{SubMoE-Splice A3} achieves \textbf{74.33\%} 5-benchmark average on the official EleutherAI \texttt{lm-evaluation-harness v0.4.13} (9,425 evaluations across ARC-Challenge, WinoGrande, HellaSwag, 57-subject MMLU, and BoolQ---\textbf{99.3\%} of BF16's 74.83\%, $-0.50$\,pp), outperforming official \texttt{UD-Q4\_K\_M} (73.74\% at 5.00\,bpw), \texttt{GSQ-RCO-IQ2\_S} (73.64\% at 2.50\,bpw), and \texttt{UD-IQ2\_XXS} (72.87\% at 2.31\,bpw), and likewise leads on our instruct reasoning suite (\textbf{84.4\%} vs.\ 83.1\% \texttt{UD-Q4\_K\_M}). Paired with a 1-launch fused Triton kernel (\textbf{2.44$\times$} vs.\ FP16 cuBLAS on NVIDIA L4; 117.1\,$\mu$s full MLP) and an LFRU+Co-Activation VRAM cache, \texttt{A3} fits 100\% inside a 16\,GB Tesla T4 at 128K context (13.39\,GB allocated, 0\% CPU offload) and reaches 89.2\,tok/s under a strict 4\,GB/124K cap on L4. On a physical 4\,GB RTX 3050 Ti laptop at 128K context, we further show that locking built-in MTP speculative decoding to $n_{\max}=1$ with quantized draft KV (\texttt{Q4\_0}) yields up to \textbf{+65.9\%} lossless Code speedup (24.35\,tok/s) where default $n_{\max}=3$ causes a $-24.5\%$ slowdown.
 \end{abstract}
 
 \section{Introduction}
@@ -104,7 +104,25 @@ Ablation: Unsorted Splice (Unsloth) & 2.82 & 9.856 & 1.931 & 18.047 \\
 
 \begin{table}[t]
 \centering
-\caption{Downstream accuracy (ARC-C 200Q, MMLU-STEM 200Q, GSM8K 24Q, greedy decoding, \texttt{max\_new\_tokens}=320).}
+\caption{Official EleutherAI \texttt{lm-evaluation-harness v0.4.13} (0-shot, 1,885 questions/model, 9,425 total evaluations).}
+\label{tab:lmeval}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model / Method (Eff bpw) & ARC-C & Wino & Hella & MMLU57 & BoolQ & \textbf{AVG} \\
+\midrule
+BF16 Ground Truth (16.00) & 59.00 & 72.60 & 73.33 & 84.91 & 84.33 & \textbf{74.83} \\
+Official \texttt{UD-Q4\_K\_M} (5.00) & 58.80 & 70.40 & \textbf{73.67} & 82.81 & 83.00 & 73.74 \\
+Official \texttt{UD-IQ2\_XXS} (2.31) & 56.20 & 72.60 & 69.00 & 83.86 & 82.67 & 72.87 \\
+Official \texttt{GSQ-RCO-IQ2\_S} (2.50) & \textbf{59.80} & 73.00 & 71.33 & 81.40 & 82.67 & 73.64 \\
+\textbf{OURS \texttt{A3} (2.33)} & 59.40 & \textbf{73.40} & 71.33 & \textbf{84.21} & \textbf{83.33} & \textbf{74.33} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Instruct/reasoning suite (ARC-C 200Q, MMLU-STEM 200Q, GSM8K 24Q, greedy decoding, \texttt{max\_new\_tokens}=320).}
 \label{tab:bench}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccccc@{}}
