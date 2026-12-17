@@ -45,6 +45,7 @@ def select_llama_profile(vram_mib: float, ctx: int = 131072, enable_mtp: bool = 
         mtp_n_max = 3
         tier = "16+ GB VRAM Tier (Full GPU MoE + MTP n_max=3)"
 
+    b_size, ub_size = ("512", "256") if vram_mib <= 4608 else ("1024", "512")
     flags = [
         "-ngl", "99",
         *moe_flags,
@@ -53,8 +54,8 @@ def select_llama_profile(vram_mib: float, ctx: int = 131072, enable_mtp: bool = 
         "-ctk", kv_type,
         "-ctv", kv_type,
         "-c", str(ctx),
-        "-b", "1024",
-        "-ub", "512",
+        "-b", b_size,
+        "-ub", ub_size,
     ]
     if enable_mtp:
         flags.extend([
