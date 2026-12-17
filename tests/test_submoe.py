@@ -11,7 +11,13 @@ from submoe.calibrator import (
     verify_zero_loss_permutation,
 )
 from submoe.gguf_splicer import GGUFReader, ZeroRequantRowSplicer
-from submoe.offload_engine import LFRUCoActCache, OffloadBudget, amdahl_roofline_speedup
+from submoe.offload_engine import (
+    HybridOffloadScheduler,
+    LFRUCoActCache,
+    OffloadBudget,
+    adaptive_topk_select,
+    amdahl_roofline_speedup,
+)
 
 
 LOCAL_UNSLOTH_GGUF = (
@@ -82,6 +88,29 @@ class TestSubMoESplice(unittest.TestCase):
         sp_65 = amdahl_roofline_speedup(f_moe=0.85, load_reduction=0.645, overhead=0.06)
         self.assertAlmostEqual(sp_27, 1.20, places=2)
         self.assertAlmostEqual(sp_65, 1.95, places=2)
+
+    def test_adaptive_topk_expert_skip_and_renorm(self):
+        exps = [10, 20, 30, 40, 50, 60, 70, 80]
+        weights = [0.35, 0.25, 0.16, 0.10, 0.06, 0.04, 0.025, 0.015]
+        kept_e, kept_w = adaptive_topk_select(exps, weights, min_k=4, rel_threshold=0.25)
+        # Cutoff = 0.35 * 0.25 = 0.0875 -> keeps top 4 strictly, drops 50..80, preserves weight sum!
+        self.assertEqual(kept_e, [10, 20, 30, 40])
+        self.assertAlmostEqual(sum(kept_w), sum(weights), places=6)
+
+    def test_hybrid_gpu_cpu_scheduler_latency(self):
+        cache = LFRUCoActCache(capacity=8, partner_map={1: [9], 2: [10]})
+        for e in (1, 2, 3, 4, 5, 6):
+            cache.access(e)
+        sched = HybridOffloadScheduler(cache, promote_min_freq=2, max_lookahead_prefetch=2)
+        plan = sched.plan_layer([1, 2, 3, 4, 5, 6, 77, 88])
+        self.assertEqual(plan.gpu_hit_experts, [1, 2, 3, 4, 5, 6])
+        self.assertEqual(plan.cpu_miss_experts, [77, 88])
+        self.assertEqual(plan.async_promote_experts, [])  # 1st miss not promoted yet
+        self.assertEqual(plan.lookahead_prefetch_experts, [9, 10])
+        sync_ms, hyb_ms = sched.estimate_step_latency_ms(
+            n_gpu_hits=6, n_cpu_misses=2, gpu_ms_per_expert=0.01, cpu_ms_per_expert=0.10, pcie_ms_per_expert=0.15
+        )
+        self.assertLess(hyb_ms, sync_ms)
 
     @unittest.skipUnless(os.path.exists(LOCAL_UNSLOTH_GGUF), "Local Qwen4 GGUF not present")
     def test_real_gguf_zero_requant_row_splicing_bit_exact(self):

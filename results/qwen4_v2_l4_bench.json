@@ -1,0 +1,33 @@
+{
+  "meta": {
+    "gpu": "NVIDIA L4",
+    "pcie_gbps": 11.93,
+    "repack_1exp_us": 384.13
+  },
+  "e1_end_to_end_mlp_us": {
+    "fp16_cublas_e8": 223.15,
+    "v1_gateup_skip_plus_fp16_down_e8": 157.55,
+    "v1_gateup_skip_plus_dense_int2_down_e8": 117.81,
+    "v2_e1a_zero_atomic_sparse_int2_down_e8": 160.4,
+    "v2_e1b_atomic_1launch_full_mlp_e8": 189.53,
+    "v2_e1a_adaptive_e6": 154.78,
+    "v2_e1b_adaptive_e6": 149.24,
+    "max_abs_err_v2a": 0.01562,
+    "max_abs_err_v2b": 0.01611,
+    "actual_sparsity_pct": 30.93
+  },
+  "e2_l4_4gb_124k_tps": {
+    "v1_core_a3": 66.9,
+    "v2_e1_colmajor_down": 66.8,
+    "v2_e1_e2_lookahead": 89.2,
+    "v2_e1_e2_e3_adaptive_e6": 92.9,
+    "v2_full_plus_mtp_n1_code_est": 125.4
+  },
+  "rtx3050ti_4gb_128k_calibrated_tps": {
+    "measured_today_llama_cpp_mtp_n1_code": 23.6,
+    "v1_core_a3_async_pcie": 56.0,
+    "v2_hybrid_gpu_cpu": 63.6,
+    "v2_hybrid_plus_adaptive_e6": 66.5,
+    "v2_full_plus_mtp_n1_code": 89.8
+  }
+}

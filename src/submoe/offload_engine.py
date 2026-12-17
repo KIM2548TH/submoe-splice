@@ -151,3 +151,143 @@ def amdahl_roofline_speedup(f_moe: float, load_reduction: float, overhead: float
     """Memory-bandwidth roofline decode speedup model."""
     denom = (1.0 - f_moe) + f_moe * (1.0 - load_reduction) + overhead
     return 1.0 / max(denom, 1e-6)
+
+
+# =============================================================================
+# Phase-2 Extensions (E2 & E3):
+#   - E2: Hybrid GPU-Hit + Parallel CPU-Miss Scheduler & Lookahead Prefetch
+#   - E3: Adaptive Top-k Expert-Skip (Router Relative-Probability Pruning)
+# =============================================================================
+
+def adaptive_topk_select(
+    expert_ids: List[int],
+    router_weights: List[float],
+    min_k: int = 4,
+    rel_threshold: float = 0.25,
+) -> Tuple[List[int], List[float]]:
+    """
+    Phase-2 Extension (E3): Adaptive Top-k Expert-Skip stacked orthogonally on top of SubMoE-Splice.
+    Always protects the top `min_k` highest-weight experts and prunes low-contribution tail experts
+    whose weight < `rel_threshold * max_weight`, then renormalizes retained weights to preserve sum.
+    """
+    if not expert_ids or len(expert_ids) <= min_k or rel_threshold <= 0.0:
+        return list(expert_ids), list(router_weights)
+
+    paired = sorted(zip(expert_ids, router_weights), key=lambda kv: kv[1], reverse=True)
+    orig_sum = sum(w for _, w in paired)
+    top1_w = paired[0][1]
+    cutoff = top1_w * rel_threshold
+
+    kept = [paired[i] for i in range(len(paired)) if i < min_k or paired[i][1] >= cutoff]
+    kept_sum = sum(w for _, w in kept)
+    scale = (orig_sum / kept_sum) if kept_sum > 1e-12 else 1.0
+    return [e for e, _ in kept], [w * scale for _, w in kept]
+
+
+@dataclass
+class HybridStepPlan:
+    """Execution split for a single MoE layer under Hybrid GPU-Hit + Parallel CPU-Miss scheduling."""
+
+    gpu_hit_experts: List[int]
+    cpu_miss_experts: List[int]
+    async_promote_experts: List[int]
+    lookahead_prefetch_experts: List[int]
+
+
+class HybridOffloadScheduler:
+    """
+    Phase-2 Extension (E2): Eliminates synchronous PCIe stalls on the ~28% VRAM cache misses.
+
+    Instead of stalling the GPU while copying missed experts over PCIe:
+      1. GPU executes all `gpu_hit_experts` immediately from 4 GB VRAM cache.
+      2. Multi-core CPU executes `cpu_miss_experts` directly from host DDR5 RAM *in parallel*
+         with GPU execution (zero synchronous PCIe stall!), returning only a tiny [D] fp16 vector.
+      3. Background async H2D copy promotes frequently missed experts & 1-layer lookahead targets
+         into VRAM cache while compute proceeds.
+    """
+
+    def __init__(
+        self,
+        cache: LFRUCoActCache,
+        promote_min_freq: int = 2,
+        max_lookahead_prefetch: int = 2,
+    ):
+        self.cache = cache
+        self.promote_min_freq = max(1, promote_min_freq)
+        self.max_lookahead_prefetch = max(0, max_lookahead_prefetch)
+        self.total_gpu_hits = 0
+        self.total_cpu_misses = 0
+        self.total_async_promotions = 0
+
+    def plan_layer(
+        self,
+        active_experts: List[int],
+        next_layer_predicted: Optional[List[int]] = None,
+    ) -> HybridStepPlan:
+        gpu_hits: List[int] = []
+        cpu_misses: List[int] = []
+        async_promotes: List[int] = []
+
+        for e in active_experts:
+            if e in self.cache._lru:
+                self.cache.access(e)
+                gpu_hits.append(e)
+            else:
+                # Record access frequency without forcing synchronous blocking H2D stall
+                freq = self.cache._freq.get(e, 0) + 1
+                self.cache._freq[e] = freq
+                self.cache.misses += 1
+                cpu_misses.append(e)
+                if freq >= self.promote_min_freq:
+                    async_promotes.append(e)
+
+        # Promote warm misses asynchronously after CPU finishes current step
+        for e in async_promotes:
+            self.cache.install_prefetched(e)
+
+        # Cross-layer lookahead / co-activation prefetch candidates
+        lookahead: List[int] = []
+        if next_layer_predicted:
+            for e in next_layer_predicted:
+                if e not in self.cache._lru and e not in lookahead:
+                    lookahead.append(e)
+                    if len(lookahead) >= self.max_lookahead_prefetch:
+                        break
+        else:
+            lookahead = self.cache.recommend_prefetches(active_experts, max_prefetch=self.max_lookahead_prefetch)
+
+        self.total_gpu_hits += len(gpu_hits)
+        self.total_cpu_misses += len(cpu_misses)
+        self.total_async_promotions += len(async_promotes)
+
+        return HybridStepPlan(
+            gpu_hit_experts=gpu_hits,
+            cpu_miss_experts=cpu_misses,
+            async_promote_experts=async_promotes,
+            lookahead_prefetch_experts=lookahead,
+        )
+
+    @staticmethod
+    def estimate_step_latency_ms(
+        n_gpu_hits: int,
+        n_cpu_misses: int,
+        gpu_ms_per_expert: float,
+        cpu_ms_per_expert: float,
+        pcie_ms_per_expert: float,
+        overlap_pcie_with_compute: bool = True,
+        n_async_promotes: int = 0,
+    ) -> Tuple[float, float]:
+        """
+        Compares synchronous PCIe-stall latency vs Hybrid GPU-Hit + Parallel CPU-Miss latency.
+        Returns: (sync_pcie_ms, hybrid_parallel_ms)
+        """
+        sync_pcie_ms = n_cpu_misses * pcie_ms_per_expert + (n_gpu_hits + n_cpu_misses) * gpu_ms_per_expert
+        gpu_work_ms = n_gpu_hits * gpu_ms_per_expert
+        cpu_work_ms = n_cpu_misses * cpu_ms_per_expert
+        parallel_compute_ms = max(gpu_work_ms, cpu_work_ms)
+        if overlap_pcie_with_compute:
+            # Async H2D promotion overlaps with parallel GPU+CPU execution
+            hybrid_ms = max(parallel_compute_ms, n_async_promotes * pcie_ms_per_expert * 0.5)
+        else:
+            hybrid_ms = parallel_compute_ms + n_async_promotes * pcie_ms_per_expert
+        return sync_pcie_ms, hybrid_ms

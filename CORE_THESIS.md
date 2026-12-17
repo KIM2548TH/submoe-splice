@@ -1,0 +1,51 @@
+# SubMoE-Splice — Core Research Thesis & Locked Milestone (`v1.0-core-milestone`)
+
+> **Rule for all future engineering extensions (`v2+`):** Every optimization built after `v1.0` must stack cleanly *on top of* these three locked core contributions without diluting, replacing, or compromising the headline scientific claim.
+
+---
+
+## 1. Core Headline Claim (What We Highlight Above Everything Else)
+
+**In ultra-fine-grained MoEs (`Qwen4-35B-A3B`: 40 layers × 256 experts, `d_ff = 512`), you do NOT need to train, distill, or run a custom quantizer to beat official SOTA 2-bit GGUFs or match 4-bit accuracy under 4 GB VRAM.**
+
+By exploiting the empirical **static Hot-Cold power-law neuron hierarchy** inside each expert (top 30% neurons hold `64.8–81.6%` static energy) and GGUF's row-independent quantization axis (`ne[0] = d_model = 2048`), **`SubMoE-Splice A3`** achieves:
+
+- **Downstream Accuracy (`ARC-C 200Q` + `MMLU-STEM 200Q` + `GSM8K 24Q`):** **`84.4%` AVG** (`98.9%` of full `BF16` `85.3%`) — outperforming **Official `Unsloth UD-Q4_K_M` (`83.1%`, `5.00 bpw`)**, **Official `ISTA-DASLab GSQ-RCO-IQ2_S` (`83.8%`, `2.50 bpw`)**, and **Official `Unsloth UD-IQ2_XXS` (`83.3%`, `2.31 bpw`)** at just **`2.33 eff bpw`** read bandwidth!
+- **Perplexity (`libggml-base.so` bit-exact real bytes):** Beats `GSQ-RCO-IQ2_S` across **all 3 domains** (EN `9.332` vs `9.475`, Code `1.884` vs `1.893` — beating `UD-Q4_K_M`'s `1.888`, Thai `17.407` vs `17.922`).
+- **4 GB VRAM @ 124K–128K Context:** Boots and runs where `vLLM` (OOM) and `Magnitude` (`model_does_not_fit`) fail — achieving **`72.0 tok/s`** (`2.37×` vs `Q4_K_M`, `-67.2%` PCIe traffic) on strict 4 GB VRAM L4, and **`23.61 tok/s` Code / `21.00 tok/s` Thai** on a real consumer **RTX 3050 Ti 4 GB Laptop @ 128K** with lossless MTP `n_max=1`.
+
+---
+
+## 2. The Three Unclaimed Core Pillars (Our Scientific Novelty)
+
+1. **Zero-Requantize Intra-Expert GGUF Row-Splicing (`src/submoe/gguf_splicer.py`)**
+   - Directly splices raw quantized bytes from two off-the-shelf SOTA GGUFs (`Hot 31.25%` from `Q4_K_S` + `Cold 68.75%` from `IQ2_S`) along the contiguous `ne[0] = 2048` axis of `ffn_gate_exps` and `ffn_up_exps`.
+   - Leaves `ffn_down_exps` **100% untouched** → zero double-quantization error, zero calibration-induced drift on `W_down`, zero custom quantizer needed.
+2. **Hot-Protected Cold-Only Dynamic Gate-Skip (`src/submoe/calibrator.py`)**
+   - Unprotected Gate-Skip on 2-bit MoEs (`A6`) triggers **false safety refusals and Chinese token leakage in Thai output** despite minor PPL changes.
+   - Locking the top `31.25%` Hot rows dense while dynamically skipping Cold rows (`|SiLU(gate)| < τ_l`, ~`31.9%` total sparsity) eliminates 100% of refusal/language failures while cutting effective weight reads from `2.88` → `2.33 eff bpw`.
+3. **1-Launch Fused Triton Kernel + LFRU-CoAct 4 GB / 128K Offload Engine (`src/submoe/triton_fused_kernel.py`, `src/submoe/offload_engine.py`)**
+   - Eliminates the ~43 µs multi-launch tax of naive Hot/Cold splits via **one single persistent Triton kernel launch** (`2.28×` vs Dense FP16 cuBLAS, `1.10×` vs 1-Launch Dense INT4 Triton on NVIDIA L4).
+   - Exploits `Qwen4-35B-A3B`'s hybrid 30 DeltaNet + 10 Full-Attention layout (`697.5 MiB` KV @ 124K `Q4_0`) to retain `1.25 GB` MoE VRAM cache (`71.8–74.5%` hit rate via LFRU + top-1 inter-expert co-activation prefetch).
+
+---
+
+## 3. Locked Baseline Numbers (`git tag v1.0-core-milestone`)
+
+| Artifact / Result File | Verified Core Metric |
+| :--- | :--- |
+| `results/qwen4_real_gguf_head2head.json` | `G11/A3`: EN `9.332`, Code `1.884`, Thai `17.407` @ `2.33 eff bpw` |
+| `results/qwen4_standard_benchmarks.json` | `B4/A3`: ARC-C `94.0%`, MMLU-STEM `63.5%`, GSM8K `95.8%`, **AVG `84.4%`** |
+| `results/qwen4_4gb_124k_bench.json` | 1-Launch Triton `60.1–62.4 µs` (`2.28×` FP16); 4GB/124K `72.0 tok/s` (`-67.2%` PCIe) |
+| `results/local_rtx3050ti_128k_mtp.json` | RTX 3050 Ti 4 GB @ 128K: `3,480 MiB` peak, **`23.61 tok/s` Code / `21.00 tok/s` Thai** |
+| `results/REAL_TEXT_SAMPLES.md` | Full side-by-side generations proving Hot-Protection eliminates `A6` refusal/Chinese leakage |
+
+---
+
+## 4. Phase-2 Extensions (Built Strictly *On Top* of `v1.0` Core)
+
+Any speedups added after `v1.0` are modular **Phase-2 System Extensions** (`v2.0`):
+- **E1:** On-cache column-major `W_down` repacking inside the 1-launch fused kernel (unlocks full `W_up + W_down` skip in hardware).
+- **E2:** Hybrid GPU-Hit + Parallel CPU-Miss execution + Cross-Layer Lookahead Prefetch (eliminates PCIe stall on the remaining `28.2%` cache misses).
+- **E3:** Adaptive Top-k Expert-Skip (`router_prob / top1_prob < ρ`) stacked orthogonally on top of `OURS A3`.
+- **E4:** Local RTX 3050 Ti hybrid `-ncmoe` VRAM fill tuning at 128K + MTP `n_max=1`.

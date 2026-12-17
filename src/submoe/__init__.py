@@ -1,13 +1,27 @@
-"""SubMoE-Splice: Zero-Requantize Intra-Expert Row-Splicing & Hot-Protected Dynamic Gate-Skip for MoE LLMs."""
+"""SubMoE-Splice: Zero-Requantize Intra-Expert Row-Splicing & Hot-Protected Dynamic Gate-Skip."""
 
-__version__ = "0.1.0"
-
-from .gguf_splicer import GGUFReader, ZeroRequantRowSplicer
-from .offload_engine import LFRUCoActCache, OffloadBudget
+from .calibrator import build_coactivation_partners, compute_hot_cold_indices, verify_zero_loss_permutation
+from .gguf_splicer import GGUFReader, TensorInfo, ZeroRequantRowSplicer
+from .offload_engine import (
+    HybridOffloadScheduler,
+    HybridStepPlan,
+    LFRUCoActCache,
+    OffloadBudget,
+    adaptive_topk_select,
+    amdahl_roofline_speedup,
+)
 
 __all__ = [
+    "TensorInfo",
     "GGUFReader",
     "ZeroRequantRowSplicer",
-    "LFRUCoActCache",
     "OffloadBudget",
+    "LFRUCoActCache",
+    "HybridOffloadScheduler",
+    "HybridStepPlan",
+    "adaptive_topk_select",
+    "amdahl_roofline_speedup",
+    "compute_hot_cold_indices",
+    "verify_zero_loss_permutation",
+    "build_coactivation_partners",
 ]

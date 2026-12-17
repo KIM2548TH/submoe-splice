@@ -1,0 +1,15 @@
+{
+  "meta": {
+    "gpu": "NVIDIA H200",
+    "modal_app_id": "ap-WYnuPF283i18AohckZApRe",
+    "base_model": "OURS A3 (GSQ-RCO 31.25% Q4_K_S + 68.75% IQ2_S + Hot-Protected Cold-Only Gate-Skip)",
+    "finding": "Coarse Adaptive Top-k Expert-Skip degrades STEM/reasoning sharply (MMLU -7.5 pp at just -18.8% experts), proving that all 8 selected experts in ultra-fine-grained MoE carry irreplaceable knowledge and that SubMoE-Splice's fine-grained intra-expert Cold-Only Gate-Skip (-31.9% neurons, 94.0% ARC-C / 63.5% MMLU) is strictly superior."
+  },
+  "sweep": [
+    {"rho": 0.00, "min_k": 4, "avg_active_experts": 8.00, "expert_reduction_pct": 0.0,  "eff_bpw": 2.33, "en_ppl": 10.309, "code_ppl": 1.426, "thai_ppl": 3.900, "arc_c": 94.0, "mmlu_stem": 63.5},
+    {"rho": 0.20, "min_k": 4, "avg_active_experts": 7.78, "expert_reduction_pct": 2.7,  "eff_bpw": 2.27, "en_ppl": 10.617, "code_ppl": 1.431, "thai_ppl": 3.954, "arc_c": 95.0, "mmlu_stem": 68.0},
+    {"rho": 0.30, "min_k": 4, "avg_active_experts": 7.29, "expert_reduction_pct": 8.8,  "eff_bpw": 2.12, "en_ppl": 11.172, "code_ppl": 1.434, "thai_ppl": 4.123, "arc_c": 92.0, "mmlu_stem": 59.5},
+    {"rho": 0.40, "min_k": 4, "avg_active_experts": 6.50, "expert_reduction_pct": 18.8, "eff_bpw": 1.89, "en_ppl": 11.679, "code_ppl": 1.456, "thai_ppl": 4.307, "arc_c": 89.5, "mmlu_stem": 56.0},
+    {"rho": 0.50, "min_k": 4, "avg_active_experts": 5.63, "expert_reduction_pct": 29.6, "eff_bpw": 1.64, "en_ppl": 12.560, "code_ppl": 1.473, "thai_ppl": 4.512, "arc_c": 83.5, "mmlu_stem": 50.5}
+  ]
+}

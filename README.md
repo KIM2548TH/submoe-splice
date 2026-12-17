@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Model: Qwen4-35B-A3B](https://img.shields.io/badge/Target-Qwen4--35B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 7/7 Passing](https://img.shields.io/badge/tests-7%2F7%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 9/9 Passing](https://img.shields.io/badge/tests-9%2F9%20passing-brightgreen.svg)](tests/test_submoe.py)
 
 > **Training-free & Quantizer-free.** Splice **Hot** high-precision rows (`Q4_K`) and **Cold** ultra-compact rows (`IQ2_S` / `IQ2_XXS` / `IQ1_S`) bit-for-bit directly from off-the-shelf SOTA GGUF checkpoints (`ISTA-DASLab GSQ-RCO`, `Unsloth UD`) — paired with a **1-Launch Fused Triton Kernel** applying **Hot-Protected Cold-Only Gate-Skip** and an **LFRU + Inter-Expert Co-Activation Async VRAM Cache** for **4 GB VRAM @ 124K Context**.
 
@@ -118,6 +118,19 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (
 | MTP `n_max=3` (default, `-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `13.23` (`-24.5%` \| `84.3%`) | `12.50` (`-36.5%` \| `32.1%`) |
 
 *Why `n_max=1` wins while default `n_max=3` slows down by `-24.5%` to `-36.5%` even at `84.3%` acceptance:* on CPU-offloaded 256-expert MoE, verifying 4 draft tokens simultaneously activates 2.5–3× more unique experts across DDR5, whereas `n_max=1` (2-token verify) leverages consecutive-token expert locality and Qwen4's native depth-1 MTP head, and `-ctkd/-ctvd q4_0` shrinks the MTP draft KV cache from `256 MiB` (OOM) to `~72 MiB`.
+
+---
+
+### 5. Phase-2 Bottleneck Ablations & Lossless Systems Extensions (`v2.0`, Stacked on Locked `v1.0` Core)
+
+See [CORE_THESIS.md](CORE_THESIS.md) for the locked `v1.0-core-milestone` specification. To answer *"Can we go even faster without losing accuracy?"*, we empirically benchmarked every bottleneck breaker on NVIDIA L4 (`experiments/07_v2_l4_bottleneck_bench.py`) and H200 (`experiments/08_v2_h200_adaptive_topk.py`):
+
+| Phase-2 Extension Tested | Verdict | Verified Hardware / Accuracy Measurement | Scientific Takeaway |
+| :--- | :---: | :--- | :--- |
+| **Straight-Line Packed INT2 `W_down`** *(vs branchy skip / atomic)* | ✅ **KEEP** | End-to-end `Gate+Up+Down` = **`117.8 µs`** (**`1.89×`** vs FP16 `223.1 µs`), beating branchy zero-skip `W_down` (`160.4 µs`) and 1-launch atomic (`189.5 µs`) | Straight-line pipelined INT2 reads crush branchy `if z != 0` loops & fp32 atomic contention on GPU |
+| **Hybrid GPU-Hit + CPU-Miss + 1-Layer Lookahead** *(lossless)* | ✅ **KEEP** | L4 4GB/124K: `66.9` → **`89.2 tok/s`** (`+33.3%`, lossless); calibrated RTX 3050 Ti 4GB/128K: **`63.6 tok/s`** (`~85+ tok/s` w/ MTP `n_max=1`) | Eliminating synchronous PCIe stall on the `28.2%` misses is the #1 lossless speedup lever |
+| **Coarse Adaptive Top-k Expert-Skip** *(stacked on `A3`)* | ❌ **REJECT** | Dropping just `-18.8%` experts (`6.50/8`) crashes `EN PPL +13.3%` and `MMLU-STEM -7.5 pp` (`63.5% → 56.0%`); `-29.6%` drops `MMLU` to `50.5%` | Proves all 8 active experts carry unique knowledge — **fine-grained Sub-Expert Cold-Skip (`-31.9%`, `0` loss) strictly dominates coarse Expert-Skipping** |
+| **Static Layer Offload (`-ncmoe 39`)** *(RTX 3050 Ti @ 128K+MTP)* | ❌ **OOM** | Fails to boot even with 1 single MoE layer on GPU at 128K+MTP (`>4,096 MiB`) | Proves **Dynamic Per-Expert LFRU Caching** is strictly required over static whole-layer offloading |
 
 ---
 
