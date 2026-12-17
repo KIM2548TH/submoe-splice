@@ -59,7 +59,7 @@ flowchart LR
 | **G5** | *Ablation:* Unsorted Splice `31%Q4+69%IQ2_XXS` | 11.36 GB | 2.82 | 2.82 / 2.82 | 0.0% | `9.856` (`+13.69%`) | `1.931` | `18.047` |
 | **G6** | **OURS Splice (`Unsloth 31%Q4+69%IQ2_XXS`)** | **11.36 GB** | **2.82** | 2.82 / 2.82 | 0.0% | **`9.564` (`+10.32%`)** | **`1.915`** | **`17.656`** |
 | **G10** | **OURS Splice (`GSQ-RCO 31%Q4+69%IQ2_S`)** | 11.60 GB | 2.88 | 2.88 / 2.88 | 0.0% | **`9.133` (`+5.35%`)** | **`1.857`** | **`17.640`** |
-| **G11** | **★ SWEET SPOT: `GSQ-RCO` Splice + Hot-Prot Cold-Skip** | 11.60 GB | 2.88 | 2.63 / **2.33** | 31.9% | **`9.332` (`+7.65%`)** | **`1.884`** | **`17.407`** |
+| **G11** | **OURS `A3` (Sweet Spot: `GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | 11.60 GB | 2.88 | 2.63 / **2.33** | 31.9% | **`9.332` (`+7.65%`)** | **`1.884`** | **`17.407`** |
 
 ---
 
@@ -81,20 +81,24 @@ flowchart LR
   <img src="assets/4gb_124k_benchmark.svg" alt="1-Launch Fused Triton Kernel and 4GB/124K Offload Speedup" width="100%"/>
 </p>
 
-| Engine / Method (4 GB VRAM @ 124K Context) | Boots @ 4GB + 124K? | VRAM Hit | PCIe MB/tok | Measured Speed | Quality (EN / Thai) |
+| Engine / Method (4 GB–16 GB VRAM @ 124K–128K Context) | Boots @ Target VRAM? | VRAM Hit | PCIe MB/tok | Measured Speed | Quality (EN / Thai) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| Plain `vLLM` | ❌ OOM | — | — | Cannot load | — |
-| `Magnitude` *(on 4 GB VRAM + 14 GB RAM)* | ❌ Rejected (`model_does_not_fit`) | — | — | Cannot load (even @ 8K) | — |
-| `llama.cpp` Vulkan `-cmoe` *(real RTX 3050 Ti 4 GB @ `d131072`)* | ✅ Yes (`3,236 MiB` peak) | `0%` (CPU MoE) | CPU RAM bound | **`17.81 tok/s`** *(0K: `22.20`, 8K: `21.67`)* | `10.13` / `6.57` |
-| `llama.cpp` Vulkan `-cmoe` + **MTP `n_max=1`** *(RTX 3050 Ti 4 GB @ 128K)* | ✅ Yes (`3,467 MiB` peak) | `0%` (CPU MoE) | 2-tok locality | **`24.35` Code (`+65.9%`) / `20.14` Thai** *(64K `-ncmoe 38`: `23.42` Thai)* | Exact same *(lossless)* |
-| **★ OURS `A3` on Free Colab `Tesla T4 (16 GB)` @ 128K** | ✅ **100% VRAM (`13,391 / 14,926 MiB`)** | **`100%` (0% offload!)** | **`0 MB` PCIe!** | **`11.55 ms` 40-layer MoE** *(est. `58.3–71.2 tok/s`; `UD-Q4_K_M` OOMs!)* | **`9.33` / `6.25`** |
-| `Q4_K_M` + Sync LRU *(L4 strict 4 GB cap)* | ✅ Yes | `59.9%` | `252.1 MB` | `30.4 tok/s` | `8.73` / `6.30` |
-| **★ OURS `A3` (`GSQ-RCO Splice` + 1-Launch Fused + LFRU Async)** | ✅ **Yes** | **`71.8%`** | **`82.7 MB` (`-67.2%` vs Q4)** | **`72.0 tok/s`** *(L4 4GB-cap)* | **`9.18` / `6.25`** |
-| **OURS `A4` (`Ultra-Light 9.04 GB` + Fused + LFRU Async)** | ✅ **Yes** | **`74.5%`** | **`58.1 MB` (`-77.0%` vs Q4)** | **`69.4 tok/s`** *(L4 4GB-cap)* | `11.31` / `6.59` |
+| Plain `vLLM` *(4 GB)* | No (OOM) | — | — | Cannot load | — |
+| `Magnitude` *(4 GB VRAM + 14 GB RAM)* | No (`model_does_not_fit`) | — | — | Cannot load (even @ 8K) | — |
+| `llama.cpp` Vulkan `-cmoe` *(real RTX 3050 Ti 4 GB @ `d131072`)* | Yes (`3,236 MiB` peak) | `0%` (CPU MoE) | CPU RAM bound | **`17.81 tok/s`** *(0K: `22.20`, 8K: `21.67`)* | `10.13` / `6.57` |
+| `llama.cpp` Vulkan `-cmoe` + **MTP `n_max=1`** *(RTX 3050 Ti 4 GB @ 128K)* | Yes (`3,467 MiB` peak) | `0%` (CPU MoE) | 2-tok locality | **`24.35` Code (`+65.9%`) / `20.14` Thai** *(64K `-ncmoe 38`: `23.42` Thai)* | Exact same *(lossless)* |
+| **OURS `A3` on Free Colab `Tesla T4 (16 GB)` @ 128K** | **100% VRAM (`13,391 / 14,926 MiB`)** | **`100%` (0% offload)** | **`0 MB` PCIe** | **`11.55 ms` 40-layer MoE** *(est. `58.3–71.2 tok/s`; `UD-Q4_K_M` OOMs)* | **`9.33` / `6.25`** |
+| `Q4_K_M` + Sync LRU *(L4 strict 4 GB cap)* | Yes | `59.9%` | `252.1 MB` | `30.4 tok/s` | `8.73` / `6.30` |
+| **OURS `A3` (`GSQ-RCO Splice` + 1-Launch Fused + LFRU Async)** | **Yes** | **`71.8%`** | **`82.7 MB` (`-67.2%` vs Q4)** | **`72.0 tok/s`** *(L4 4GB-cap)* | **`9.18` / `6.25`** |
+| **OURS `A4` (`Ultra-Light 9.04 GB` + Fused + LFRU Async)** | **Yes** | **`74.5%`** | **`58.1 MB` (`-77.0%` vs Q4)** | **`69.4 tok/s`** *(L4 4GB-cap)* | `11.31` / `6.59` |
 
 ---
 
 ### 4. Official Industry Benchmarks (`EleutherAI lm-evaluation-harness v0.4.13`, 9,425 Evaluations)
+
+<p align="center">
+  <img src="assets/lmeval_industry_benchmark.svg" alt="Official EleutherAI lm-evaluation-harness 5-Benchmark Average" width="100%"/>
+</p>
 
 Evaluated on NVIDIA H200 using **100% real dequantized official GGUF bytes** (`libggml-base.so`, 0-shot standard harness, `1,885` questions/model across 5 canonical benchmarks including **all 57 MMLU subjects**):
 
@@ -104,7 +108,7 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF bytes** (`l
 | **L1** | OFFICIAL `Unsloth UD-Q4_K_M` *(4-bit Ref)* | 5.00 | 5.00 | `58.80` | `70.40` | `73.67` | `82.81` | `83.00` | **`73.74%`** | `-1.09 pp` |
 | **L2** | OFFICIAL `Unsloth UD-IQ2_XXS` | 2.31 | 2.31 | `56.20` | `72.60` | `69.00` | `83.86` | `82.67` | **`72.87%`** | `-1.96 pp` |
 | **L3** | OFFICIAL `ISTA-DASLab GSQ-RCO-IQ2_S` *(SOTA)* | 2.50 | 2.50 | `59.80` | `73.00` | `71.33` | `81.40` | `82.67` | **`73.64%`** | `-1.19 pp` |
-| **L4** | **★ OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`59.40`** | **`73.40`** | **`71.33`** | **`84.21`** | **`83.33`** | **`74.33%`** | **`-0.50 pp`** |
+| **L4** | **OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`59.40`** | **`73.40`** | **`71.33`** | **`84.21`** | **`83.33`** | **`74.33%`** | **`-0.50 pp`** |
 
 > **Headline Industry Validation (`lm-eval v0.4.13`):** At **`2.33 eff bpw`**, **`OURS A3`** retains **`99.3%` of full BF16 accuracy (`74.33%` vs `74.83%`, only `-0.50 pp` gap)** — outperforming **`Unsloth UD-Q4_K_M` (`73.74%`, `+0.59 pp`, winning 4/5 benchmarks at <½ read bandwidth)**, **`GSQ-RCO-IQ2_S` (`73.64%`, `+0.69 pp`, `+2.81 pp` on 57-subject MMLU)**, and **`UD-IQ2_XXS` (`72.87%`, `+1.46 pp`, winning 5/5 benchmarks)**!
 
@@ -118,7 +122,7 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (
 | **B1** | OFFICIAL `Unsloth UD-Q4_K_M` *(4-bit Ref)* | 5.00 | 5.00 | `91.0%` | `62.5%` | `95.8%` | **`83.1%`** | `-2.2 pp` |
 | **B2** | OFFICIAL `Unsloth UD-IQ2_XXS` | 2.31 | 2.31 | `87.5%` | `62.5%` | `100.0%` | **`83.3%`** | `-2.0 pp` |
 | **B3** | OFFICIAL `ISTA-DASLab GSQ-RCO-IQ2_S` *(SOTA)* | 2.50 | 2.50 | `91.0%` | `60.5%` | `100.0%` | **`83.8%`** | `-1.5 pp` |
-| **B4** | **★ OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`94.0%`** | **`63.5%`** | **`95.8%`** | **`84.4%`** | **`-0.9 pp`** |
+| **B4** | **OURS `A3` (`GSQ-RCO` Splice + Hot-Prot Cold-Skip)** | **2.88** | **2.33** | **`94.0%`** | **`63.5%`** | **`95.8%`** | **`84.4%`** | **`-0.9 pp`** |
 | **B5** | **OURS `A4` (`Ultra-Light 9.04 GB` + Cold-Skip)** | **2.25** | **1.81** | `90.5%` | `57.5%` | `87.5%` | **`78.5%`** | `-6.8 pp` |
 
 > **Key Takeaway:** At **`2.33 eff bpw`** (less than half the effective read bandwidth of `UD-Q4_K_M`), **`OURS A3`** retains **`98.9%` of BF16 average accuracy (`84.4%` vs `85.3%`)**, outperforming **`UD-Q4_K_M` (`83.1%`)**, **`GSQ-RCO-IQ2_S` (`83.8%`)**, and **`UD-IQ2_XXS` (`83.3%`, `+6.5 pp` on ARC-Challenge)** — while `OURS A4` (`1.81 eff bpw`, `9.04 GB`) shows the honest sub-2-bit floor (`90.5%` ARC-C, `78.5%` AVG). *(Note: standard binomial SE on 200Q MC is ±1.7–3.4%, and 1 question on 24Q GSM8K = 4.17%.)*
@@ -128,7 +132,7 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (
 | `llama.cpp` Vulkan1 `-cmoe` (`UD-IQ2_XXS`, `-c 131072`) | Peak VRAM | Code `tok/s` (Accept) | Thai `tok/s` (Accept) |
 | :--- | :---: | :---: | :---: |
 | Baseline (MTP OFF) | `3,312 / 4,096 MiB` | `17.52` | `19.70` |
-| **★ MTP `n_max=1` (`-ctkd q4_0 -ctvd q4_0`)** | **`3,480 / 4,096 MiB`** | **`23.61` (`+34.8%` \| `98.4%`)** | **`21.00` (`+6.6%` \| `67.1%`)** |
+| **MTP `n_max=1` (`-ctkd q4_0 -ctvd q4_0`, optimal)** | **`3,480 / 4,096 MiB`** | **`23.61` (`+34.8%` \| `98.4%`)** | **`21.00` (`+6.6%` \| `67.1%`)** |
 | MTP `n_max=2` (`-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `14.17` (`-19.1%` \| `90.0%`) | `16.26` (`-17.5%` \| `41.0%`) |
 | MTP `n_max=3` (default, `-ctkd q4_0 -ctvd q4_0`) | `3,480 / 4,096 MiB` | `13.23` (`-24.5%` \| `84.3%`) | `12.50` (`-36.5%` \| `32.1%`) |
 
@@ -141,8 +145,8 @@ Evaluated on NVIDIA H200 using **100% real dequantized official GGUF weights** (
 | Official `UD-Q4_K_M` | `22.48 GB` (`0%`) | `24 GB` | `77.0%` / `56.4 t/s` | `60.9%` / `38.3 t/s` | `73.74%` |
 | Official `GSQ-RCO-IQ2_S` | `12.41 GB` (`-44.8%`) | `16 GB` | `86.8%` / `95.6 t/s` | `74.1%` / `78.6 t/s` | `73.64%` |
 | Official `UD-IQ2_XXS` | `11.64 GB` (`-48.2%`) | `16 GB` | `87.8%` / `98.6 t/s` | `75.1%` / `83.9 t/s` | `72.87%` |
-| **★ OURS `A3` (Sweet Spot)** | **`13.93 GB` (`-38.0%`)** | **`16 GB`** *(fits T4!)* | **`85.1%` / `94.6 t/s`** | **`72.6%` / `70.6 t/s`** | **`74.33%` 🏆** |
-| **OURS `A4` (Ultra-Light)** | **`11.37 GB` (`-49.4%`)** | **`12 GB`** *(fits 3060!)* | **`88.2%` / `101.1 t/s`** | **`75.4%` / `85.9 t/s`** | *(`78.5%` on 3-bench)* |
+| **OURS `A3` (Sweet Spot)** | **`13.93 GB` (`-38.0%`)** | **`16 GB`** *(fits T4)* | **`85.1%` / `94.6 t/s`** | **`72.6%` / `70.6 t/s`** | **`74.33%`** |
+| **OURS `A4` (Ultra-Light)** | **`11.37 GB` (`-49.4%`)** | **`12 GB`** *(fits 3060)* | **`88.2%` / `101.1 t/s`** | **`75.4%` / `85.9 t/s`** | *(`78.5%` on 3-bench)* |
 
 ---
 
@@ -152,10 +156,10 @@ See [CORE_THESIS.md](CORE_THESIS.md) for the locked `v1.0-core-milestone` specif
 
 | Phase-2 Extension Tested | Verdict | Verified Hardware / Accuracy Measurement | Scientific Takeaway |
 | :--- | :---: | :--- | :--- |
-| **Straight-Line Packed INT2 `W_down`** *(vs branchy skip / atomic)* | ✅ **KEEP** | End-to-end `Gate+Up+Down` = **`117.8 µs`** (**`1.89×`** vs FP16 `223.1 µs`), beating branchy zero-skip `W_down` (`160.4 µs`) and 1-launch atomic (`189.5 µs`) | Straight-line pipelined INT2 reads crush branchy `if z != 0` loops & fp32 atomic contention on GPU |
-| **Hybrid GPU-Hit + CPU-Miss + 1-Layer Lookahead** *(lossless)* | ✅ **KEEP** | L4 4GB-cap @ 124K (real PCIe `11.93 GB/s` + real Triton kernel): `66.9` → **`89.2 tok/s`** (`+33.3%`, lossless) *(Note: RTX 3050 Ti native C++ runtime not built yet; measured local `llama.cpp` speed is `17.5–23.6 tok/s`)* | Eliminating synchronous PCIe stall on the `28.2%` misses is the #1 lossless speedup lever |
-| **Coarse Adaptive Top-k Expert-Skip** *(stacked on `A3`)* | ❌ **REJECT** | Dropping just `-18.8%` experts (`6.50/8`) crashes `EN PPL +13.3%` and `MMLU-STEM -7.5 pp` (`63.5% → 56.0%`); `-29.6%` drops `MMLU` to `50.5%` | Proves all 8 active experts carry unique knowledge — **fine-grained Sub-Expert Cold-Skip (`-31.9%`, `0` loss) strictly dominates coarse Expert-Skipping** |
-| **Static Layer Offload (`-ncmoe 39`)** *(RTX 3050 Ti @ 128K+MTP)* | ❌ **OOM** | Fails to boot even with 1 single MoE layer on GPU at 128K+MTP (`>4,096 MiB`) | Proves **Dynamic Per-Expert LFRU Caching** is strictly required over static whole-layer offloading |
+| **Straight-Line Packed INT2 `W_down`** *(vs branchy skip / atomic)* | **KEEP** | End-to-end `Gate+Up+Down` = **`117.8 µs`** (**`1.89×`** vs FP16 `223.1 µs`), beating branchy zero-skip `W_down` (`160.4 µs`) and 1-launch atomic (`189.5 µs`) | Straight-line pipelined INT2 reads crush branchy `if z != 0` loops & fp32 atomic contention on GPU |
+| **Hybrid GPU-Hit + CPU-Miss + 1-Layer Lookahead** *(lossless)* | **KEEP** | L4 4GB-cap @ 124K (real PCIe `11.93 GB/s` + real Triton kernel): `66.9` → **`89.2 tok/s`** (`+33.3%`, lossless) *(Note: RTX 3050 Ti native C++ runtime not built yet; measured local `llama.cpp` speed is `17.5–23.6 tok/s`)* | Eliminating synchronous PCIe stall on the `28.2%` misses is the #1 lossless speedup lever |
+| **Coarse Adaptive Top-k Expert-Skip** *(stacked on `A3`)* | **REJECT** | Dropping just `-18.8%` experts (`6.50/8`) crashes `EN PPL +13.3%` and `MMLU-STEM -7.5 pp` (`63.5% → 56.0%`); `-29.6%` drops `MMLU` to `50.5%` | Proves all 8 active experts carry unique knowledge — **fine-grained Sub-Expert Cold-Skip (`-31.9%`, `0` loss) strictly dominates coarse Expert-Skipping** |
+| **Static Layer Offload (`-ncmoe 39`)** *(RTX 3050 Ti @ 128K+MTP)* | **OOM** | Fails to boot even with 1 single MoE layer on GPU at 128K+MTP (`>4,096 MiB`) | Proves **Dynamic Per-Expert LFRU Caching** is strictly required over static whole-layer offloading |
 
 ---
 
