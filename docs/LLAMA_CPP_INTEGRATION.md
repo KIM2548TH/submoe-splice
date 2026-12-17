@@ -1,6 +1,6 @@
 # `llama.cpp` / `ik_llama.cpp` C++ Integration Blueprint (`SubMoE-Splice`)
 
-This document specifies the exact C++/CUDA touchpoints required to bring **`SubMoE-Splice A3`** (Zero-Requantize Row-Spliced GGUF + Hot-Protected Cold-Only Gate-Skip + Dynamic Per-Expert LFRU VRAM Cache) natively into `llama.cpp` / `ik_llama.cpp`, unlocking **`60+ tok/s` @ 128K context on 4 GB VRAM consumer GPUs**.
+This document specifies the exact C++/CUDA touchpoints required to bring **`SubMoE-Splice A3`** (Zero-Requantize Row-Spliced GGUF + Hot-Protected Cold-Only Gate-Skip + Dynamic Per-Expert LFRU VRAM Cache) natively into `llama.cpp` / `ik_llama.cpp`, moving 4 GB VRAM consumer GPUs beyond the static `-cmoe` CPU-offload bottleneck at 128K context.
 
 ---
 
@@ -49,12 +49,13 @@ On a 4 GB RTX 3050 Ti running `Qwen4-35B-A3B` (`UD-IQ2_XXS`) at 128K context (`Q
 
 ---
 
-## Expected End-to-End Speed Progression (4 GB VRAM @ 128K Context)
+## Measured Baseline vs Theoretical Roofline Targets (4 GB VRAM @ 128K Context)
 
-| Implementation Stage | Real RTX 3050 Ti 4 GB @ 128K | NVIDIA L4 (4 GB Cap @ 124K) |
+> **Transparency Note:** Rows marked *measured* are real wall-clock runs; rows marked *roofline target (unmeasured)* are theoretical upper bounds pending native C++/CUDA integration into `llama.cpp`.
+
+| Implementation Stage | RTX 3050 Ti 4 GB @ 128K | NVIDIA L4 (4 GB Cap @ 124K, Real PCIe+Triton) |
 | :--- | :---: | :---: |
-| Stock `llama.cpp` (`-cmoe`, no MTP) | `17.5–19.7 tok/s` *(measured)* | — |
-| `submoe-serve` today (`-cmoe` + MTP `n_max=1` + `Q4_0` draft KV) | **`21.0–23.6 tok/s`** *(measured)* | — |
-| Native C++/CUDA `SubMoE-Splice A3` (`v1.0` Async PCIe) | `~56.0 tok/s` *(calibrated)* | **`66.9–72.0 tok/s`** *(measured)* |
-| Native C++/CUDA `SubMoE-Splice A3` (`v2.0` Hybrid + Lookahead) | **`~63.6 tok/s`** *(calibrated)* | **`89.2 tok/s`** *(measured)* |
-| + Lossless MTP `n_max=1` (Code) | **`~85+ tok/s`** *(calibrated)* | **`~120 tok/s`** *(calibrated)* |
+| Stock `llama.cpp` (`-cmoe`, no MTP) | **`14.6–19.7 tok/s`** *(measured live)* | — |
+| `submoe-serve` today (`-cmoe` + MTP `n_max=1` + `Q4_0` draft KV) | **`16.5–23.6 tok/s`** *(measured live)* | — |
+| Native C++/CUDA `SubMoE-Splice A3` (`v1.0` Async PCIe) | *unmeasured (roofline target ~45–56)* | **`66.9–72.0 tok/s`** *(measured)* |
+| Native C++/CUDA `SubMoE-Splice A3` (`v2.0` Hybrid + Lookahead) | *unmeasured (roofline target ~50–63)* | **`89.2 tok/s`** *(measured)* |
