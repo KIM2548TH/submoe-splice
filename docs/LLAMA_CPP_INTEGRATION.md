@@ -22,7 +22,7 @@ On a 4 GB RTX 3050 Ti running `Qwen4-35B-A3B` (`UD-IQ2_XXS`) at 128K context (`Q
   - `blk.{l}.ffn_gate_exps_cold.weight` (`ne = [2048, 352, 256]`, `IQ2_S`)
   - `blk.{l}.ffn_up_exps_hot.weight` (`ne = [2048, 160, 256]`, `Q4_K`)
   - `blk.{l}.ffn_up_exps_cold.weight` (`ne = [2048, 352, 256]`, `IQ2_S`)
-  - `blk.{l}.ffn_down_exps.weight` (`ne = [512, 2048, 256]`, `IQ2_S` — **100% untouched**, permuted rows at splice time)
+  - `blk.{l}.ffn_down_exps.weight` (`ne = [512, 2048, 256]`, `IQ2_S` — **100% untouched**; note that because `W_down` is quantized in super-blocks of 256 along `ne[0] = 512`, raw `W_down` cannot be permuted per neuron! Instead, scatter `z_unperm[hot_idx[n]] = z_hot[n]` and `z_unperm[cold_idx[n]] = z_cold[n]` in 1 KB of shared memory before multiplying the untouched `W_down` super-blocks — implemented and bit-verified in `src/submoe/spliced_loader.py`.)
 - Store calibrated per-layer cold gate thresholds in GGUF KV metadata:
   - `submoe.hot_rows = 160` (uint32)
   - `submoe.cold_gate_taus = float32[40]`

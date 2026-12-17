@@ -1,0 +1,245 @@
+{
+  "meta": {
+    "harness": "EleutherAI lm-evaluation-harness",
+    "lm_eval_version": "0.4.13",
+    "gpu": "NVIDIA H200",
+    "n_common_items": 1885,
+    "ppl_tokens": {
+      "en_wikitext2": 24576,
+      "python_real": 16384,
+      "thai_wikipedia": 16384
+    },
+    "runtime_sec": 5087.2
+  },
+  "results": [
+    {
+      "id": "R0",
+      "name": "BF16 Ground Truth",
+      "stored_bpw": 16.0,
+      "eff_up_bpw": 16.0,
+      "ppl_large": {
+        "en_24k": 8.484,
+        "python_16k": 2.156,
+        "thai_wiki_16k": 17.032
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.0,
+        "winogrande_500": 72.6,
+        "hellaswag_300": 73.33,
+        "mmlu_57subj_285": 84.91,
+        "boolq_300": 84.33,
+        "macro_avg_5bench": 74.83,
+        "micro_acc_1885": 72.84,
+        "n_items": 1885
+      },
+      "elapsed_sec": 888.5
+    },
+    {
+      "id": "R1",
+      "name": "Official Unsloth UD-Q4_K_M",
+      "stored_bpw": 5.0,
+      "eff_up_bpw": 5.0,
+      "ppl_large": {
+        "en_24k": 8.509,
+        "python_16k": 2.159,
+        "thai_wiki_16k": 17.071
+      },
+      "lmeval": {
+        "arc_challenge_500": 58.8,
+        "winogrande_500": 70.4,
+        "hellaswag_300": 73.67,
+        "mmlu_57subj_285": 82.81,
+        "boolq_300": 83.0,
+        "macro_avg_5bench": 73.74,
+        "micro_acc_1885": 71.72,
+        "n_items": 1885
+      },
+      "elapsed_sec": 519.1
+    },
+    {
+      "id": "R2",
+      "name": "Official Unsloth UD-IQ2_S (2.85b)",
+      "stored_bpw": 2.85,
+      "eff_up_bpw": 2.85,
+      "ppl_large": {
+        "en_24k": 8.992,
+        "python_16k": 2.205,
+        "thai_wiki_16k": 18.18
+      },
+      "lmeval": {
+        "arc_challenge_500": 58.4,
+        "winogrande_500": 74.0,
+        "hellaswag_300": 70.0,
+        "mmlu_57subj_285": 81.4,
+        "boolq_300": 80.33,
+        "macro_avg_5bench": 72.83,
+        "micro_acc_1885": 71.35,
+        "n_items": 1885
+      },
+      "elapsed_sec": 524.8
+    },
+    {
+      "id": "R3",
+      "name": "Official GSQ-RCO-IQ2_S (2.50b)",
+      "stored_bpw": 2.5,
+      "eff_up_bpw": 2.5,
+      "ppl_large": {
+        "en_24k": 8.8,
+        "python_16k": 2.168,
+        "thai_wiki_16k": 18.103
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.8,
+        "winogrande_500": 73.0,
+        "hellaswag_300": 71.33,
+        "mmlu_57subj_285": 81.4,
+        "boolq_300": 82.67,
+        "macro_avg_5bench": 73.64,
+        "micro_acc_1885": 72.04,
+        "n_items": 1885
+      },
+      "elapsed_sec": 524.7
+    },
+    {
+      "id": "R4",
+      "name": "Official Unsloth UD-IQ2_XXS (2.31b)",
+      "stored_bpw": 2.31,
+      "eff_up_bpw": 2.31,
+      "ppl_large": {
+        "en_24k": 9.481,
+        "python_16k": 2.224,
+        "thai_wiki_16k": 19.415
+      },
+      "lmeval": {
+        "arc_challenge_500": 56.2,
+        "winogrande_500": 72.6,
+        "hellaswag_300": 69.0,
+        "mmlu_57subj_285": 83.86,
+        "boolq_300": 82.67,
+        "macro_avg_5bench": 72.87,
+        "micro_acc_1885": 70.98,
+        "n_items": 1885
+      },
+      "elapsed_sec": 532.2
+    },
+    {
+      "id": "R5",
+      "name": "OURS A3 (GSQ Splice + Cold-Skip)",
+      "stored_bpw": 2.88,
+      "eff_up_bpw": 2.63,
+      "ppl_large": {
+        "en_24k": 8.872,
+        "python_16k": 2.17,
+        "thai_wiki_16k": 17.603
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.4,
+        "winogrande_500": 73.4,
+        "hellaswag_300": 71.33,
+        "mmlu_57subj_285": 84.21,
+        "boolq_300": 83.33,
+        "macro_avg_5bench": 74.33,
+        "micro_acc_1885": 72.57,
+        "n_items": 1885
+      },
+      "elapsed_sec": 632.7
+    }
+  ],
+  "paired_bootstrap_a3_vs_baselines": {
+    "R0": {
+      "baseline_name": "BF16 Ground Truth",
+      "n_common": 1885,
+      "a3_only_correct": 113,
+      "baseline_only_correct": 118,
+      "mcnemar_p": 0.7925,
+      "micro_diff_pp": -0.27,
+      "micro_ci95": [
+        -1.8,
+        1.33
+      ],
+      "micro_boot_p": 0.759,
+      "macro_diff_pp": -0.5,
+      "macro_ci95": [
+        -1.99,
+        1.0
+      ],
+      "macro_boot_p": 0.5374
+    },
+    "R1": {
+      "baseline_name": "Official Unsloth UD-Q4_K_M",
+      "n_common": 1885,
+      "a3_only_correct": 125,
+      "baseline_only_correct": 109,
+      "mcnemar_p": 0.3268,
+      "micro_diff_pp": 0.85,
+      "micro_ci95": [
+        -0.74,
+        2.44
+      ],
+      "micro_boot_p": 0.3146,
+      "macro_diff_pp": 0.6,
+      "macro_ci95": [
+        -0.94,
+        2.11
+      ],
+      "macro_boot_p": 0.4416
+    },
+    "R2": {
+      "baseline_name": "Official Unsloth UD-IQ2_S (2.85b)",
+      "n_common": 1885,
+      "a3_only_correct": 137,
+      "baseline_only_correct": 114,
+      "mcnemar_p": 0.1648,
+      "micro_diff_pp": 1.22,
+      "micro_ci95": [
+        -0.42,
+        2.92
+      ],
+      "micro_boot_p": 0.1584,
+      "macro_diff_pp": 1.51,
+      "macro_ci95": [
+        -0.02,
+        3.12
+      ],
+      "macro_boot_p": 0.0534
+    },
+    "R3": {
+      "baseline_name": "Official GSQ-RCO-IQ2_S (2.50b)",
+      "n_common": 1885,
+      "a3_only_correct": 94,
+      "baseline_only_correct": 84,
+      "mcnemar_p": 0.5001,
+      "micro_diff_pp": 0.53,
+      "micro_ci95": [
+        -0.9,
+        1.91
+      ],
+      "micro_boot_p": 0.4712,
+      "macro_diff_pp": 0.69,
+      "macro_ci95": [
+        -0.61,
+        2.02
+      ],
+      "macro_boot_p": 0.3026
+    },
+    "R4": {
+      "baseline_name": "Official Unsloth UD-IQ2_XXS (2.31b)",
+      "n_common": 1885,
+      "a3_only_correct": 147,
+      "baseline_only_correct": 117,
+      "mcnemar_p": 0.0741,
+      "micro_diff_pp": 1.59,
+      "micro_ci95": [
+        -0.11,
+        3.29
+      ],
+      "micro_boot_p": 0.0688,
+      "macro_diff_pp": 1.47,
+      "macro_ci95": [
+        -0.19,
+        3.12
+      ],
+      "macro_boot_p": 0.0842
+    }
+  }
+}

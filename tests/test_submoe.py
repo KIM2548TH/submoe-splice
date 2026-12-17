@@ -11,6 +11,7 @@ from submoe.calibrator import (
     verify_zero_loss_permutation,
 )
 from submoe.gguf_splicer import GGUFReader, ZeroRequantRowSplicer
+from submoe.spliced_loader import SplicedLayerRunner, compute_effective_read_bpw
 from submoe.bench_cli import estimate_hit_rate
 from submoe.serve_cli import select_llama_profile
 from submoe.offload_engine import (
@@ -125,6 +126,81 @@ class TestSubMoESplice(unittest.TestCase):
         p16 = select_llama_profile(16384, ctx=131072, enable_mtp=True)
         self.assertNotIn("-cmoe", p16["flags"])
         self.assertEqual(p16["mtp_n_max"], 3)
+
+    def test_effective_bpw_accounting_honesty(self):
+        # Verify A3 (31.25% Q4_K_S ~4.62b + 68.75% IQ2_S ~2.50b, W_down=2.50b, 46.4% cold skip):
+        # Stored = 2.88 bpw | Actual implemented W_up-only skip = 2.63 bpw | Theoretical W_up+W_down = 2.33 bpw
+        hot_frac = 160 / 512
+        gate_up_bpw = hot_frac * 4.55 + (1.0 - hot_frac) * 2.50  # ~3.14 bpw
+        # Wait: exact G10 stored is 2.88 -> (3.07 + 3.07 + 2.50)/3 = 2.88
+        stats = compute_effective_read_bpw(
+            gate_bpw=3.07, up_bpw=3.07, down_bpw=2.50,
+            hot_frac=hot_frac, hot_bpw=4.32, cold_bpw=2.50, cold_skip_frac=0.464,
+        )
+        self.assertAlmostEqual(stats["stored_bpw"], 2.88, places=2)
+        self.assertAlmostEqual(stats["eff_bpw_wup_skip"], 2.61, delta=0.04)
+        self.assertAlmostEqual(stats["eff_bpw_theoretical_up_down"], 2.35, delta=0.04)
+        self.assertGreater(stats["eff_bpw_wup_skip"], stats["eff_bpw_theoretical_up_down"])
+
+    @unittest.skipUnless(
+        os.path.exists(LOCAL_UNSLOTH_GGUF) and os.path.exists(LOCAL_LIBGGML),
+        "Local Qwen4 GGUF and libggml-base.so required",
+    )
+    def test_spliced_artifact_end_to_end_z_unperm_exactness(self):
+        """
+        Proves end-to-end execution directly from ZeroRequantRowSplicer `.bin` + `indices.npz`
+        files using `z_unperm` scatter into 100% untouched `ffn_down_exps.weight` super-blocks
+        matches the unpermuted reference to machine precision (max abs err < 1e-5)!
+        """
+        reader = GGUFReader(LOCAL_UNSLOTH_GGUF, libggml_path=LOCAL_LIBGGML)
+        tg = reader.tensors["blk.0.ffn_gate_exps.weight"]
+        td = reader.tensors["blk.0.ffn_down_exps.weight"]
+        d_model, d_ff, _ = tg.dims_ggml
+        rng = np.random.default_rng(123)
+        perm = rng.permutation(d_ff)
+        hot_idx = np.zeros((256, 160), dtype=np.int64)
+        cold_idx = np.zeros((256, 352), dtype=np.int64)
+        hot_idx[0] = perm[:160]
+        cold_idx[0] = perm[160:]
+        # Fill other experts with identity split for fast splice_layer call
+        hot_idx[1:] = np.arange(160)
+        cold_idx[1:] = np.arange(160, d_ff)
+
+        splicer = ZeroRequantRowSplicer(LOCAL_UNSLOTH_GGUF, LOCAL_UNSLOTH_GGUF, libggml_path=LOCAL_LIBGGML)
+        with tempfile.TemporaryDirectory() as tmpd:
+            splicer.splice_layer(0, hot_idx, cold_idx, tmpd)
+            runner = SplicedLayerRunner(
+                spliced_dir=tmpd, layer_idx=0, cold_gguf_path=LOCAL_UNSLOTH_GGUF,
+                hot_type=tg.tname, cold_type=tg.tname,
+                hot_row_bytes=tg.row_bytes, cold_row_bytes=tg.row_bytes,
+                d_model=d_model, libggml_path=LOCAL_LIBGGML,
+            )
+            x = rng.standard_normal(d_model).astype(np.float32) * 0.1
+            y_spliced, skip_frac = runner.forward_expert(x, expert_idx=0, tau=0.0)
+            self.assertEqual(skip_frac, 0.0)
+
+            # Reference: full unpermuted expert 0 directly from GGUF
+            wg_full = reader.dequantize_row_bytes(
+                reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, np.arange(d_ff)),
+                tg.tname, d_ff * d_model,
+            ).reshape(d_ff, d_model)
+            wu_full = reader.dequantize_row_bytes(
+                reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 0, np.arange(d_ff)),
+                tg.tname, d_ff * d_model,
+            ).reshape(d_ff, d_model)
+            wd_full = reader.dequantize_row_bytes(
+                reader.read_expert_rows_raw("blk.0.ffn_down_exps.weight", 0, np.arange(d_model)),
+                td.tname, d_model * d_ff,
+            ).reshape(d_model, d_ff)
+            g = wg_full @ x
+            z_ref = (g / (1.0 + np.exp(-np.clip(g, -60.0, 60.0)))) * (wu_full @ x)
+            y_ref = wd_full @ z_ref
+            err = float(np.max(np.abs(y_spliced - y_ref)))
+            self.assertLess(err, 1e-5, f"End-to-end z_unperm spliced output mismatch: {err}")
+
+            # Also verify Cold-Only Gate-Skip actually skips cold W_up reads!
+            _, skip_frac_nz = runner.forward_expert(x, expert_idx=0, tau=0.02)
+            self.assertGreater(skip_frac_nz, 0.0)
 
     @unittest.skipUnless(os.path.exists(LOCAL_UNSLOTH_GGUF), "Local Qwen4 GGUF not present")
     def test_real_gguf_zero_requant_row_splicing_bit_exact(self):

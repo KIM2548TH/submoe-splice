@@ -10,11 +10,14 @@ from .offload_engine import (
     adaptive_topk_select,
     amdahl_roofline_speedup,
 )
+from .spliced_loader import SplicedLayerRunner, compute_effective_read_bpw
 
 __all__ = [
     "TensorInfo",
     "GGUFReader",
     "ZeroRequantRowSplicer",
+    "SplicedLayerRunner",
+    "compute_effective_read_bpw",
     "OffloadBudget",
     "LFRUCoActCache",
     "HybridOffloadScheduler",

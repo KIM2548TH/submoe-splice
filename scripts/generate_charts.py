@@ -143,7 +143,7 @@ def make_pareto_fig():
 
     # Highlighted callout box for OURS A3 (G11)
     ax.annotate(
-        "OURS A3 (Sweet Spot)\n2.33 eff bpw | PPL 9.33\n74.33% lm-eval (beats Q4)",
+        "OURS A3 (Sweet Spot)\n2.63 eff bpw (2.33 theor.)\n74.33% lm-eval (matches Q4)",
         xy=(x_a3, y_a3),
         xytext=(1.46, 8.96),
         ha="left", va="center",
@@ -310,80 +310,90 @@ def make_4gb_bench_fig():
 
 
 def make_lmeval_fig():
-    d = json.load(open(os.path.join(RES, "qwen4_lmeval_industry.json")))
+    d = json.load(open(os.path.join(RES, "qwen4_rigorous_verification.json")))
     rows = d["results"]
     by_id = {r["id"]: r for r in rows}
+    pb = d["paired_bootstrap_a3_vs_baselines"]
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.4, 4.4), gridspec_kw={"width_ratios": [1.05, 1.35], "wspace": 0.28})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.0, 4.7), gridspec_kw={"width_ratios": [1.15, 1.30], "wspace": 0.34})
 
-    # Panel A: 5-Benchmark Average Horizontal Bar Chart (sorted descending)
-    order = ["L0", "L4", "L1", "L3", "L2"]
+    # Panel A: 6-Model 5-Benchmark Macro Average (incl. size-matched UD-IQ2_S 2.85b!)
+    order = ["R0", "R5", "R1", "R3", "R4", "R2"]
     names = [
         "BF16 Ground Truth\n(16.00 bpw)",
-        "OURS A3 Sweet Spot\n(2.33 eff bpw)",
+        "OURS A3 Sweet Spot\n(2.88b / 2.63 eff b)",
         "Official UD-Q4_K_M\n(5.00 bpw)",
         "Official GSQ-RCO-IQ2_S\n(2.50 bpw)",
         "Official UD-IQ2_XXS\n(2.31 bpw)",
+        "Official UD-IQ2_S\n(2.85b, size-matched)",
     ]
-    vals = [by_id[i]["avg_5bench"] for i in order]
-    cols = [C_NAVY, C_TEAL, C_SLATE, C_AMBER, C_RED]
+    vals = [by_id[i]["lmeval"]["macro_avg_5bench"] for i in order]
+    cols = [C_NAVY, C_TEAL, C_SLATE, C_AMBER, C_RED, "#9F1239"]
     y = np.arange(len(order))
 
-    ax1.axvline(by_id["L0"]["avg_5bench"], color=C_NAVY, linestyle="--", linewidth=1.1, alpha=0.65, zorder=1)
-    bars = ax1.barh(y, vals, height=0.56, color=cols, zorder=3)
+    bf16 = by_id["R0"]["lmeval"]["macro_avg_5bench"]
+    ax1.axvline(bf16, color=C_NAVY, linestyle="--", linewidth=1.1, alpha=0.65, zorder=1)
+    bars = ax1.barh(y, vals, height=0.58, color=cols, zorder=3)
     ax1.set_yticks(y)
-    ax1.set_yticklabels(names, fontsize=8.8)
+    ax1.set_yticklabels(names, fontsize=8.4)
     ax1.invert_yaxis()
-    ax1.set_xlim(71.0, 76.7)
-    ax1.set_xlabel("5-Benchmark Average Accuracy (%)")
-    ax1.set_title("(a) Overall 5-Benchmark Average", loc="left", fontsize=10.5, fontweight="bold", color=C_INK, pad=8)
+    ax1.set_xlim(70.8, 77.2)
+    ax1.set_xlabel("5-Benchmark Macro Average Accuracy (%)")
+    ax1.set_title("(a) 6-Model Macro Average (incl. Size-Matched 2.85b)", loc="left", fontsize=10.2, fontweight="bold", color=C_INK, pad=8)
     ax1.xaxis.grid(True)
     ax1.yaxis.grid(False)
 
-    bf16 = by_id["L0"]["avg_5bench"]
     for idx, (bar, v) in enumerate(zip(bars, vals)):
         dstr = "ref" if idx == 0 else f"{v - bf16:+.2f}"
         fw = "bold" if idx in (0, 1) else "semibold"
-        ax1.text(v + 0.08, bar.get_y() + bar.get_height() / 2, f"{v:.2f}% ({dstr})",
-                 va="center", ha="left", fontsize=8.3, fontweight=fw, color=C_TEAL if idx == 1 else C_INK)
+        ax1.text(v + 0.09, bar.get_y() + bar.get_height() / 2, f"{v:.2f}% ({dstr})",
+                 va="center", ha="left", fontsize=8.1, fontweight=fw, color=C_TEAL if idx == 1 else C_INK)
 
-    # Panel B: Per-Benchmark Grouped Comparison (Delta vs BF16 in percentage points!)
-    tasks = [
-        ("arc_challenge_500", "ARC-C\n(500Q)"),
-        ("winogrande_500",    "WinoGrande\n(500Q)"),
-        ("hellaswag_300",     "HellaSwag\n(300Q)"),
-        ("mmlu_57subj_285",   "MMLU-57\n(285Q)"),
-        ("boolq_300",         "BoolQ\n(300Q)"),
+    # Panel B: Exact 10,000-Resample Paired Bootstrap 95% CIs (OURS A3 minus each baseline!)
+    comp_order = ["R2", "R4", "R3", "R1", "R0"]
+    comp_labels = [
+        "vs UD-IQ2_S\n(2.85b, size-matched)",
+        "vs UD-IQ2_XXS\n(2.31b)",
+        "vs GSQ-RCO-IQ2_S\n(2.50b)",
+        "vs UD-Q4_K_M\n(5.00b, 4-bit)",
+        "vs BF16\n(16.00b, full)",
     ]
-    comp_ids = [
-        ("L4", "OURS A3 (2.33b)",       C_TEAL),
-        ("L1", "UD-Q4_K_M (5.00b)",     C_SLATE),
-        ("L3", "GSQ-RCO-IQ2_S (2.50b)", C_AMBER),
-        ("L2", "UD-IQ2_XXS (2.31b)",    C_RED),
-    ]
-    x = np.arange(len(tasks))
-    w = 0.19
-    ax2.axhline(0.0, color=C_NAVY, linewidth=1.1, linestyle="-", zorder=2)
+    yb = np.arange(len(comp_order))
+    ax2.axvline(0.0, color=C_INK, linestyle="--", linewidth=1.1, alpha=0.75, zorder=1)
+    ax2.axvspan(0.0, 4.2, color="#ECFDF5", alpha=0.65, zorder=0)
 
-    for j, (mid, mlbl, mcol) in enumerate(comp_ids):
-        deltas = [by_id[mid][tk] - by_id["L0"][tk] for tk, _ in tasks]
-        offset = (j - 1.5) * w
-        ax2.bar(x + offset, deltas, width=w * 0.92, color=mcol, label=mlbl, zorder=3)
+    for idx, bid in enumerate(comp_order):
+        st = pb[bid]
+        mean = st["macro_diff_pp"]
+        lo, hi = st["macro_ci95"]
+        pval = st["macro_boot_p"]
+        col = C_TEAL if mean > 0 else C_NAVY
+        ax2.errorbar(
+            mean, idx, xerr=[[mean - lo], [hi - mean]],
+            fmt="D" if bid == "R2" else "o", color=col, ecolor=col,
+            elinewidth=2.0, capsize=4.5, markersize=6.5,
+            markeredgecolor="#FFFFFF", markeredgewidth=0.9, zorder=4,
+        )
+        ax2.text(hi + 0.14, idx, f"{mean:+.2f} pp (p={pval:.3f})",
+                 va="center", ha="left", fontsize=8.3,
+                 fontweight="bold" if bid in ("R2", "R1") else "semibold", color=col)
 
-    ax2.set_xticks(x)
-    ax2.set_xticklabels([t[1] for t in tasks], fontsize=8.7)
-    ax2.set_ylim(-5.65, 1.45)
-    ax2.set_ylabel("Accuracy Δ vs BF16 (percentage points)")
-    ax2.set_title("(b) Per-Task Degradation Relative to BF16 (0 = Lossless)", loc="left",
-                  fontsize=10.5, fontweight="bold", color=C_INK, pad=8)
-    ax2.yaxis.grid(True)
-    ax2.xaxis.grid(False)
-    ax2.legend(loc="lower center", frameon=True, fontsize=8.0, ncol=2, columnspacing=1.0)
+    ax2.set_yticks(yb)
+    ax2.set_yticklabels(comp_labels, fontsize=8.4)
+    ax2.set_ylim(-0.62, 4.48)
+    ax2.invert_yaxis()
+    ax2.set_xlim(-2.6, 5.65)
+    ax2.set_xlabel("Paired Accuracy Difference: OURS A3 − Baseline (pp, 95% CI)")
+    ax2.set_title("(b) 10,000-Resample Paired Bootstrap (N = 1,885 Questions)", loc="left",
+                  fontsize=10.2, fontweight="bold", color=C_INK, pad=8)
+    ax2.xaxis.grid(True)
+    ax2.yaxis.grid(False)
+    ax2.text(2.1, -0.45, "A3 Higher →", ha="center", va="center", fontsize=8.2, fontweight="bold", color=C_TEAL)
 
-    fig.suptitle("Figure 4. Official EleutherAI lm-evaluation-harness v0.4.13 Results (9,425 Total Evaluations)",
-                 x=0.06, y=1.03, ha="left", fontsize=12, fontweight="bold", color=C_INK)
-    fig.text(0.06, 0.965, "Evaluated on NVIDIA H200 with 100% real dequantized GGUF weights (0-shot). OURS A3 retains 99.3% of BF16 and beats UD-Q4_K_M on 4/5 tasks.",
-             fontsize=8.9, color=C_SLATE)
+    fig.suptitle("Figure 4. EleutherAI lm-evaluation-harness v0.4.13 (11,310 Evals) & Paired Bootstrap",
+                 x=0.06, y=1.02, ha="left", fontsize=12, fontweight="bold", color=C_INK)
+    fig.text(0.06, 0.96, "0-shot real GGUF bytes (libggml-base.so). A3 matches BF16 (p=0.537) & UD-Q4_K_M (p=0.442) and leads size-matched UD-IQ2_S by +1.51 pp (p=0.053).",
+             fontsize=8.7, color=C_SLATE)
     save_fig(fig, "lmeval_industry_benchmark")
 
 
