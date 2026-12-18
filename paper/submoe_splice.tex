@@ -150,15 +150,15 @@ OURS \texttt{A4} (Ultra-Light, 9.04\,GB) & 2.03 & 90.5 & 57.5 & 87.5 & 78.5 \\
 \end{table}
 
 \subsection{Row-Level vs.\ Tensor-Level Splicing and Gate vs.\ Up Selection}\label{sec:exp13}
-To directly test whether intra-expert row-splicing improves over tensor-level GGUF byte-splicing at identical stored size (2.88\,bpw) and whether \texttt{gate} or \texttt{up} selection~\cite{sgasparse} is superior in our moderate-sparsity regime, Table~\ref{tab:exp13} evaluates six controlled \texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S} variants on the 57K-token PPL corpora and 1,885-question \texttt{lm-eval} suite. Two key findings emerge:
+To test whether intra-expert row-splicing improves over tensor-level GGUF byte-splicing at identical stored size (2.88\,bpw) and whether \texttt{gate} or \texttt{up} selection~\cite{sgasparse} behaves better in our moderate-sparsity regime, Table~\ref{tab:exp13} evaluates six controlled \texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S} variants on the 57K-token PPL corpora and 1,885-question \texttt{lm-eval} suite:
 \begin{enumerate}
-  \item \textbf{Static vs.\ Coupled Synergy (Row vs.\ Tensor @ 2.88\,bpw):} At 0\% skip, whole-tensor splicing (\texttt{T1}/\texttt{T2}, 73.58\% Macro, EN 8.667) outperforms unskipped pure row-splicing (\texttt{R\_ROW}, 72.72\%, EN 8.729), likely because \texttt{GSQ-RCO}'s Hessian compensation operates at the tensor/expert level. However, intra-expert row-splicing uniquely enables uniform \emph{Hot-Protected Cold-Only Gate-Skip} (\texttt{S\_GATE}/\texttt{A3}), which acts as a cold-row denoiser---jumping \texttt{R\_ROW} by $+1.61$\,pp Macro ($72.72\%\to 74.33\%$, MMLU-57 $80.35\%\to 84.21\%$) to surpass both \texttt{T1} and \texttt{T2} by $+0.75$\,pp Macro while lowering read bandwidth to 2.63\,eff bpw.
-  \item \textbf{Gate-Skip Strictly Beats Up-Skip at $\sim$32\% Cold-Only Sparsity:} Contrary to extreme 85\% dense sparsity~\cite{sgasparse}, at $\sim$32\% Hot-Protected sparsity and identical 2.63\,eff bpw, \texttt{S\_GATE} outperforms \texttt{S\_UP} by $+1.23$\,pp Macro ($74.33\%$ vs.\ $73.10\%$), $+1.27$\,pp Micro, and $-0.325$ Thai Wiki PPL ($17.603$ vs.\ $17.928$, even edging the zero-savings Oracle \texttt{S\_BOTH} at $17.632$).
+  \item \textbf{Row vs.\ Tensor at Equal 2.88\,bpw:} At 0\% skip, whole-tensor splicing (\texttt{T1}/\texttt{T2}, 73.58\% Macro, EN 8.667) outperforms unskipped pure row-splicing (\texttt{R\_ROW}, 72.72\%, EN 8.729) on both accuracy and perplexity, likely because \texttt{GSQ-RCO} error compensation operates at the tensor/expert level. Coupling row-splicing with Hot-Protected Cold-Only Gate-Skip (\texttt{S\_GATE}/\texttt{A3}) reduces implemented read bandwidth by $-8.7\%$ ($2.88\to 2.63$\,eff bpw) relative to \texttt{T1}/\texttt{T2} at the cost of $+0.15\%$--$+2.37\%$ higher perplexity across the three corpora, while benchmark accuracy ($74.33\%$ vs.\ $73.58\%$, $+0.75$\,pp) remains within measurement noise (no paired significance test was collected in this ablation, and a bandwidth-matched tensor-splice + gate-skip control remains future work).
+  \item \textbf{Gate vs.\ Up at $\sim$32\% Cold-Only Sparsity (2.63\,eff bpw):} Unlike extreme 85\% dense sparsity~\cite{sgasparse}, in our moderate Hot-Protected regime \texttt{S\_GATE} does not degrade relative to \texttt{S\_UP}: EN PPL ties ($8.872$ vs.\ $8.872$), Python PPL is virtually identical ($2.170$ vs.\ $2.171$), Thai Wiki PPL is lower ($17.603$ vs.\ $17.928$), and \texttt{lm-eval} differs by $+1.23$\,pp Macro ($74.33\%$ vs.\ $73.10\%$, within noise without a paired test; Oracle \texttt{S\_BOTH} was evaluated on PPL only).
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Controlled novelty ablations at equal 2.88\,bpw stored (\texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S}, 57K real PPL + 1,885Q \texttt{lm-eval}).}
+\caption{Controlled novelty ablations at equal 2.88\,bpw stored (\texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S}, 57K real PPL + 1,885Q \texttt{lm-eval}; no paired test yet in this ablation).}
 \label{tab:exp13}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{@{}lccccccc@{}}
@@ -169,7 +169,7 @@ Variant & Eff bpw & Sp.\% & EN24K & Py16K & Th16K & Macro & Micro \\
 \texttt{T2} Tensor-Splice MSE (25/80) & 2.88 & 0.0 & \textbf{8.667} & \textbf{2.153} & 17.576 & 73.58 & 71.94 \\
 \texttt{R\_ROW} Pure Row-Splice (0\% skip) & 2.88 & 0.0 & 8.729 & 2.161 & 17.585 & 72.72 & 70.98 \\
 \midrule
-\textbf{\texttt{S\_GATE} OURS \texttt{A3} (Gate-Skip)} & \textbf{2.63} & 31.8 & 8.872 & 2.170 & 17.603 & \textbf{74.33} & \textbf{72.57} \\
+\texttt{S\_GATE} OURS \texttt{A3} (Gate-Skip) & \textbf{2.63} & 31.8 & 8.872 & 2.170 & 17.603 & 74.33 & 72.57 \\
 \texttt{S\_UP} Up-Skip (\texttt{SGA} crit.) & 2.63 & 32.9 & 8.872 & 2.171 & 17.928 & 73.10 & 71.30 \\
 \texttt{S\_BOTH} Oracle $|\text{SiLU}(g)\!\cdot\!u|$ & 2.88 & 33.2 & 8.786 & 2.159 & 17.632 & --- & --- \\
 \bottomrule
