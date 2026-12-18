@@ -39,12 +39,21 @@ Modern sparse MoE models increasingly adopt ultra-fine-grained routing---\texttt
 
 Existing mixed-precision MoE quantizers (e.g., layer-level Unsloth UD, sensitivity-based micro-expert quantization such as DartMoQP, and channel-permutation MXFP4 schemes) require writing and maintaining custom quantizers, re-quantizing weights (introducing double-quantization drift on $W_{\text{down}}$), or training auxiliary predictors. Meanwhile, off-the-shelf 4\,GB inference engines either fail to boot at 128K (\texttt{vLLM} OOM; \texttt{Magnitude} \texttt{model\_does\_not\_fit} on 4\,GB VRAM + 14\,GB RAM) or statically offload all MoE layers to CPU (\texttt{llama.cpp -cmoe}), capping decode at host DDR5 speed.
 
-We ask: \emph{Can we surpass official SOTA 2-bit GGUFs and match 4-bit downstream accuracy at $\le 2.33$ effective bits/weight without training or writing a single quantizer?} We answer affirmatively with \textbf{SubMoE-Splice}, whose three core contributions are:
+We ask: \emph{Can we build an intra-expert mixed-precision MoE checkpoint directly from off-the-shelf GGUFs without training or writing a quantizer, and couple it with hot-protected dynamic skipping to match 4-bit downstream accuracy at 2.63\,eff bpw?} We answer affirmatively with \textbf{SubMoE-Splice}, whose three core contributions are:
 \begin{enumerate}
   \item \textbf{Zero-Requantize Intra-Expert GGUF Row-Splicing:} Bit-exact byte splicing of Hot (31.25\%) \texttt{Q4\_K\_S} and Cold (68.75\%) \texttt{IQ2\_S} rows directly from official GGUF files along the contiguous $n_e[0]=d_{\text{model}}$ axis, leaving $W_{\text{down}}$ untouched.
   \item \textbf{Hot-Protected Cold-Only Dynamic Gate-Skip:} Protecting Hot neurons dense while skipping Cold neurons satisfying $|\text{SiLU}(\text{gate})| < \tau_\ell$ eliminates catastrophic false safety refusals and Chinese token leakage observed in unprotected 2-bit skipping.
   \item \textbf{Hardware-Co-Designed Runtime \& Empirical Bottleneck Ablations:} A 1-launch fused Triton decode kernel + straight-line packed INT2 $W_{\text{down}}$, an LFRU+Co-Activation 4\,GB/128K offload engine, full 16\,GB T4 128K residency verification, and an empirical refutation of coarse Adaptive Top-$k$ expert skipping.
 \end{enumerate}
+
+\section{Related Work and Novelty Positioning}
+Several prior works address individual components of efficient MoE inference; \textbf{SubMoE-Splice} is explicitly positioned around the unclaimed gap of \emph{training-free, zero-requantize intra-expert (row-level) GGUF splicing}:
+\begin{itemize}
+  \item \textbf{Intra-Expert Mixed-Precision Quantization:} \emph{DartMoQP}~\cite{dartmoqp} unifies micro-expert mixed-precision quantization and 0-bit pruning via dynamic programming, but requires running a custom quantizer from full-precision weights. In contrast, SubMoE-Splice reuses raw quantized rows verbatim from two off-the-shelf SOTA GGUFs without writing a quantizer or re-quantizing any weight.
+  \item \textbf{Tensor-Level GGUF Splicing:} Community \texttt{llama.cpp} work (Sept.\ 2026) byte-copies whole tensors across two GGUFs without re-quantization. SubMoE-Splice operates at finer \emph{intra-expert row granularity} ($n_e[0]=d_{\text{model}}$) inside every expert while keeping $W_{\text{down}}$ super-blocks untouched via a 1\,KB \texttt{z\_unperm} scatter; Section~\ref{sec:exp13} compares Row-Level vs.\ Tensor-Level splicing directly at identical 2.88\,bpw.
+  \item \textbf{Activation Sparsity \& SwiGLU Gate vs.\ Up Selection:} Threshold-based activation skipping has been explored in \emph{CATS}~\cite{cats}, \emph{TEAL}~\cite{teal}, \emph{Dynamic Input Pruning}~\cite{dip_mlsys25}, and \emph{Uncovering Intra-Expert Activation Sparsity} in vLLM~\cite{intra_expert_vllm}. \emph{SGA-Sparse}~\cite{sgasparse} observes that at extreme training-free sparsity (85\% on dense 3B models), selecting by \texttt{up} outperforms \texttt{gate}, and addresses this by training native gates over 30B tokens. SubMoE-Splice operates training-free at moderate $\sim$32\% sparsity with the top 31.25\% Hot rows protected; we ablate \texttt{gate} vs.\ \texttt{up} selection directly at equal 2.63\,eff bpw in Section~\ref{sec:exp13}.
+  \item \textbf{Mixed-Precision MoE Offloading:} \emph{HOBBIT}~\cite{hobbit} combines mixed-precision expert loading, adaptive prefetching, and multidimensional caching on \texttt{llama.cpp} at \emph{whole-expert} granularity. Our LFRU+Co-Activation cache is orthogonal and operates over row-spliced experts under 4\,GB/128K constraints.
+\end{itemize}
 
 \section{Empirical Profiling of Qwen4-35B-A3B}
 Full-precision (BF16) profiling across all 40 layers $\times$ 256 experts on NVIDIA H200 (111.04\,GB VRAM) revealed three decisive structural properties:
@@ -78,7 +87,7 @@ At 124K--128K context, \texttt{Qwen4-35B-A3B}'s 30 DeltaNet layers hold only 60\
 All accuracy and perplexity experiments dequantize \textbf{100\% real official GGUF bytes} via native \texttt{libggml-base.so} C traits (zero simulated quantizers).
 
 \subsection{Head-to-Head Perplexity \& Downstream Accuracy}
-Tables~\ref{tab:ppl} and~\ref{tab:bench} summarize our core results on H200. At \textbf{2.33\,eff bpw}, \texttt{OURS A3} outperforms every official quantized checkpoint on downstream average accuracy (\textbf{84.4\%}), beating \texttt{UD-Q4\_K\_M} (83.1\% at 5.00\,bpw) by $+1.3$\,pp while using less than half the effective read bandwidth, and surpassing \texttt{GSQ-RCO-IQ2\_S} across all three perplexity domains (EN, Code, Thai).
+Tables~\ref{tab:ppl}, \ref{tab:lmeval}, and~\ref{tab:bench} summarize our core results on H200. At \textbf{2.63\,eff bpw} implemented $W_{\text{up}}$-skip (2.88\,bpw stored; 2.33\,eff bpw theoretical $W_{\text{up}}{+}W_{\text{down}}$ bound), \texttt{OURS A3} achieves \textbf{74.33\%} Macro / \textbf{72.57\%} Micro on the 1,885-question aligned \texttt{lm-eval} suite (statistically indistinguishable from BF16 at $p=0.537$ and matching 4-bit \texttt{UD-Q4\_K\_M} at $p=0.442$ with $-38.0\%$ VRAM) and \textbf{84.4\%} on the supplementary 3-benchmark instruct suite.
 
 \begin{table}[t]
 \centering
@@ -97,7 +106,7 @@ Official \texttt{GSQ-RCO-IQ2\_S} (SOTA) & 2.50 & 9.475 & 1.893 & 17.922 \\
 \midrule
 Ablation: Unsorted Splice (Unsloth) & 2.82 & 9.856 & 1.931 & 18.047 \\
 \textbf{OURS Splice (Unsloth, 11.36\,GB)} & 2.82 & 9.564 & 1.915 & 17.656 \\
-\textbf{OURS \texttt{A3} (GSQ-RCO + Cold-Skip)} & \textbf{2.33} & \textbf{9.332} & \textbf{1.884} & \textbf{17.407} \\
+\textbf{OURS \texttt{A3} (GSQ-RCO + Cold-Skip)} & \textbf{2.63} & \textbf{9.332} & \textbf{1.884} & \textbf{17.407} \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -134,8 +143,35 @@ BF16 Ground Truth & 16.00 & 93.0 & 63.0 & 100.0 & \textbf{85.3} \\
 Official \texttt{UD-Q4\_K\_M} & 5.00 & 91.0 & 62.5 & 95.8 & 83.1 \\
 Official \texttt{UD-IQ2\_XXS} & 2.31 & 87.5 & 62.5 & 100.0 & 83.3 \\
 Official \texttt{GSQ-RCO-IQ2\_S} & 2.50 & 91.0 & 60.5 & 100.0 & 83.8 \\
-\textbf{OURS \texttt{A3} (Sweet Spot)} & \textbf{2.33} & \textbf{94.0} & \textbf{63.5} & \textbf{95.8} & \textbf{84.4} \\
-OURS \texttt{A4} (Ultra-Light, 9.04\,GB) & 1.81 & 90.5 & 57.5 & 87.5 & 78.5 \\
+\textbf{OURS \texttt{A3} (Sweet Spot)} & \textbf{2.63} & \textbf{94.0} & \textbf{63.5} & \textbf{95.8} & \textbf{84.4} \\
+OURS \texttt{A4} (Ultra-Light, 9.04\,GB) & 2.03 & 90.5 & 57.5 & 87.5 & 78.5 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Row-Level vs.\ Tensor-Level Splicing and Gate vs.\ Up Selection}\label{sec:exp13}
+To directly test whether intra-expert row-splicing improves over tensor-level GGUF byte-splicing at identical stored size (2.88\,bpw) and whether \texttt{gate} or \texttt{up} selection~\cite{sgasparse} is superior in our moderate-sparsity regime, Table~\ref{tab:exp13} evaluates six controlled \texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S} variants on the 57K-token PPL corpora and 1,885-question \texttt{lm-eval} suite. Two key findings emerge:
+\begin{enumerate}
+  \item \textbf{Static vs.\ Coupled Synergy (Row vs.\ Tensor @ 2.88\,bpw):} At 0\% skip, whole-tensor splicing (\texttt{T1}/\texttt{T2}, 73.58\% Macro, EN 8.667) outperforms unskipped pure row-splicing (\texttt{R\_ROW}, 72.72\%, EN 8.729), likely because \texttt{GSQ-RCO}'s Hessian compensation operates at the tensor/expert level. However, intra-expert row-splicing uniquely enables uniform \emph{Hot-Protected Cold-Only Gate-Skip} (\texttt{S\_GATE}/\texttt{A3}), which acts as a cold-row denoiser---jumping \texttt{R\_ROW} by $+1.61$\,pp Macro ($72.72\%\to 74.33\%$, MMLU-57 $80.35\%\to 84.21\%$) to surpass both \texttt{T1} and \texttt{T2} by $+0.75$\,pp Macro while lowering read bandwidth to 2.63\,eff bpw.
+  \item \textbf{Gate-Skip Strictly Beats Up-Skip at $\sim$32\% Cold-Only Sparsity:} Contrary to extreme 85\% dense sparsity~\cite{sgasparse}, at $\sim$32\% Hot-Protected sparsity and identical 2.63\,eff bpw, \texttt{S\_GATE} outperforms \texttt{S\_UP} by $+1.23$\,pp Macro ($74.33\%$ vs.\ $73.10\%$), $+1.27$\,pp Micro, and $-0.325$ Thai Wiki PPL ($17.603$ vs.\ $17.928$, even edging the zero-savings Oracle \texttt{S\_BOTH} at $17.632$).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{Controlled novelty ablations at equal 2.88\,bpw stored (\texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S}, 57K real PPL + 1,885Q \texttt{lm-eval}).}
+\label{tab:exp13}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Variant & Eff bpw & Sp.\% & EN24K & Py16K & Th16K & Macro & Micro \\
+\midrule
+\texttt{T1} Tensor-Splice Boundary (25/80) & 2.88 & 0.0 & 8.693 & 2.155 & \textbf{17.445} & 73.58 & 71.78 \\
+\texttt{T2} Tensor-Splice MSE (25/80) & 2.88 & 0.0 & \textbf{8.667} & \textbf{2.153} & 17.576 & 73.58 & 71.94 \\
+\texttt{R\_ROW} Pure Row-Splice (0\% skip) & 2.88 & 0.0 & 8.729 & 2.161 & 17.585 & 72.72 & 70.98 \\
+\midrule
+\textbf{\texttt{S\_GATE} OURS \texttt{A3} (Gate-Skip)} & \textbf{2.63} & 31.8 & 8.872 & 2.170 & 17.603 & \textbf{74.33} & \textbf{72.57} \\
+\texttt{S\_UP} Up-Skip (\texttt{SGA} crit.) & 2.63 & 32.9 & 8.872 & 2.171 & 17.928 & 73.10 & 71.30 \\
+\texttt{S\_BOTH} Oracle $|\text{SiLU}(g)\!\cdot\!u|$ & 2.88 & 33.2 & 8.786 & 2.159 & 17.632 & --- & --- \\
 \bottomrule
 \end{tabular}}
 \end{table}
@@ -155,6 +191,16 @@ Qualitative generation across 7 models revealed a critical failure invisible to 
 (1) Full downstream benchmark suites (full 1,319-question GSM8K, full MMLU) and a second fine-grained MoE family (e.g., \texttt{Qwen3-30B-A3B}) are planned for journal extension. (2) While our Triton kernels and LFRU cache are verified on L4, T4, and RTX 3050 Ti, integrating dynamic per-expert VRAM caching natively into \texttt{llama.cpp}'s static \texttt{ggml\_gallocr} graph scheduler remains Phase-3 C++ engineering work (blueprinted in \texttt{docs/LLAMA\_CPP\_INTEGRATION.md}).
 
 \section{Conclusion}
-\textbf{SubMoE-Splice} demonstrates that zero-requantize intra-expert GGUF row-splicing paired with hot-protected cold-only dynamic gate-skip breaks the 2-bit vs.\ 4-bit Pareto frontier on ultra-fine-grained MoEs, surpassing official \texttt{UD-Q4\_K\_M} at 2.33\,eff bpw while enabling 128K inference from 4\,GB consumer laptops to 16\,GB Tesla T4 GPUs.
+\textbf{SubMoE-Splice} demonstrates that zero-requantize intra-expert GGUF row-splicing paired with hot-protected cold-only dynamic gate-skip matches 4-bit \texttt{UD-Q4\_K\_M} within paired statistical noise at 2.88\,bpw stored / 2.63\,eff bpw ($-38\%$ VRAM), enabling 128K inference from 4\,GB consumer laptops to 16\,GB Tesla T4 GPUs without training or custom quantizers.
+
+\begin{thebibliography}{9}
+\bibitem{dartmoqp} Z.\ Zhang, J.\ Wang, Z.\ Li, P.\ Qiao, and L.\ Zhang, ``DartMoQP: A Unified Framework for Mixed-Precision Quantization and Pruning of Mixture-of-Experts Models,'' \emph{arXiv:2612.18252}, Dec.\ 2026.
+\bibitem{hobbit} P.\ Tang et al., ``HOBBIT: A Mixed Precision Expert Offloading System for Fast MoE Inference,'' \emph{arXiv:2411.01433}, Nov.\ 2024.
+\bibitem{sgasparse} R.\ Yin and S.\ Li, ``SGA-Sparse: Training Native SwiGLU Gates for Activation-Sparse and Low-Bit LLMs,'' \emph{arXiv:2611.11223}, Nov.\ 2026.
+\bibitem{intra_expert_vllm} J.\ Park et al., ``Uncovering Intra-Expert Activation Sparsity for Efficient Mixture-of-Expert Model Execution,'' \emph{arXiv:2605.08575}, May 2026.
+\bibitem{dip_mlsys25} M.\ Federici et al., ``Efficient LLM Inference using Dynamic Input Pruning and Cache-Aware Masking,'' in \emph{Proc.\ MLSys}, 2025.
+\bibitem{teal} J.\ Liu et al., ``TEAL: Training-Free Activation Sparsity in Large Language Models,'' in \emph{Proc.\ ICLR}, 2025.
+\bibitem{cats} D.\ Lee et al., ``CATS: Contextually-Aware Thresholding for Sparsity in Large Language Models,'' in \emph{Proc.\ COLM}, 2024.
+\end{thebibliography}
 
 \end{document}

@@ -1,0 +1,126 @@
+{
+  "results": [
+    {
+      "id": "T1",
+      "name": "Tensor-Splice Boundary (25/80, L0-6/34-39)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "actual_sparsity_pct": 0.0,
+      "ppl_57k": {
+        "en_24k": 8.693,
+        "python_16k": 2.155,
+        "thai_wiki_16k": 17.445
+      },
+      "lmeval": {
+        "arc_challenge_500": 57.2,
+        "winogrande_500": 73.6,
+        "hellaswag_300": 71.0,
+        "mmlu_57subj_285": 82.11,
+        "boolq_300": 84.0,
+        "macro_avg_5bench": 73.58,
+        "micro_acc_1885": 71.78
+      },
+      "elapsed_sec": 587.6
+    },
+    {
+      "id": "T2",
+      "name": "Tensor-Splice Sensitivity-MSE (25/80)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "actual_sparsity_pct": 0.0,
+      "ppl_57k": {
+        "en_24k": 8.667,
+        "python_16k": 2.153,
+        "thai_wiki_16k": 17.576
+      },
+      "lmeval": {
+        "arc_challenge_500": 58.2,
+        "winogrande_500": 74.0,
+        "hellaswag_300": 71.33,
+        "mmlu_57subj_285": 80.35,
+        "boolq_300": 84.0,
+        "macro_avg_5bench": 73.58,
+        "micro_acc_1885": 71.94
+      },
+      "elapsed_sec": 488.3
+    },
+    {
+      "id": "R_ROW",
+      "name": "OURS Row-Splice Only (0% Skip)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "actual_sparsity_pct": 0.0,
+      "ppl_57k": {
+        "en_24k": 8.729,
+        "python_16k": 2.161,
+        "thai_wiki_16k": 17.585
+      },
+      "lmeval": {
+        "arc_challenge_500": 57.8,
+        "winogrande_500": 71.8,
+        "hellaswag_300": 69.33,
+        "mmlu_57subj_285": 80.35,
+        "boolq_300": 84.33,
+        "macro_avg_5bench": 72.72,
+        "micro_acc_1885": 70.98
+      },
+      "elapsed_sec": 490.6
+    },
+    {
+      "id": "S_GATE",
+      "name": "OURS A3: Row-Splice + Hot-Prot Gate-Skip",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.63,
+      "actual_sparsity_pct": 31.79,
+      "ppl_57k": {
+        "en_24k": 8.872,
+        "python_16k": 2.17,
+        "thai_wiki_16k": 17.603
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.4,
+        "winogrande_500": 73.4,
+        "hellaswag_300": 71.33,
+        "mmlu_57subj_285": 84.21,
+        "boolq_300": 83.33,
+        "macro_avg_5bench": 74.33,
+        "micro_acc_1885": 72.57
+      },
+      "elapsed_sec": 689.2
+    },
+    {
+      "id": "S_UP",
+      "name": "Row-Splice + Hot-Prot Up-Skip (SGA crit.)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.63,
+      "actual_sparsity_pct": 32.93,
+      "ppl_57k": {
+        "en_24k": 8.872,
+        "python_16k": 2.171,
+        "thai_wiki_16k": 17.928
+      },
+      "lmeval": {
+        "arc_challenge_500": 57.8,
+        "winogrande_500": 72.2,
+        "hellaswag_300": 69.0,
+        "mmlu_57subj_285": 83.16,
+        "boolq_300": 83.33,
+        "macro_avg_5bench": 73.1,
+        "micro_acc_1885": 71.3
+      }
+    },
+    {
+      "id": "S_BOTH",
+      "name": "Row-Splice + Oracle |SiLU(g)*u| (Upper)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "actual_sparsity_pct": 33.22,
+      "ppl_57k": {
+        "en_24k": 8.786,
+        "python_16k": 2.159,
+        "thai_wiki_16k": 17.632
+      },
+      "lmeval": null
+    }
+  ]
+}
