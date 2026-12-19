@@ -6,7 +6,7 @@ mkdir -p /content/vol/gguf /content/vol/hf_cache/hub /content/results
 ln -sfn /content/vol /vol
 mkdir -p /root && ln -sfn "$REPO/src" /root/src
 
-pip install -q "transformers>=5.3.0" "accelerate>=1.3.0" "datasets>=3.3.0" "safetensors>=0.4.5" "huggingface_hub>=0.30.0" ninja hf_xet
+pip install -q -U "transformers>=5.27.1" "accelerate>=1.3.0" "datasets>=5.2.0" "safetensors>=0.4.5" "huggingface_hub>=0.30.0" ninja hf_xet
 python - <<'PY'
 import torch, subprocess
 print("torch", torch.__version__, "cuda", torch.version.cuda, "cap", torch.cuda.get_device_capability())
