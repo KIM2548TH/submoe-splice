@@ -183,13 +183,22 @@ class GGUFReader:
         return arr[row_indices].tobytes()
 
     def dequantize_row_bytes(self, raw: bytes, tname: str, num_elements: int) -> np.ndarray:
-        """Bit-exact dequantization via native libggml-base.so."""
-        if self.lib is None:
-            raise RuntimeError("libggml-base.so path required for dequantization")
+        """Bit-exact dequantization (native NumPy for f32/f16/q8_0, libggml-base.so for K/IQ quants)."""
         if tname == "f32":
-            return np.frombuffer(raw, dtype=np.float32).copy()
+            return np.frombuffer(raw, dtype=np.float32)[:num_elements].copy()
         if tname == "f16":
-            return np.frombuffer(raw, dtype=np.float16).astype(np.float32)
+            return np.frombuffer(raw, dtype=np.float16)[:num_elements].astype(np.float32)
+        if tname == "q8_0":
+            n_blocks = num_elements // 32
+            blk = np.frombuffer(raw, dtype=np.uint8)[: n_blocks * 34].reshape(n_blocks, 34)
+            scales = blk[:, :2].copy().view(np.float16).astype(np.float32)  # (n_blocks, 1)
+            qs = blk[:, 2:].view(np.int8).astype(np.float32)  # (n_blocks, 32)
+            return (scales * qs).reshape(-1)
+        if self.lib is None:
+            raise RuntimeError(
+                f"libggml-base.so path required for dequantizing '{tname}' "
+                "(set SUBMOE_GGML_LIB or pass libggml_path)"
+            )
         fn = getattr(self.lib, f"dequantize_row_{tname}")
         fn.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_float), ctypes.c_int64]
         out = np.empty(num_elements, dtype=np.float32)

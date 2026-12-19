@@ -176,6 +176,30 @@ Variant & Eff bpw & Sp.\% & EN24K & Py16K & Th16K & Macro & Micro \\
 \end{tabular}}
 \end{table}
 
+\subsection{True Single-Path Real GGUF-Byte CUDA Kernel \& Batch Scaling}\label{sec:exp14}
+To eliminate decoupled evaluation (where quality used dequantized BF16 and speed used a uniform INT4/INT2 proxy), we compiled \texttt{submoe\_gguf\_cuda} directly against official \texttt{llama.cpp} \texttt{ggml-cuda/vecdotq.cuh} DP4A device functions supporting all 11 K/IQ quant types in \texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S} ($\cos = 0.999939$--$0.999958$ vs.\ \texttt{libggml-base.so}). Crucially, hot-neuron indices and thresholds $\tau_\ell$ calibrate directly on 2-bit \texttt{GSQ-RCO-IQ2\_S} in 20\,s on a single 24\,GB L4 (zero 70\,GB BF16 required). Executing 57,344 held-out PPL tokens and live EN/Thai generation directly through \texttt{submoe\_gguf\_cuda} on raw spliced bytes reproduces H200 BF16-dequantized PPL closely (\texttt{OURS 0\%-Skip}: EN 8.738 / Py 2.161 / Th 17.614; \texttt{OURS A3} at 32.34\% skip: 8.879 / 2.180 / 17.700; \texttt{Dense IQ2\_S}: 8.793 / 2.168 / 18.069).
+
+\begin{table}[t]
+\centering
+\caption{Single-path real GGUF-byte CUDA kernel scaling across batch sizes $B=1\text{--}32$ on NVIDIA L4 (Layer 10 real routing/activations).}
+\label{tab:exp14}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}cccccccc@{}}
+\toprule
+$B$ & Skip\% & \texttt{A3} ($\mu$s) & \texttt{0\%-Skip} & \texttt{Q4\_K\_S} & \texttt{A3/0\%} & \texttt{A3/Q4} & Union Cold Act.\% \\
+\midrule
+1 & 36.1 & 53.7 & 53.7 & 51.2 & 1.00$\times$ & 0.95$\times$ & 53.5\% (1.00\,t/e) \\
+2 & 33.0 & 60.7 & 64.8 & 52.8 & 1.07$\times$ & 0.87$\times$ & 58.7\% (1.37\,t/e) \\
+4 & 31.4 & 114.9 & 122.7 & 98.7 & 1.07$\times$ & 0.86$\times$ & 62.7\% (1.79\,t/e) \\
+8 & 31.1 & 223.4 & 251.9 & 215.1 & 1.13$\times$ & 0.96$\times$ & 67.6\% (2.68\,t/e) \\
+16 & 31.2 & \textbf{455.7} & 595.7 & 505.4 & \textbf{1.31$\times$} & \textbf{1.11$\times$} & 69.5\% (3.56\,t/e) \\
+32 & 32.3 & \textbf{908.4} & 1308.8 & 1122.1 & \textbf{1.44$\times$} & \textbf{1.24$\times$} & 72.6\% (5.07\,t/e) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:exp14} reveals three concrete hardware lessons: (1)~when 100\% VRAM-resident on L4 at $B=1$, 40-layer real GGUF-byte MoE latency is virtually tied across \texttt{OURS A3} (2.705\,ms/tok), \texttt{OURS 0\%-Skip} (2.723\,ms/tok), and \texttt{Dense Q4\_K\_S} (2.649\,ms/tok) because single-token execution ($\sim$1.1\,MB/layer across 58 SMs) is latency/L2/IQ-LUT bound; (2)~at $B=8$--$32$, skipping cold $W_{\text{up}}$ warps accelerates our per-token kernel by $1.13\times$--$1.44\times$ over 0\%-skip and $1.11\times$--$1.24\times$ over \texttt{Q4\_K\_S}, while grouped-GEMM per-expert union cold activity rises from 53.5\% ($B=1$) to 72.6\% ($B=32$); and (3)~under strict 4\,GB VRAM / 124K PCIe offloading with real spliced byte transfers (12.29\,GB/s pinned H2D + \texttt{submoe\_gguf\_cuda}), \texttt{A3} cuts PCIe traffic by $-50.0\%$ vs.\ \texttt{Q4\_K\_S} (102.2 vs.\ 204.5\,MB/tok), lifting real-byte async throughput from 51.98 to \textbf{91.59\,tok/s} (\textbf{1.76$\times$}).
+
 \subsection{Why Hot-Protection Is Mandatory}
 Qualitative generation across 7 models revealed a critical failure invisible to perplexity alone: applying unprotected 40\% gate-skip directly to \texttt{UD-IQ2\_XXS} (\texttt{A6}) yielded benign EN PPL (10.25 vs.\ 10.13) yet triggered \emph{false safety refusals} (``I cannot provide any facilitation...'') on benign technical prompts and leaked Chinese tokens into Thai prose. Protecting the top 31.25\% Hot rows (\texttt{A3}, \texttt{A4}) eliminated 100\% of refusals and cross-lingual glitches (Thai PPL 6.252, matching BF16's 6.337).
 

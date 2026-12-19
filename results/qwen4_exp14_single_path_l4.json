@@ -1,0 +1,270 @@
+{
+  "gpu": "NVIDIA L4",
+  "elapsed_sec": 282.7,
+  "calibration_source": "On-GGUF self-calibration directly on Dense GSQ-RCO-IQ2_S (zero 70 GB BF16 weights needed for calibration)",
+  "verification_vs_libggml": [
+    {
+      "layer": 0,
+      "hot_ggml_type": 10,
+      "cold_ggml_type": 29,
+      "down_ggml_type": 17,
+      "dense_cos_sim": 0.999957,
+      "dense_rel_l2": 0.0093,
+      "spliced_cos_sim": 0.999955,
+      "spliced_rel_l2": 0.0095
+    },
+    {
+      "layer": 5,
+      "hot_ggml_type": 23,
+      "cold_ggml_type": 19,
+      "down_ggml_type": 16,
+      "dense_cos_sim": 0.999945,
+      "dense_rel_l2": 0.0105,
+      "spliced_cos_sim": 0.999947,
+      "spliced_rel_l2": 0.0103
+    },
+    {
+      "layer": 10,
+      "hot_ggml_type": 12,
+      "cold_ggml_type": 17,
+      "down_ggml_type": 21,
+      "dense_cos_sim": 0.999952,
+      "dense_rel_l2": 0.0098,
+      "spliced_cos_sim": 0.999947,
+      "spliced_rel_l2": 0.0103
+    },
+    {
+      "layer": 20,
+      "hot_ggml_type": 12,
+      "cold_ggml_type": 21,
+      "down_ggml_type": 21,
+      "dense_cos_sim": 0.999947,
+      "dense_rel_l2": 0.0103,
+      "spliced_cos_sim": 0.999945,
+      "spliced_rel_l2": 0.0105
+    },
+    {
+      "layer": 35,
+      "hot_ggml_type": 23,
+      "cold_ggml_type": 22,
+      "down_ggml_type": 21,
+      "dense_cos_sim": 0.99995,
+      "dense_rel_l2": 0.01,
+      "spliced_cos_sim": 0.999944,
+      "spliced_rel_l2": 0.0106
+    }
+  ],
+  "single_path_models": {
+    "dense_iq2_s": {
+      "name": "Dense GSQ-RCO-IQ2_S (Real GGUF CUDA)",
+      "vram_gb": 15.99,
+      "stored_bpw": 2.5,
+      "eff_bpw": 2.5,
+      "full_model_decode_tps_hf_py_deltanet": 5.11,
+      "ppl_57k": {
+        "en_24k": 8.793,
+        "python_16k": 2.168,
+        "thai_wiki_16k": 18.069
+      },
+      "moe_40l_ms_b1_real_acts": 2.571,
+      "ppl_chunk_len": 512
+    },
+    "ours_row_splice_0skip": {
+      "name": "OURS Row-Splice Only (0% Skip, Real GGUF CUDA)",
+      "vram_gb": 17.27,
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "full_model_decode_tps_hf_py_deltanet": 5.03,
+      "ppl_57k": {
+        "en_24k": 8.738,
+        "python_16k": 2.161,
+        "thai_wiki_16k": 17.614
+      },
+      "moe_40l_ms_b1_real_acts": 2.723,
+      "ppl_chunk_len": 512
+    },
+    "ours_a3_gate_skip": {
+      "name": "OURS A3 (Row-Splice + Hot-Prot Gate-Skip, Real GGUF CUDA)",
+      "vram_gb": 17.27,
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.63,
+      "actual_sparsity_pct": 32.34,
+      "full_model_decode_tps_hf_py_deltanet": 5.02,
+      "ppl_57k": {
+        "en_24k": 8.879,
+        "python_16k": 2.18,
+        "thai_wiki_16k": 17.7
+      },
+      "sample_en": "A Mixture-of-Experts (MoE) model reduces FLOPs per token by activating only a subset of its expert networks for each token, rather than processing all experts.",
+      "sample_th": "Mixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะใช้หลักการ \"ความเชี่ยวชาญเฉพาะทาง\" (Specialization) โดยจะสร้างโมเดลย่อย (Experts) จำนวนมาก แต่ในการคำนวณจริง",
+      "moe_40l_ms_b1_real_acts": 2.705,
+      "timed_batch_actual_skip_pct": 33.27,
+      "ppl_chunk_len": 512
+    },
+    "dense_q4_k_s": {
+      "name": "Dense GSQ-RCO-Q4_K_S (Real GGUF CUDA)",
+      "vram_gb": 21.94,
+      "stored_bpw": 4.33,
+      "eff_bpw": 4.33,
+      "moe_40l_ms_b1_real_acts": 2.649,
+      "ppl_57k": {
+        "en_24k": 10.285,
+        "python_16k": 2.475,
+        "thai_wiki_16k": 20.126
+      },
+      "ppl_chunk_len": 256,
+      "ppl_note": "Evaluated with chunk_len=256 (vs 512 for other models) to fit 21.94/22.08 GB L4 VRAM; do not compare raw 256-chunk PPL against 512-chunk PPL. All 7 unique GSQ-RCO-Q4_K_S (gu, down) quant pairs verified cos=0.999939-0.999958 vs libggml-base.so."
+    }
+  },
+  "batch_size_sweep_l10": [
+    {
+      "batch_size": 1,
+      "a3_actual_skip_pct": 36.08,
+      "a3_us_per_layer": 53.7,
+      "sp0_us_per_layer": 53.7,
+      "q4_us_per_layer": 51.2,
+      "iq2_us_per_layer": 51.3,
+      "a3_vs_q4_speedup": 0.954,
+      "a3_vs_sp0_speedup": 1.001,
+      "a3_toks_per_s_40l_moe": 465.7,
+      "indiv_cold_active_pct": 53.47,
+      "grouped_expert_union_cold_active_pct": 53.47,
+      "avg_tokens_per_hit_expert": 1.0
+    },
+    {
+      "batch_size": 2,
+      "a3_actual_skip_pct": 33.04,
+      "a3_us_per_layer": 60.7,
+      "sp0_us_per_layer": 64.8,
+      "q4_us_per_layer": 52.8,
+      "iq2_us_per_layer": 64.1,
+      "a3_vs_q4_speedup": 0.87,
+      "a3_vs_sp0_speedup": 1.066,
+      "a3_toks_per_s_40l_moe": 823.2,
+      "indiv_cold_active_pct": 52.83,
+      "grouped_expert_union_cold_active_pct": 58.69,
+      "avg_tokens_per_hit_expert": 1.37
+    },
+    {
+      "batch_size": 4,
+      "a3_actual_skip_pct": 31.42,
+      "a3_us_per_layer": 114.9,
+      "sp0_us_per_layer": 122.7,
+      "q4_us_per_layer": 98.7,
+      "iq2_us_per_layer": 122.2,
+      "a3_vs_q4_speedup": 0.859,
+      "a3_vs_sp0_speedup": 1.067,
+      "a3_toks_per_s_40l_moe": 870.0,
+      "indiv_cold_active_pct": 52.49,
+      "grouped_expert_union_cold_active_pct": 62.67,
+      "avg_tokens_per_hit_expert": 1.79
+    },
+    {
+      "batch_size": 8,
+      "a3_actual_skip_pct": 31.05,
+      "a3_us_per_layer": 223.4,
+      "sp0_us_per_layer": 251.9,
+      "q4_us_per_layer": 215.1,
+      "iq2_us_per_layer": 278.4,
+      "a3_vs_q4_speedup": 0.963,
+      "a3_vs_sp0_speedup": 1.128,
+      "a3_toks_per_s_40l_moe": 895.2,
+      "indiv_cold_active_pct": 51.04,
+      "grouped_expert_union_cold_active_pct": 67.59,
+      "avg_tokens_per_hit_expert": 2.68
+    },
+    {
+      "batch_size": 16,
+      "a3_actual_skip_pct": 31.21,
+      "a3_us_per_layer": 455.7,
+      "sp0_us_per_layer": 595.7,
+      "q4_us_per_layer": 505.4,
+      "iq2_us_per_layer": 697.7,
+      "a3_vs_q4_speedup": 1.109,
+      "a3_vs_sp0_speedup": 1.307,
+      "a3_toks_per_s_40l_moe": 877.8,
+      "indiv_cold_active_pct": 51.2,
+      "grouped_expert_union_cold_active_pct": 69.52,
+      "avg_tokens_per_hit_expert": 3.56
+    },
+    {
+      "batch_size": 32,
+      "a3_actual_skip_pct": 32.32,
+      "a3_us_per_layer": 908.4,
+      "sp0_us_per_layer": 1308.8,
+      "q4_us_per_layer": 1122.1,
+      "iq2_us_per_layer": 1320.6,
+      "a3_vs_q4_speedup": 1.235,
+      "a3_vs_sp0_speedup": 1.441,
+      "a3_toks_per_s_40l_moe": 880.7,
+      "indiv_cold_active_pct": 51.34,
+      "grouped_expert_union_cold_active_pct": 72.63,
+      "avg_tokens_per_hit_expert": 5.07
+    }
+  ],
+  "real_byte_4gb_124k_offload": {
+    "measured_pcie_h2d_gbps": 12.29,
+    "a3_mean_expert_mb": 1.133,
+    "q4_mean_expert_mb": 1.704,
+    "a3_pcie_mb_per_tok_4gb_124k": 102.2,
+    "q4_pcie_mb_per_tok_4gb_124k": 204.5,
+    "pcie_traffic_reduction_pct": 50.0,
+    "a3_real_cuda_40l_moe_ms": 2.705,
+    "q4_real_cuda_40l_moe_ms": 2.649,
+    "a3_4gb_sync_tok_s": 73.41,
+    "a3_4gb_async_tok_s": 91.59,
+    "q4_4gb_sync_tok_s": 45.69,
+    "q4_4gb_async_tok_s": 51.98
+  },
+  "q4_k_s_verification_vs_libggml": [
+    {
+      "layer": 0,
+      "gu_type": 10,
+      "down_type": 23,
+      "cos_sim": 0.999958,
+      "rel_l2": 0.00912
+    },
+    {
+      "layer": 1,
+      "gu_type": 11,
+      "down_type": 23,
+      "cos_sim": 0.999939,
+      "rel_l2": 0.01102
+    },
+    {
+      "layer": 3,
+      "gu_type": 23,
+      "down_type": 23,
+      "cos_sim": 0.999948,
+      "rel_l2": 0.01021
+    },
+    {
+      "layer": 7,
+      "gu_type": 23,
+      "down_type": 12,
+      "cos_sim": 0.999953,
+      "rel_l2": 0.00974
+    },
+    {
+      "layer": 10,
+      "gu_type": 12,
+      "down_type": 12,
+      "cos_sim": 0.999952,
+      "rel_l2": 0.00993
+    },
+    {
+      "layer": 13,
+      "gu_type": 11,
+      "down_type": 12,
+      "cos_sim": 0.999942,
+      "rel_l2": 0.01074
+    },
+    {
+      "layer": 39,
+      "gu_type": 12,
+      "down_type": 23,
+      "cos_sim": 0.999941,
+      "rel_l2": 0.01094
+    }
+  ]
+}

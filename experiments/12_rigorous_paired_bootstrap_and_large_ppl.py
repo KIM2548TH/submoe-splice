@@ -38,7 +38,7 @@ image = (
         "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
     })
     .add_local_file(
-        "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so",
+        os.environ.get("SUBMOE_GGML_LIB", "libggml-base.so"),
         remote_path="/root/libggml-base.so",
     )
 )
@@ -484,8 +484,8 @@ def run_rigorous_suite():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/submoe-splice/results", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_rigorous_suite.remote()
-    with open("/home/kimbiaw/local_llm/submoe-splice/results/qwen4_rigorous_verification.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_rigorous_verification.json"), "w") as f:
         json.dump(res, f, indent=2)
     print("Saved results/qwen4_rigorous_verification.json")

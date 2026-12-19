@@ -43,7 +43,7 @@ image = (
         }
     )
     .add_local_file(
-        "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so",
+        os.environ.get("SUBMOE_GGML_LIB", "libggml-base.so"),
         "/root/libggml-base.so",
     )
 )
@@ -417,8 +417,8 @@ def run_standard_benchmarks():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/results_qwen4", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_standard_benchmarks.remote()
-    with open("/home/kimbiaw/local_llm/results_qwen4/qwen4_standard_benchmarks.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_standard_benchmarks.json"), "w") as f:
         json.dump(res, f, indent=2)
-    print("Saved to /home/kimbiaw/local_llm/results_qwen4/qwen4_standard_benchmarks.json")
+    print("Saved to results/qwen4_standard_benchmarks.json")

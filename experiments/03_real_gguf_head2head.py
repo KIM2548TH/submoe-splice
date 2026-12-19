@@ -47,7 +47,7 @@ image = (
         }
     )
     .add_local_file(
-        "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so",
+        os.environ.get("SUBMOE_GGML_LIB", "libggml-base.so"),
         "/root/libggml-base.so",
     )
 )
@@ -687,9 +687,9 @@ def run_real_gguf_head2head():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/results_qwen4", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_real_gguf_head2head.remote()
-    out_path = "/home/kimbiaw/local_llm/results_qwen4/qwen4_real_gguf_head2head.json"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_real_gguf_head2head.json")
     with open(out_path, "w") as f:
         json.dump(res, f, indent=2)
     print(f"\nSaved local results to: {out_path}")

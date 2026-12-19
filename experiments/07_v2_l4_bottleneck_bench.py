@@ -26,11 +26,11 @@ image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("torch>=2.5.0", "triton>=3.1.0", "numpy")
     .add_local_file(
-        "/home/kimbiaw/local_llm/submoe-splice/src/submoe/triton_fused_kernel.py",
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "submoe", "triton_fused_kernel.py"),
         remote_path="/root/triton_fused_kernel.py",
     )
     .add_local_file(
-        "/home/kimbiaw/local_llm/submoe-splice/src/submoe/offload_engine.py",
+        os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src", "submoe", "offload_engine.py"),
         remote_path="/root/offload_engine.py",
     )
 )
@@ -376,8 +376,8 @@ def run_v2_l4_bench():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/submoe-splice/results", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_v2_l4_bench.remote()
-    with open("/home/kimbiaw/local_llm/submoe-splice/results/qwen4_v2_l4_bench.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_v2_l4_bench.json"), "w") as f:
         json.dump(res, f, indent=2)
     print("Saved results/qwen4_v2_l4_bench.json")

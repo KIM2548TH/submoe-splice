@@ -7,10 +7,10 @@
 
 > **Training-free & Quantizer-free.** Splice **Hot** high-precision rows (`Q4_K_S`) and **Cold** ultra-compact rows (`IQ2_S` / `IQ2_XXS` / `IQ1_S`) bit-for-bit directly from off-the-shelf SOTA GGUF checkpoints (`ISTA-DASLab GSQ-RCO`, `Unsloth UD`) while leaving `ffn_down_exps` **100% untouched** via a 1 KB `z_unperm` index scatter — paired with **Hot-Protected Cold-Only Gate-Skip** (`2.88` stored / **`2.63 eff bpw`** implemented `W_up`-skip; `2.33 eff bpw` theoretical `W_up+W_down` bound), a **1-Launch Fused Triton Kernel** (uniform INT4/INT2 hardware proxy), and an **LFRU + Inter-Expert Co-Activation Async VRAM Cache** for **4 GB–16 GB VRAM @ 128K Context**.
 
-> **Scope & Evaluation Transparency (Decoupled Validation):**
-> 1. **Accuracy / Perplexity** is evaluated on **100% real dequantized official `Q4_K`/`IQ2_S`/`IQ2_XXS` GGUF bytes** via native `libggml-base.so` (and verified end-to-end from spliced `.bin` + `indices.npz` artifacts in `src/submoe/spliced_loader.py`).
-> 2. **Triton Kernel & 4 GB Offload Speeds (`72.0` / `89.2 tok/s` on L4)** are measured using a **uniform group-32 INT4/INT2 hardware proxy**, *not* native `Q4_K_S`/`IQ2_S` unpackers — they are NOT yet the end-to-end wall-clock speed of the exact GGUF spliced checkpoint. Live local wall-clock speeds on RTX 3050 Ti 4 GB (`24.35 tok/s` @ 128K) are measured directly in `llama.cpp` Vulkan1 with `UD-IQ2_XXS` + MTP `n_max=1`.
-> 3. **Effective Read Bandwidth Accounting:** Because our kept GPU kernel reads `W_down` dense (straight-line packed INT2 beat branchy zero-skipping `117.1` vs `160.4 µs`), actual implemented read bandwidth is **`2.63 eff bpw`** (`W_up`-skip only); **`2.33 eff bpw`** is the theoretical lower bound only if `W_down` were also repacked and skipped. Because GGUF quantizes `ffn_down_exps` in super-blocks of 256 along the neuron axis (`ne[0] = 512`), `W_down` cannot be permuted per neuron in raw GGUF bytes — our `SplicedLayerRunner` solves this cleanly via a 1 KB `z_unperm[idx[n]] = z[n]` scatter before multiplying untouched `W_down`.
+> **Scope & Evaluation Transparency:**
+> 1. **True Single-Path Real GGUF-Byte CUDA Engine (`v2.5`, `src/submoe/cuda_gguf_kernel.py`, Section 7):** Both **quality** (57,344-token EN/Python/Thai PPL + live EN/TH text generation) and **wall-clock GPU speed** (40-layer MoE `ms/tok`, `B=1..32` batch sweep, and real-byte 4 GB PCIe offload) execute through the **exact same compiled CUDA kernel (`submoe_gguf_cuda`)** built directly against official `llama.cpp` `ggml-cuda/vecdotq.cuh` (`cos = 0.99994–0.99996` vs `libggml-base.so` across all 11 K/IQ quant types in `GSQ-RCO-Q4_K_S` + `IQ2_S`) — **calibrated directly on 2-bit `GSQ-RCO-IQ2_S` in 20s** (no 70 GB BF16 model required for calibration).
+> 2. **Earlier Proxy Benchmarks (Section 3 & `src/submoe/triton_fused_kernel.py`):** Earlier L4 Triton figures (`72.0 / 89.2 tok/s`) used a uniform group-32 INT4/INT2 hardware proxy and are retained for comparison alongside the real-GGUF-byte CUDA numbers in Section 7. Live physical 4 GB laptop speeds (`24.35 tok/s` @ 128K on RTX 3050 Ti) are measured in stock `llama.cpp` Vulkan1 with `UD-IQ2_XXS` + MTP `n_max=1`.
+> 3. **Effective Read Bandwidth Accounting:** Because our kept GPU kernel reads `W_down` dense, actual implemented read bandwidth is **`2.63 eff bpw`** (`W_up`-skip only); **`2.33 eff bpw`** is the theoretical lower bound only if `W_down` were also repacked and skipped. `SplicedLayerRunner` and `submoe_gguf_cuda` preserve untouched `W_down` super-blocks (`blck_size=256` along `ne[0]=512`) via a 1 KB `z_unperm[idx[n]] = z[n]` scatter.
 
 ---
 
@@ -207,6 +207,38 @@ To rigorously isolate our contribution against prior work (Sept. 2026 tensor-lev
 
 ---
 
+### 7. True Single-Path Real GGUF-Byte CUDA Engine & Batch-Size Sweep `B = 1..32` (`v2.5`, `results/qwen4_exp14_single_path_l4.json`)
+
+To eliminate decoupled validation (where quality used dequantized BF16 and speed used a uniform INT4/INT2 proxy), we built **`src/submoe/cuda_gguf_kernel.py`** (`submoe_gguf_cuda`) directly against official `llama.cpp` `ggml-cuda/vecdotq.cuh` DP4A device functions supporting all 11 K/IQ quant types present in `GSQ-RCO-Q4_K_S` + `GSQ-RCO-IQ2_S` (`Q2_K`, `Q3_K`, `Q4_K`, `IQ1_S`, `IQ1_M`, `IQ2_XXS`, `IQ2_XS`, `IQ2_S`, `IQ3_XXS`, `IQ3_S`, `IQ4_XS`). All tested layers verified **`cos = 0.999939–0.999958`** against `libggml-base.so`. Furthermore, `hot_indices` and `tau_l` were calibrated **directly on 2-bit `GSQ-RCO-IQ2_S` in 20s on a single 24 GB L4** (zero 70 GB BF16 weights required for calibration).
+
+#### A. Single-Path Real GGUF-Byte Accuracy & 40-Layer MoE CUDA Latency (NVIDIA L4, `B = 1`, Real Per-Layer Hidden States)
+
+| Model / Method *(Exact Same `submoe_gguf_cuda` Kernel & Raw GGUF Bytes)* | MoE Size | L4 VRAM | 40L Real MoE (`B=1`) | Actual Skip % | EN 24K PPL ↓ | Py 16K PPL ↓ | Thai 16K PPL ↓ |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `Dense GSQ-RCO-IQ2_S` *(Real CUDA)* | `10.08 GB` | `15.99 GB` | **`2.571 ms/tok`** | `0.0%` | `8.793` | `2.168` | `18.069` |
+| `OURS Row-Splice (0% Skip)` *(Real CUDA)* | `11.60 GB` | `17.27 GB` | `2.723 ms/tok` | `0.0%` | **`8.738`** | **`2.161`** | **`17.614`** |
+| **★ `OURS A3` (Row-Splice + Cold-Skip)** *(Real CUDA)* | **`11.60 GB`** | **`17.27 GB`** | `2.705 ms/tok` | `32.34%` | `8.879` | `2.180` | `17.700` |
+| `Dense GSQ-RCO-Q4_K_S` *(Real CUDA)* | `17.45 GB` | `21.94 GB` | `2.649 ms/tok` | `0.0%` | *(`chunk=256`, not comparable)* | — | — |
+
+> **Honest Single-Path Speed Takeaway (`B = 1` Resident vs. 4 GB PCIe Offload):**
+> - **100% VRAM-Resident at `B = 1` on L4:** `OURS A3` (`2.705 ms/tok`) is **virtually tied** with `OURS 0%-Skip` (`2.723 ms/tok`, `1.007×`) and `Dense Q4_K_S` (`2.649 ms/tok`, `0.979×`). At `B = 1` (~1.1 MB active/layer across 58 SMs), the kernel is latency/L2/IQ-LUT-decode bound rather than DRAM bandwidth bound, and the slowest non-skipped warp inside each 4-warp CTA sets block latency. *(Full HF `model.generate()` measured `5.02–5.11 tok/s` across all models because HF's 30 DeltaNet layers fell back to pure-PyTorch without `flash-linear-attention`, generating fluent EN and Thai directly from spliced bytes.)*
+> - **Real-Byte 4 GB VRAM / 124K PCIe Offload (`12.29 GB/s` Pinned H2D + Real `submoe_gguf_cuda` Compute):** Transferring **actual spliced `Q4_K_S`/`IQ2_S` byte blocks** cuts PCIe traffic by **`-50.0%`** vs `Dense GSQ-RCO-Q4_K_S` (`102.2` vs `204.5 MB/tok`), boosting real-byte async throughput from **`51.98 → 91.59 tok/s` (`1.76×`)** (sync `45.76 → 73.44 tok/s`, `1.60×`) — and fits 100% on a 16 GB T4 where `Q4_K_S` (`17.45 GB` MoE) OOMs.
+
+#### B. Batch Size Scaling `B = 1, 2, 4, 8, 16, 32` on Real Layer 10 Spliced GGUF Bytes
+
+| Batch `B` | Actual Skip % | `OURS A3` (µs/L) | `OURS 0%-Skip` (µs/L) | `Dense Q4_K_S` (µs/L) | `Dense IQ2_S` (µs/L) | `A3` vs `0%-Skip` | `A3` vs `Q4_K_S` | Grouped-Expert Union Cold Active % *(avg tok/exp)* |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`1`** | `36.1%` | `53.7` | `53.7` | `51.2` | `51.3` | `1.00×` | `0.95×` | `53.5%` *(1.00)* |
+| **`2`** | `33.0%` | `60.7` | `64.8` | `52.8` | `64.1` | `1.07×` | `0.87×` | `58.7%` *(1.37)* |
+| **`4`** | `31.4%` | `114.9` | `122.7` | `98.7` | `122.2` | `1.07×` | `0.86×` | `62.7%` *(1.79)* |
+| **`8`** | `31.1%` | `223.4` | `251.9` | `215.1` | `278.4` | **`1.13×`** | `0.96×` | `67.6%` *(2.68)* |
+| **`16`** | `31.2%` | **`455.7`** | `595.7` | `505.4` | `697.7` | **`1.31×`** | **`1.11×`** | `69.5%` *(3.56)* |
+| **`32`** | `32.3%` | **`908.4`** | `1,308.8` | `1,122.1` | `1,320.6` | **`1.44×`** | **`1.24×`** | `72.6%` *(5.07)* |
+
+> **Honest Batch Scaling Takeaway:** In our per-token warp kernel (`submoe_gguf_cuda`), once GPU compute/IQ-LUT saturates at `B = 8..32`, skipping `~31–32%` of cold `W_up` warps yields real speedups of **`1.13× → 1.44×`** over `0%-Skip` and **`1.11× → 1.24×`** over `Dense Q4_K_S`. However, in a *grouped-GEMM* engine that loads each expert once for all routed tokens in a batch, the per-expert union of active cold neurons rises from **`53.5%` (`B=1`) → `72.6%` (`B=32`)**, eroding ~41% of cold-skip bandwidth savings at `B=32` (though 256-expert routing still averages only `5.07` tokens/hit expert at `B=32`).
+
+---
+
 ## Related Work & Narrowed Novelty Positioning
 
 Several prior works explore individual components of efficient MoE inference; **SubMoE-Splice** is explicitly positioned around the combined mechanism of **training-free, zero-requantize intra-expert GGUF row-splicing coupled with hot-protected cold-only dynamic gate-skip**:
@@ -292,10 +324,15 @@ submoe-splice/
 
 ## Honest Limitations & Roadmap
 
-### Current Limitations
-1. **`W_down` Layout Trade-Off:** Leaving `ffn_down_exps` untouched gives zero double-quantization error, and straight-line packed INT2 `W_down` (`117.1 µs` full MLP) proved faster than branchy zero-skipping on GPU (`160.4 µs`).
-2. **Decode-Only Dispatch:** Dynamic Gate-Skip accelerates single-user decode (`batch <= 4`); large prefill batches (`batch > 4`) must dispatch to the dense path to avoid warp divergence.
-3. **Host RAM Floor on Consumer Laptops:** Full 128K offloading with zero SSD swap requires ≥24–32 GB host RAM (to hold both the ~11.6 GB spliced MoE experts and the ~11.0 GB Qwen4 Engram table cleanly in RAM).
+### Current Limitations & Explicit Open Checklist
+1. **No Speedup at `B = 1` When 100% VRAM-Resident:** On real GGUF bytes on L4 at `B = 1`, `OURS A3` (`2.705 ms/tok`) is tied with `0%-Skip` (`2.723 ms/tok`) and `Q4_K_S` (`2.649 ms/tok`); its hardware speed advantage comes at **VRAM-constrained PCIe offloading (`1.76×` async on 4 GB cap, `-50%` PCIe bytes)**, **16 GB VRAM residency** (where `Q4_K_S` OOMs), and **multi-token batches `B = 8..32` (`1.13×–1.44×`)**.
+2. **Physical 4 GB Laptop Runtime:** Live physical RTX 3050 Ti 4 GB measurements (`24.35 tok/s` @ 128K) currently run stock `llama.cpp` Vulkan1 (`UD-IQ2_XXS` + MTP `n_max=1`), not yet a native C++/Vulkan port of `submoe_gguf_cuda` + dynamic per-expert LFRU caching (blueprinted in [docs/LLAMA_CPP_INTEGRATION.md](docs/LLAMA_CPP_INTEGRATION.md)).
+3. **Not Yet Validated (Tracked Explicitly):**
+   - **Bandwidth-matched `Tensor-Splice + Gate-Skip` (`2.63 eff bpw`) + Paired Bootstrap** on Exp 13 variants (next planned experiment).
+   - **Cross-architecture generalization:** Currently tested on one MoE model (`Qwen4-35B-A3B`) and one main quant family (`GSQ-RCO` / `Unsloth`).
+   - **Calibration sensitivity & Hot metric:** Still requires a lightweight (~20s) forward calibration pass (now proven to work directly on 2-bit `GSQ-RCO-IQ2_S` without 70 GB BF16); cross-domain calibration sensitivity (EN vs Code vs Thai) and `energy × ||W_down||` / `hot_frac` sweeps are not yet tested.
+   - **Beyond 0-shot MC:** Full un-subsampled GSM8K, instruction following, and long-context NIAH evaluations remain open.
+4. **Host RAM Floor on Consumer Laptops:** Full 128K offloading with zero SSD swap requires ≥24–32 GB host RAM (to hold both the ~11.6 GB spliced MoE experts and Qwen4's PLE/Engram table cleanly in RAM).
 
 ### Planned Roadmap
 - [ ] **Native `llama.cpp` / `ik_llama.cpp` C++/CUDA PR:** Dynamic Per-Expert LFRU VRAM Cache + Spliced GGUF loader (see [docs/LLAMA_CPP_INTEGRATION.md](docs/LLAMA_CPP_INTEGRATION.md)).

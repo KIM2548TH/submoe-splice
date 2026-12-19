@@ -20,7 +20,7 @@ Why `z_unperm` Scatter Solves the `W_down` Block-Quantization Constraint:
 from __future__ import annotations
 
 import os
-from typing import Dict, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 
@@ -80,7 +80,7 @@ class SplicedLayerRunner:
         hot_row_bytes: int,
         cold_row_bytes: int,
         d_model: int,
-        libggml_path: str,
+        libggml_path: Optional[str] = None,
     ):
         self.spliced_dir = spliced_dir
         self.layer_idx = layer_idx

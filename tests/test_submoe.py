@@ -1,6 +1,7 @@
 """Comprehensive unit tests for SubMoE-Splice (runs cleanly on CPU with zero GPU needed)."""
 
 import os
+import struct
 import tempfile
 import unittest
 import numpy as np
@@ -23,13 +24,74 @@ from submoe.offload_engine import (
 )
 
 
-LOCAL_UNSLOTH_GGUF = (
-    "/home/kimbiaw/local_llm/.magnitude/models/hub/"
-    "models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/"
-    "3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/"
-    "Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf"
-)
-LOCAL_LIBGGML = "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so"
+def _quantize_q8_0_rows(mat_f32: np.ndarray) -> bytes:
+    """Packs float32 array (last dim multiple of 32) into exact GGML Q8_0 blocks (34B / 32 elems)."""
+    flat = mat_f32.reshape(-1, 32).astype(np.float32)
+    max_abs = np.max(np.abs(flat), axis=1, keepdims=True)
+    scales = np.where(max_abs > 0, max_abs / 127.0, 1.0).astype(np.float16)
+    inv_d = np.where(scales.astype(np.float32) > 0, 1.0 / scales.astype(np.float32), 0.0)
+    qs = np.clip(np.rint(flat * inv_d), -127, 127).astype(np.int8)
+    out = np.empty((flat.shape[0], 34), dtype=np.uint8)
+    out[:, :2] = scales.view(np.uint8)
+    out[:, 2:] = qs.view(np.uint8)
+    return out.tobytes()
+
+
+def _write_synthetic_moe_gguf(
+    path: str,
+    w_gate: np.ndarray,
+    w_up: np.ndarray,
+    w_down: np.ndarray,
+    gate_up_type: str = "q8_0",
+    down_type: str = "q8_0",
+) -> None:
+    """
+    Writes a valid GGUF v3 file with 3D MoE tensors:
+      blk.0.ffn_gate_exps.weight : shape (d_model, d_ff, E) in GGML dims
+      blk.0.ffn_up_exps.weight   : shape (d_model, d_ff, E) in GGML dims
+      blk.0.ffn_down_exps.weight : shape (d_ff, d_model, E) in GGML dims
+    Input numpy arrays have shape (E, d_ff, d_model) for gate/up and (E, d_model, d_ff) for down.
+    """
+    type_ids = {"f32": 0, "f16": 1, "q8_0": 8}
+
+    def encode(arr: np.ndarray, tname: str) -> bytes:
+        if tname == "f32":
+            return arr.astype(np.float32).tobytes()
+        if tname == "f16":
+            return arr.astype(np.float16).tobytes()
+        if tname == "q8_0":
+            return _quantize_q8_0_rows(arr)
+        raise ValueError(tname)
+
+    E, d_ff, d_model = w_gate.shape
+    specs = [
+        ("blk.0.ffn_gate_exps.weight", (d_model, d_ff, E), type_ids[gate_up_type], encode(w_gate, gate_up_type)),
+        ("blk.0.ffn_up_exps.weight", (d_model, d_ff, E), type_ids[gate_up_type], encode(w_up, gate_up_type)),
+        ("blk.0.ffn_down_exps.weight", (d_ff, d_model, E), type_ids[down_type], encode(w_down, down_type)),
+    ]
+    align = 32
+    with open(path, "wb") as f:
+        # GGUF v3 header: magic, version=3, n_tensors=3, n_kv=1 (general.alignment)
+        f.write(struct.pack("<4sIQQ", b"GGUF", 3, len(specs), 1))
+        k = b"general.alignment"
+        f.write(struct.pack("<Q", len(k)) + k + struct.pack("<II", 4, align))
+
+        rel_off = 0
+        padded_blobs = []
+        for name, dims, tid, blob in specs:
+            nb = name.encode("utf-8")
+            f.write(struct.pack("<Q", len(nb)) + nb)
+            f.write(struct.pack("<I", len(dims)))
+            f.write(struct.pack(f"<{len(dims)}Q", *dims))
+            f.write(struct.pack("<IQ", tid, rel_off))
+            pad = (-len(blob)) % align
+            padded_blobs.append(blob + b"\x00" * pad)
+            rel_off += len(blob) + pad
+
+        hdr_pad = (-f.tell()) % align
+        f.write(b"\x00" * hdr_pad)
+        for pb in padded_blobs:
+            f.write(pb)
 
 
 class TestSubMoESplice(unittest.TestCase):
@@ -142,95 +204,131 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertAlmostEqual(stats["eff_bpw_theoretical_up_down"], 2.35, delta=0.04)
         self.assertGreater(stats["eff_bpw_wup_skip"], stats["eff_bpw_theoretical_up_down"])
 
-    @unittest.skipUnless(
-        os.path.exists(LOCAL_UNSLOTH_GGUF) and os.path.exists(LOCAL_LIBGGML),
-        "Local Qwen4 GGUF and libggml-base.so required",
-    )
     def test_spliced_artifact_end_to_end_z_unperm_exactness(self):
         """
         Proves end-to-end execution directly from ZeroRequantRowSplicer `.bin` + `indices.npz`
-        files using `z_unperm` scatter into 100% untouched `ffn_down_exps.weight` super-blocks
-        matches the unpermuted reference to machine precision (max abs err < 1e-5)!
+        files using `z_unperm` scatter into 100% untouched `ffn_down_exps.weight` blocks
+        matches the unpermuted reference to machine precision (max abs err < 1e-5).
+        Runs self-contained on ANY machine via valid synthetic GGUF v3 files (zero skips!).
         """
-        reader = GGUFReader(LOCAL_UNSLOTH_GGUF, libggml_path=LOCAL_LIBGGML)
-        tg = reader.tensors["blk.0.ffn_gate_exps.weight"]
-        td = reader.tensors["blk.0.ffn_down_exps.weight"]
-        d_model, d_ff, _ = tg.dims_ggml
         rng = np.random.default_rng(123)
-        perm = rng.permutation(d_ff)
-        hot_idx = np.zeros((256, 160), dtype=np.int64)
-        cold_idx = np.zeros((256, 352), dtype=np.int64)
-        hot_idx[0] = perm[:160]
-        cold_idx[0] = perm[160:]
-        # Fill other experts with identity split for fast splice_layer call
-        hot_idx[1:] = np.arange(160)
-        cold_idx[1:] = np.arange(160, d_ff)
+        E, d_ff, d_model = 4, 64, 128
+        w_gate = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_up = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_down = (rng.standard_normal((E, d_model, d_ff)) * 0.05).astype(np.float32)
 
-        splicer = ZeroRequantRowSplicer(LOCAL_UNSLOTH_GGUF, LOCAL_UNSLOTH_GGUF, libggml_path=LOCAL_LIBGGML)
         with tempfile.TemporaryDirectory() as tmpd:
-            splicer.splice_layer(0, hot_idx, cold_idx, tmpd)
+            hot_gguf = os.path.join(tmpd, "hot_f16.gguf")
+            cold_gguf = os.path.join(tmpd, "cold_q8.gguf")
+            # Hot = f16 (16 bpw), Cold = q8_0 (8.5 bpw) -> genuine mixed-precision row splice!
+            _write_synthetic_moe_gguf(hot_gguf, w_gate, w_up, w_down, gate_up_type="f16", down_type="f16")
+            _write_synthetic_moe_gguf(cold_gguf, w_gate, w_up, w_down, gate_up_type="q8_0", down_type="q8_0")
+
+            hot_reader = GGUFReader(hot_gguf)
+            cold_reader = GGUFReader(cold_gguf)
+            tg_h = hot_reader.tensors["blk.0.ffn_gate_exps.weight"]
+            tg_c = cold_reader.tensors["blk.0.ffn_gate_exps.weight"]
+            td_c = cold_reader.tensors["blk.0.ffn_down_exps.weight"]
+
+            n_hot = 20  # 31.25% of 64
+            hot_idx = np.zeros((E, n_hot), dtype=np.int64)
+            cold_idx = np.zeros((E, d_ff - n_hot), dtype=np.int64)
+            for e in range(E):
+                perm = rng.permutation(d_ff)
+                hot_idx[e] = perm[:n_hot]
+                cold_idx[e] = perm[n_hot:]
+
+            splice_dir = os.path.join(tmpd, "spliced")
+            splicer = ZeroRequantRowSplicer(hot_gguf, cold_gguf)
+            splicer.splice_layer(0, hot_idx, cold_idx, splice_dir)
+
             runner = SplicedLayerRunner(
-                spliced_dir=tmpd, layer_idx=0, cold_gguf_path=LOCAL_UNSLOTH_GGUF,
-                hot_type=tg.tname, cold_type=tg.tname,
-                hot_row_bytes=tg.row_bytes, cold_row_bytes=tg.row_bytes,
-                d_model=d_model, libggml_path=LOCAL_LIBGGML,
+                spliced_dir=splice_dir, layer_idx=0, cold_gguf_path=cold_gguf,
+                hot_type=tg_h.tname, cold_type=tg_c.tname,
+                hot_row_bytes=tg_h.row_bytes, cold_row_bytes=tg_c.row_bytes,
+                d_model=d_model,
             )
-            x = rng.standard_normal(d_model).astype(np.float32) * 0.1
+            x = rng.standard_normal(d_model).astype(np.float32) * 0.25
             y_spliced, skip_frac = runner.forward_expert(x, expert_idx=0, tau=0.0)
             self.assertEqual(skip_frac, 0.0)
 
-            # Reference: full unpermuted expert 0 directly from GGUF
-            wg_full = reader.dequantize_row_bytes(
-                reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, np.arange(d_ff)),
-                tg.tname, d_ff * d_model,
-            ).reshape(d_ff, d_model)
-            wu_full = reader.dequantize_row_bytes(
-                reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 0, np.arange(d_ff)),
-                tg.tname, d_ff * d_model,
-            ).reshape(d_ff, d_model)
-            wd_full = reader.dequantize_row_bytes(
-                reader.read_expert_rows_raw("blk.0.ffn_down_exps.weight", 0, np.arange(d_model)),
-                td.tname, d_model * d_ff,
+            # Build exact unpermuted mixed-precision reference for expert 0
+            wg_ref = np.empty((d_ff, d_model), dtype=np.float32)
+            wu_ref = np.empty((d_ff, d_model), dtype=np.float32)
+            wg_ref[hot_idx[0]] = hot_reader.dequantize_row_bytes(
+                hot_reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, hot_idx[0]),
+                tg_h.tname, n_hot * d_model,
+            ).reshape(n_hot, d_model)
+            wg_ref[cold_idx[0]] = cold_reader.dequantize_row_bytes(
+                cold_reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, cold_idx[0]),
+                tg_c.tname, (d_ff - n_hot) * d_model,
+            ).reshape(d_ff - n_hot, d_model)
+            wu_ref[hot_idx[0]] = hot_reader.dequantize_row_bytes(
+                hot_reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 0, hot_idx[0]),
+                tg_h.tname, n_hot * d_model,
+            ).reshape(n_hot, d_model)
+            wu_ref[cold_idx[0]] = cold_reader.dequantize_row_bytes(
+                cold_reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 0, cold_idx[0]),
+                tg_c.tname, (d_ff - n_hot) * d_model,
+            ).reshape(d_ff - n_hot, d_model)
+            wd_ref = cold_reader.dequantize_row_bytes(
+                cold_reader.read_expert_rows_raw("blk.0.ffn_down_exps.weight", 0, np.arange(d_model)),
+                td_c.tname, d_model * d_ff,
             ).reshape(d_model, d_ff)
-            g = wg_full @ x
-            z_ref = (g / (1.0 + np.exp(-np.clip(g, -60.0, 60.0)))) * (wu_full @ x)
-            y_ref = wd_full @ z_ref
+
+            g = wg_ref @ x
+            z_ref = (g / (1.0 + np.exp(-np.clip(g, -60.0, 60.0)))) * (wu_ref @ x)
+            y_ref = wd_ref @ z_ref
             err = float(np.max(np.abs(y_spliced - y_ref)))
             self.assertLess(err, 1e-5, f"End-to-end z_unperm spliced output mismatch: {err}")
 
-            # Also verify Cold-Only Gate-Skip actually skips cold W_up reads!
-            _, skip_frac_nz = runner.forward_expert(x, expert_idx=0, tau=0.02)
+            # Verify Cold-Only Gate-Skip actually skips cold W_up reads while preserving Hot rows
+            _, skip_frac_nz = runner.forward_expert(x, expert_idx=0, tau=0.05)
             self.assertGreater(skip_frac_nz, 0.0)
 
-    @unittest.skipUnless(os.path.exists(LOCAL_UNSLOTH_GGUF), "Local Qwen4 GGUF not present")
     def test_real_gguf_zero_requant_row_splicing_bit_exact(self):
-        lib = LOCAL_LIBGGML if os.path.exists(LOCAL_LIBGGML) else None
-        reader = GGUFReader(LOCAL_UNSLOTH_GGUF, libggml_path=lib)
-        t_gate = reader.tensors["blk.0.ffn_gate_exps.weight"]
-        self.assertEqual(t_gate.dims_ggml, (2048, 512, 256))
-        self.assertEqual(t_gate.row_bytes, 528)  # IQ2_XXS: 2048/256 * 66 = 528 bytes/row
-
-        # Self-splice layer 0 (160 hot + 352 cold) and verify bit-exact byte lengths
-        splicer = ZeroRequantRowSplicer(LOCAL_UNSLOTH_GGUF, LOCAL_UNSLOTH_GGUF, libggml_path=lib)
-        stats = splicer.estimate_spliced_size(num_layers=40, hot_frac=160 / 512)
-        self.assertAlmostEqual(stats["total_moe_gb"], 9.31, places=1)
+        """
+        Verifies bit-for-bit byte equality of ZeroRequantRowSplicer across two different
+        quantization formats (f16 hot + q8_0 cold) on valid GGUF v3 binaries (zero skips!).
+        """
+        rng = np.random.default_rng(99)
+        E, d_ff, d_model = 4, 64, 128
+        w_gate = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_up = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_down = (rng.standard_normal((E, d_model, d_ff)) * 0.05).astype(np.float32)
 
         with tempfile.TemporaryDirectory() as tmpd:
-            hot_idx = np.tile(np.arange(160, dtype=np.int64), (256, 1))
-            cold_idx = np.tile(np.arange(160, 512, dtype=np.int64), (256, 1))
-            meta = splicer.splice_layer(0, hot_idx, cold_idx, tmpd)
-            self.assertEqual(meta["hot_rows"], 160)
-            self.assertEqual(meta["cold_rows"], 352)
-            # Exact byte check: 256 experts * 160 rows * 528 bytes
-            self.assertEqual(os.path.getsize(os.path.join(tmpd, "L00_gate_hot.bin")), 256 * 160 * 528)
-            self.assertEqual(os.path.getsize(os.path.join(tmpd, "L00_gate_cold.bin")), 256 * 352 * 528)
+            hot_gguf = os.path.join(tmpd, "hot_f16.gguf")
+            cold_gguf = os.path.join(tmpd, "cold_q8.gguf")
+            _write_synthetic_moe_gguf(hot_gguf, w_gate, w_up, w_down, gate_up_type="f16", down_type="f16")
+            _write_synthetic_moe_gguf(cold_gguf, w_gate, w_up, w_down, gate_up_type="q8_0", down_type="q8_0")
 
-            # Bit-exact dequantization verification if libggml-base.so is present
-            if lib:
-                raw_hot = reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, np.array([0, 1]))
-                vals = reader.dequantize_row_bytes(raw_hot, t_gate.tname, 2 * 2048)
-                self.assertEqual(vals.shape, (4096,))
-                self.assertFalse(np.isnan(vals).any())
+            splicer = ZeroRequantRowSplicer(hot_gguf, cold_gguf)
+            tg_h = splicer.hot.tensors["blk.0.ffn_gate_exps.weight"]
+            tg_c = splicer.cold.tensors["blk.0.ffn_gate_exps.weight"]
+            self.assertEqual(tg_h.dims_ggml, (128, 64, 4))
+            self.assertEqual(tg_h.row_bytes, 256)  # 128 * 2B (f16)
+            self.assertEqual(tg_c.row_bytes, 136)  # (128/32) * 34B (q8_0)
+
+            hot_idx = np.tile(np.arange(20, dtype=np.int64), (E, 1))
+            cold_idx = np.tile(np.arange(20, d_ff, dtype=np.int64), (E, 1))
+            out_dir = os.path.join(tmpd, "out")
+            meta = splicer.splice_layer(0, hot_idx, cold_idx, out_dir)
+            self.assertEqual(meta["hot_rows"], 20)
+            self.assertEqual(meta["cold_rows"], 44)
+            self.assertEqual(os.path.getsize(os.path.join(out_dir, "L00_gate_hot.bin")), E * 20 * 256)
+            self.assertEqual(os.path.getsize(os.path.join(out_dir, "L00_gate_cold.bin")), E * 44 * 136)
+
+            # Bit-for-bit equality check against direct raw slice reads
+            with open(os.path.join(out_dir, "L00_gate_hot.bin"), "rb") as f:
+                spliced_hot_e0 = f.read(20 * 256)
+            raw_hot_e0 = splicer.hot.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, hot_idx[0])
+            self.assertEqual(spliced_hot_e0, raw_hot_e0)
+
+            with open(os.path.join(out_dir, "L00_gate_cold.bin"), "rb") as f:
+                spliced_cold_e0 = f.read(44 * 136)
+            raw_cold_e0 = splicer.cold.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, cold_idx[0])
+            self.assertEqual(spliced_cold_e0, raw_cold_e0)
 
 
 if __name__ == "__main__":

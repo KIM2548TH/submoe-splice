@@ -764,9 +764,9 @@ def run_all_benchmarks():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/results_qwen4", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_all_benchmarks.remote()
-    out_path = "/home/kimbiaw/local_llm/results_qwen4/qwen4_methods_benchmark.json"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_methods_benchmark.json")
     with open(out_path, "w") as f:
         json.dump(res, f, indent=2)
     print(f"\nSaved local results to: {out_path}")

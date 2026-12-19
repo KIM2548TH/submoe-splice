@@ -74,9 +74,13 @@ def find_llama_server(explicit: Optional[str] = None) -> Optional[str]:
     found = shutil.which("llama-server")
     if found:
         return found
+    env_bin = os.environ.get("SUBMOE_LLAMA_SERVER")
+    if env_bin and os.path.isfile(env_bin):
+        return env_bin
     for cand in (
-        "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/llama-server",
         "./llama-server",
+        "./build/bin/llama-server",
+        os.path.expanduser("~/llama.cpp/build/bin/llama-server"),
     ):
         if os.path.isfile(cand):
             return cand

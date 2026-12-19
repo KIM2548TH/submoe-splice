@@ -22,7 +22,7 @@ vol = modal.Volume.from_name("qwen4-research-vol", create_if_missing=True)
 image = (
     modal.Image.debian_slim(python_version="3.12")
     .pip_install("torch>=2.5.0", "triton>=3.1.0", "numpy")
-    .add_local_dir("/home/kimbiaw/local_llm/submoe-splice/src", remote_path="/root/src")
+    .add_local_dir(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"), remote_path="/root/src")
 )
 
 
@@ -149,8 +149,8 @@ def run_t4_bench():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/submoe-splice/results", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_t4_bench.remote()
-    with open("/home/kimbiaw/local_llm/submoe-splice/results/qwen4_t4_16gb_bench.json", "w") as f:
+    with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_t4_16gb_bench.json"), "w") as f:
         json.dump(res, f, indent=2)
     print("Saved results/qwen4_t4_16gb_bench.json")

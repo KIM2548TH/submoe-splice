@@ -47,7 +47,7 @@ image = (
         }
     )
     .add_local_file(
-        "/home/kimbiaw/local_llm/llama-vulkan/llama-b13385/libggml-base.so",
+        os.environ.get("SUBMOE_GGML_LIB", "libggml-base.so"),
         "/root/libggml-base.so",
     )
 )
@@ -869,9 +869,9 @@ def run_assembled_prototype():
 
 @app.local_entrypoint()
 def main():
-    os.makedirs("/home/kimbiaw/local_llm/results_qwen4", exist_ok=True)
+    os.makedirs(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results"), exist_ok=True)
     res = run_assembled_prototype.remote()
-    out_path = "/home/kimbiaw/local_llm/results_qwen4/qwen4_assembled_prototype.json"
+    out_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "results", "qwen4_assembled_prototype.json")
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(res, f, indent=2, ensure_ascii=False)
     print(f"\nSaved local results to: {out_path}")
