@@ -1,0 +1,726 @@
+{
+  "part1_t2_tskip_cuda_l4": {
+    "gpu": "NVIDIA L4",
+    "elapsed_sec": 407.7,
+    "t2_selected_tensors": [
+      "blk.26.ffn_up_exps.weight",
+      "blk.26.ffn_gate_exps.weight",
+      "blk.23.ffn_gate_exps.weight",
+      "blk.22.ffn_gate_exps.weight",
+      "blk.23.ffn_up_exps.weight",
+      "blk.37.ffn_up_exps.weight",
+      "blk.22.ffn_up_exps.weight",
+      "blk.39.ffn_up_exps.weight",
+      "blk.34.ffn_up_exps.weight",
+      "blk.34.ffn_gate_exps.weight",
+      "blk.31.ffn_up_exps.weight",
+      "blk.24.ffn_gate_exps.weight",
+      "blk.31.ffn_gate_exps.weight",
+      "blk.39.ffn_gate_exps.weight",
+      "blk.30.ffn_gate_exps.weight",
+      "blk.37.ffn_gate_exps.weight",
+      "blk.29.ffn_gate_exps.weight",
+      "blk.35.ffn_up_exps.weight",
+      "blk.5.ffn_gate_exps.weight",
+      "blk.29.ffn_up_exps.weight",
+      "blk.30.ffn_up_exps.weight",
+      "blk.18.ffn_gate_exps.weight",
+      "blk.24.ffn_up_exps.weight",
+      "blk.35.ffn_gate_exps.weight",
+      "blk.4.ffn_gate_exps.weight"
+    ],
+    "splice_stats": {
+      "base_gguf": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+      "donor_gguf": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+      "total_tensors": 911,
+      "upgraded_tensors": 25,
+      "estimated_file_gb": 15.123,
+      "moe_bytes_gb": 12.268,
+      "moe_stored_bpw": 2.973,
+      "upgraded_preview": [
+        {
+          "name": "blk.4.ffn_gate_exps.weight",
+          "from": "iq1_s",
+          "to": "iq4_xs",
+          "delta_mb": 90.18
+        },
+        {
+          "name": "blk.5.ffn_gate_exps.weight",
+          "from": "iq1_s",
+          "to": "iq4_xs",
+          "delta_mb": 90.18
+        },
+        {
+          "name": "blk.18.ffn_gate_exps.weight",
+          "from": "iq1_m",
+          "to": "iq4_xs",
+          "delta_mb": 83.89
+        },
+        {
+          "name": "blk.22.ffn_gate_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.22.ffn_up_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.23.ffn_gate_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.23.ffn_up_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.24.ffn_gate_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.24.ffn_up_exps.weight",
+          "from": "iq2_xxs",
+          "to": "iq4_xs",
+          "delta_mb": 73.4
+        },
+        {
+          "name": "blk.26.ffn_gate_exps.weight",
+          "from": "iq2_xs",
+          "to": "iq4_xs",
+          "delta_mb": 65.01
+        }
+      ],
+      "output_path": "/vol/gguf_spliced/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+      "actual_file_bytes": 15122833696
+    },
+    "t2_gguf_path": "/vol/gguf_spliced/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+    "verification_vs_libggml": [
+      {
+        "layer": 0,
+        "gate_type": 29,
+        "up_type": 29,
+        "down_type": 17,
+        "cos_sim": 0.999958
+      },
+      {
+        "layer": 5,
+        "gate_type": 23,
+        "up_type": 19,
+        "down_type": 16,
+        "cos_sim": 0.999941
+      },
+      {
+        "layer": 10,
+        "gate_type": 17,
+        "up_type": 17,
+        "down_type": 21,
+        "cos_sim": 0.999944
+      },
+      {
+        "layer": 20,
+        "gate_type": 21,
+        "up_type": 21,
+        "down_type": 21,
+        "cos_sim": 0.999933
+      },
+      {
+        "layer": 35,
+        "gate_type": 23,
+        "up_type": 23,
+        "down_type": 21,
+        "cos_sim": 0.999926
+      }
+    ],
+    "single_path_cuda_l4": {
+      "t2_0skip": {
+        "stored_bpw": 2.88,
+        "eff_bpw": 2.88,
+        "vram_gb": 17.48,
+        "ppl_57k": {
+          "en_24k": 8.708,
+          "python_16k": 2.164,
+          "thai_wiki_16k": 17.567
+        },
+        "moe_40l_ms_b1": 2.302,
+        "l10_batch_us": {
+          "1": 50.72,
+          "2": 83.39,
+          "4": 150.87,
+          "8": 279.21,
+          "16": 562.62,
+          "32": 1202.79
+        },
+        "sample_en": " Mixture-of-Experts (MoE) reduces compute per token by routing each token to only a small subset of specialized expert networks, rather than processing it through all parameters. This sparse activation means only a fraction of the model's t",
+        "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะแบ่งโมเดลออกเป็นหลาย ๆ ส่วน (Experts) แล้วใช้เฉพาะส่วนที่เกี่ยวข้องกับข้อมูลนั้น ๆ แทนการประมวลผลด้วยโมเดลทั้งหมดในครั้งเดียว ทำให้ลดจำนวนการคำนวณลงได้อย่างมาก นอกจากนี้ การที่โมเดลทำงานเฉ"
+      },
+      "t_skip_22pct": {
+        "stored_bpw": 2.88,
+        "eff_bpw": 2.67,
+        "actual_sparsity_pct": 21.76,
+        "vram_gb": 17.48,
+        "ppl_57k": {
+          "en_24k": 8.623,
+          "python_16k": 2.165,
+          "thai_wiki_16k": 17.52
+        },
+        "moe_40l_ms_b1": 2.193,
+        "l10_batch_us": {
+          "1": 51.2,
+          "2": 83.25,
+          "4": 147.76,
+          "8": 275.56,
+          "16": 550.45,
+          "32": 1174.94
+        },
+        "sample_en": " Mixture-of-Experts (MoE) reduces compute per token by routing each token to only a small subset of expert networks instead of activating the entire model. This sparse activation means that while the total parameter count is large, the numb",
+        "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะแบ่งงานให้โมเดลย่อย (Experts) ที่มีความถนัดเฉพาะทางทำงานเฉพาะตัวอย่างน้อยที่สุดเท่าที่จำเป็นต่อคำตอบ แทนที่จะให้โมเดลใหญ่ประมวลผลทุกส่วนไปพร้อมกัน ทำให้ลดปริมาณการคำนวณลงได้อย่างมาก"
+      },
+      "dense_iq2_s_kernel": {
+        "moe_40l_ms_b1": 2.034,
+        "l10_batch_us": {
+          "1": 49.54,
+          "2": 81.1,
+          "4": 145.0,
+          "8": 270.2,
+          "16": 549.34,
+          "32": 1173.71
+        }
+      },
+      "dense_q4_k_s_kernel": {
+        "moe_40l_ms_b1": 2.614,
+        "l10_batch_us": {
+          "1": 38.26,
+          "2": 61.13,
+          "4": 111.09,
+          "8": 225.18,
+          "16": 533.98,
+          "32": 1159.85
+        }
+      }
+    },
+    "l10_t2_types": {
+      "gate": false,
+      "up": false
+    }
+  },
+  "part2_llamacpp_l4_24gb": {
+    "gpu": "NVIDIA L4, 23034 MiB",
+    "models": {
+      "iq2_s": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+        "size_gb": 13.39
+      },
+      "t2": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+        "size_gb": 15.12
+      },
+      "q4_k_s": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+        "size_gb": 20.92
+      }
+    },
+    "benchmarks": {
+      "tier_24gb_l4_full_gpu": {
+        "iq2_s": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 1966.72,
+              "stddev_ts": 236.28
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 73.05,
+              "stddev_ts": 0.32
+            },
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 8192,
+              "avg_ts": 2055.36,
+              "stddev_ts": 128.98
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 8192,
+              "avg_ts": 70.19,
+              "stddev_ts": 0.21
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_probe": {
+            "ok": true,
+            "text": "The user just said \"Hello\". I should respond warmly and ask how I\n> EOF by user",
+            "cuda_model_mib": null,
+            "cuda_kv_mib": null,
+            "cuda_compute_mib": null,
+            "eval_tps": 63.95,
+            "stderr_tail": ""
+          }
+        },
+        "t2": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 2222.62,
+              "stddev_ts": 33.17
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 71.52,
+              "stddev_ts": 0.41
+            },
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 8192,
+              "avg_ts": 1849.65,
+              "stddev_ts": 492.4
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 8192,
+              "avg_ts": 68.65,
+              "stddev_ts": 0.34
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_probe": {
+            "ok": true,
+            "text": "The user just said \"Hello\". I should respond warmly and ask how I\n> EOF by user",
+            "cuda_model_mib": null,
+            "cuda_kv_mib": null,
+            "cuda_compute_mib": null,
+            "eval_tps": 62.03,
+            "stderr_tail": ""
+          }
+        },
+        "q4_k_s": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 2427.96,
+              "stddev_ts": 46.62
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 60.28,
+              "stddev_ts": 0.28
+            },
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 8192,
+              "avg_ts": 2297.63,
+              "stddev_ts": 48.88
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 8192,
+              "avg_ts": 57.88,
+              "stddev_ts": 0.15
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_probe": {
+            "ok": true,
+            "text": "The user has just said \"Hello\". This is a simple greeting. I\n> EOF by user",
+            "cuda_model_mib": null,
+            "cuda_kv_mib": null,
+            "cuda_compute_mib": null,
+            "eval_tps": 55.21,
+            "stderr_tail": ""
+          }
+        }
+      }
+    },
+    "llama_perplexity_wikitext2_48chunks": {
+      "iq2_s": {
+        "ok": true,
+        "ppl": 7.3904,
+        "stderr": 0.18116,
+        "tail": "exity: tokenizing the input ..\n0.05.419.341 I perplexity: tokenization took 243.891 ms\n0.05.419.722 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.07.251.135 I perplexity: 1.83 seconds per pass - ETA 0.21.405.924 I Final estimate: PPL = 7.3904 +/- 0.18116\n"
+      },
+      "t2": {
+        "ok": true,
+        "ppl": 7.3203,
+        "stderr": 0.17926,
+        "tail": "exity: tokenizing the input ..\n0.06.450.660 I perplexity: tokenization took 217.834 ms\n0.06.451.086 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.08.288.159 I perplexity: 1.84 seconds per pass - ETA 0.23.829.655 I Final estimate: PPL = 7.3203 +/- 0.17926\n"
+      },
+      "q4_k_s": {
+        "ok": true,
+        "ppl": 7.0955,
+        "stderr": 0.17315,
+        "tail": "exity: tokenizing the input ..\n0.08.362.331 I perplexity: tokenization took 236.855 ms\n0.08.362.647 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.09.964.321 I perplexity: 1.60 seconds per pass - ETA 0.23.463.351 I Final estimate: PPL = 7.0955 +/- 0.17315\n"
+      }
+    },
+    "t2_live_llamacpp_generations": {
+      "en": {
+        "ok": true,
+        "text": "The user wants a two-sentence explanation of why Mixture-of-Experts reduces compute per token. Keep it concise and accurate.\n\nKey idea: MoE replaces a single large feed-forward layer with many parallel expert FFNs plus a router that selects only top-k experts per token, so each token only activates ",
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "eval_tps": 69.82,
+        "stderr_tail": ""
+      },
+      "thai": {
+        "ok": true,
+        "text": "The user asks in Thai: \"Explain briefly in 2 sentences why Mixture-of-Experts saves computation time.\"\n\nI should explain: MoE activates only a subset of experts per token (sparse activation), so FLOPs per token stay roughly constant even as total model parameters grow — you can scale capacity withou",
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "eval_tps": 69.09,
+        "stderr_tail": ""
+      },
+      "python": {
+        "ok": true,
+        "text": "The user wants a clean Python function `is_prime(n: int) -> bool`. Let me write a good implementation with trial division up to sqrt(n), handling edge cases.\n\nI should provide the code and a brief explanation. Let me write it cleanly.\n\n```python\ndef is_prime(n: int) -> bool:\n    \"\"\"Return True if n ",
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "eval_tps": 69.57,
+        "stderr_tail": ""
+      }
+    },
+    "elapsed_sec": 460.8
+  },
+  "part2_llamacpp_t4_16gb": {
+    "gpu": "Tesla T4, 15360 MiB",
+    "models": {
+      "iq2_s": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+        "size_gb": 13.39
+      },
+      "t2": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+        "size_gb": 15.12
+      },
+      "q4_k_s": {
+        "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+        "size_gb": 20.92
+      }
+    },
+    "benchmarks": {
+      "tier_16gb_t4": {
+        "iq2_s": {
+          "ok": false,
+          "error": "timeout after 180s",
+          "vram_probe": {
+            "ok": true,
+            "text": "The user asks: \"Explain MoE briefly\" — Mixture of Experts. Likely they mean the machine learning architecture (Mixture of Experts), used\n> EOF by user",
+            "cuda_model_mib": 11321.55,
+            "cuda_kv_mib": 5.63,
+            "cuda_compute_mib": 521.0,
+            "vram_lines": [
+              "0.04.911.886 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.04.911.889 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.04.911.891 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.04.911.894 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.04.911.896 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.04.922.418 I llama_kv_cache:      CUDA0 KV buffer size =     5.63 MiB",
+              "0.04.922.430 I llama_kv_cache: size =    5.62 MiB (  4096 cells,  10 layers,  1/1 seqs), K (q4_0):    5.62 MiB, V (q4_0):    0.00 MiB",
+              "0.04.947.561 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.04.979.464 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.05.002.871 I sched_reserve:      CUDA0 compute buffer size =   521.00 MiB",
+              "0.05.002.883 I sched_reserve:  CUDA_Host compute buffer size =    25.19 MiB",
+              "2.25.976.612 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free     self   model   context   compute    unaccounted |",
+              "2.25.976.620 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 2764 + (11938 = 11321 +      96 +     521) +         222 |",
+              "2.25.993.443 D ~llama_context:      CUDA0 compute buffer size is 521.0000 MiB, matches expectation of 521.0000 MiB",
+              "2.25.993.477 D ~llama_context:  CUDA_Host compute buffer size is  25.1888 MiB, matches expectation of  25.1888 MiB"
+            ],
+            "eval_tps": 12.29,
+            "prompt_tps": 0.14,
+            "stderr_tail": ""
+          }
+        },
+        "t2": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 904.04,
+              "stddev_ts": 42.02
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 53.18,
+              "stddev_ts": 0.17
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_probe": {
+            "ok": true,
+            "text": "The user asks to explain Mixture of Experts (MoE) briefly. Let me give a concise but informative explanation.\n\nKey points:\n- Mo\n> EOF by user",
+            "cuda_model_mib": 12977.55,
+            "cuda_kv_mib": 5.63,
+            "cuda_compute_mib": 521.0,
+            "vram_lines": [
+              "0.05.405.922 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.05.405.924 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.05.405.927 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.05.405.929 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.05.405.932 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.05.409.223 I llama_kv_cache:      CUDA0 KV buffer size =     5.63 MiB",
+              "0.05.409.235 I llama_kv_cache: size =    5.62 MiB (  4096 cells,  10 layers,  1/1 seqs), K (q4_0):    5.62 MiB, V (q4_0):    0.00 MiB",
+              "0.05.414.630 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.05.447.408 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.05.479.781 I sched_reserve:      CUDA0 compute buffer size =   521.00 MiB",
+              "0.05.479.792 I sched_reserve:  CUDA_Host compute buffer size =    25.19 MiB",
+              "0.07.613.454 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free     self   model   context   compute    unaccounted |",
+              "0.07.613.461 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 1108 + (13594 = 12977 +      96 +     521) +         222 |",
+              "0.07.629.053 D ~llama_context:      CUDA0 compute buffer size is 521.0000 MiB, matches expectation of 521.0000 MiB",
+              "0.07.629.061 D ~llama_context:  CUDA_Host compute buffer size is  25.1888 MiB, matches expectation of  25.1888 MiB"
+            ],
+            "eval_tps": 41.84,
+            "prompt_tps": 18.57,
+            "stderr_tail": ""
+          }
+        },
+        "q4_k_s_full_gpu_attempt": {
+          "ok": false,
+          "error": " from /opt/llama_bin/llama-b13526/libggml-cpu-cascadelake.so\nggml_backend_cuda_buffer_type_alloc_buffer: allocating 18510.34 MiB on device 0: cudaMalloc failed: out of memory\nggml_backend_buft_alloc_buffer_n_default: failed to allocate CUDA0 buffer of size 19409496576\nllama_model_load: error loading model: unable to allocate CUDA0 buffer\nllama_model_load_from_file_impl: failed to load model\nllama_bench: error: failed to load model '/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf'\n"
+        },
+        "q4_k_s_min_spill": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 390.82,
+              "stddev_ts": 3.94
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 41.0,
+              "stddev_ts": 0.31
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "ncmoe_required": 14,
+          "vram_probe": {
+            "ok": true,
+            "text": "The user asks to explain Mixture of Experts (MoE) briefly. There's ambiguity: \"MoE\" could mean Mixture of Experts in machine\n> EOF by user",
+            "cuda_model_mib": 13062.34,
+            "cuda_kv_mib": 5.63,
+            "cuda_compute_mib": 524.09,
+            "vram_lines": [
+              "0.05.506.762 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.05.506.764 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.05.506.766 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.05.506.768 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.05.506.771 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.05.521.280 I llama_kv_cache:      CUDA0 KV buffer size =     5.63 MiB",
+              "0.05.521.291 I llama_kv_cache: size =    5.62 MiB (  4096 cells,  10 layers,  1/1 seqs), K (q4_0):    5.62 MiB, V (q4_0):    0.00 MiB",
+              "0.05.527.206 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.05.557.202 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.05.580.996 I sched_reserve:      CUDA0 compute buffer size =   524.09 MiB",
+              "0.05.581.006 I sched_reserve:  CUDA_Host compute buffer size =    25.19 MiB",
+              "0.07.540.321 I common_memory_breakdown_print: | memory breakdown [MiB] | total   free     self   model   context   compute    unaccounted |",
+              "0.07.540.329 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 1022 + (13682 = 13062 +      96 +     524) +         220 |",
+              "0.07.547.912 D ~llama_context:      CUDA0 compute buffer size is 524.0939 MiB, matches expectation of 524.0939 MiB",
+              "0.07.547.921 D ~llama_context:  CUDA_Host compute buffer size is  25.1888 MiB, matches expectation of  25.1888 MiB"
+            ],
+            "eval_tps": 38.53,
+            "prompt_tps": 29.22,
+            "stderr_tail": ""
+          }
+        }
+      },
+      "tier_4gb_vram_128k": {
+        "iq2_s": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 294.03,
+              "stddev_ts": 20.45
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 28.03,
+              "stddev_ts": 0.43
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_128k_probe": {
+            "ok": true,
+            "text": "Mixture-of-Experts (MoE) is a neural network architecture in which multiple specialized sub-networks (\"experts\") run in parallel, but\n> EOF by user",
+            "cuda_model_mib": 1709.55,
+            "cuda_kv_mib": 180.0,
+            "cuda_compute_mib": 521.0,
+            "vram_lines": [
+              "0.02.594.262 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.02.594.265 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.02.594.267 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.02.594.269 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.02.594.272 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.02.595.397 I llama_kv_cache:      CUDA0 KV buffer size =   180.00 MiB",
+              "0.02.595.410 I llama_kv_cache: size =  180.00 MiB (131072 cells,  10 layers,  1/1 seqs), K (q4_0):  180.00 MiB, V (q4_0):    0.00 MiB",
+              "0.02.595.705 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.02.633.360 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.02.676.439 I sched_reserve:      CUDA0 compute buffer size =   521.00 MiB",
+              "0.02.676.450 I sched_reserve:  CUDA_Host compute buffer size =    58.01 MiB",
+              "0.05.288.516 I common_memory_breakdown_print: | memory breakdown [MiB] | total    free     self   model   context   compute    unaccounted |",
+              "0.05.288.525 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 11512 + ( 3198 =  1709 +     968 +     521) +         214 |",
+              "0.05.288.737 D ~llama_context:      CUDA0 compute buffer size is 521.0000 MiB, matches expectation of 521.0000 MiB",
+              "0.05.288.748 D ~llama_context:  CUDA_Host compute buffer size is  58.0052 MiB, matches expectation of  58.0052 MiB"
+            ],
+            "eval_tps": 27.14,
+            "prompt_tps": 24.75,
+            "stderr_tail": ""
+          }
+        },
+        "t2": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 315.84,
+              "stddev_ts": 6.72
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 25.48,
+              "stddev_ts": 0.42
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_128k_probe": {
+            "ok": true,
+            "text": "Mixture-of-Experts is a neural network design in which many specialized sub-networks (\"experts\") process an input, but a learned gating mechanism\n> EOF by user",
+            "cuda_model_mib": 1709.55,
+            "cuda_kv_mib": 180.0,
+            "cuda_compute_mib": 521.0,
+            "vram_lines": [
+              "0.02.539.558 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.02.539.561 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.02.539.563 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.02.539.565 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.02.539.569 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.02.542.625 I llama_kv_cache:      CUDA0 KV buffer size =   180.00 MiB",
+              "0.02.542.641 I llama_kv_cache: size =  180.00 MiB (131072 cells,  10 layers,  1/1 seqs), K (q4_0):  180.00 MiB, V (q4_0):    0.00 MiB",
+              "0.02.573.492 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.02.610.786 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.02.654.851 I sched_reserve:      CUDA0 compute buffer size =   521.00 MiB",
+              "0.02.654.863 I sched_reserve:  CUDA_Host compute buffer size =    58.01 MiB",
+              "0.05.487.774 I common_memory_breakdown_print: | memory breakdown [MiB] | total    free     self   model   context   compute    unaccounted |",
+              "0.05.487.783 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 11512 + ( 3198 =  1709 +     968 +     521) +         214 |",
+              "0.05.488.128 D ~llama_context:      CUDA0 compute buffer size is 521.0000 MiB, matches expectation of 521.0000 MiB",
+              "0.05.488.140 D ~llama_context:  CUDA_Host compute buffer size is  58.0052 MiB, matches expectation of  58.0052 MiB"
+            ],
+            "eval_tps": 24.5,
+            "prompt_tps": 23.21,
+            "stderr_tail": ""
+          }
+        },
+        "q4_k_s": {
+          "ok": true,
+          "rows": [
+            {
+              "n_prompt": 512,
+              "n_gen": 0,
+              "n_depth": 0,
+              "avg_ts": 203.89,
+              "stddev_ts": 2.8
+            },
+            {
+              "n_prompt": 0,
+              "n_gen": 128,
+              "n_depth": 0,
+              "avg_ts": 28.53,
+              "stddev_ts": 0.89
+            }
+          ],
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "vram_128k_probe": {
+            "ok": true,
+            "text": "The user wants a one-sentence explanation of Mixture-of-Experts. Let me make it accurate and concise.\n\nMixture-of-Experts (Mo\n> EOF by user",
+            "cuda_model_mib": 2350.34,
+            "cuda_kv_mib": 180.0,
+            "cuda_compute_mib": 522.54,
+            "vram_lines": [
+              "0.02.827.029 D llama_kv_cache: layer  23: dev = CUDA0",
+              "0.02.827.031 D llama_kv_cache: layer  27: dev = CUDA0",
+              "0.02.827.034 D llama_kv_cache: layer  31: dev = CUDA0",
+              "0.02.827.036 D llama_kv_cache: layer  35: dev = CUDA0",
+              "0.02.827.039 D llama_kv_cache: layer  39: dev = CUDA0",
+              "0.02.831.815 I llama_kv_cache:      CUDA0 KV buffer size =   180.00 MiB",
+              "0.02.831.829 I llama_kv_cache: size =  180.00 MiB (131072 cells,  10 layers,  1/1 seqs), K (q4_0):  180.00 MiB, V (q4_0):    0.00 MiB",
+              "0.02.832.130 I init_rotation:      CUDA0 rotation buffer size =     2.50 MiB",
+              "0.02.866.449 W resolve_fused_ops: layer 1 is assigned to device CUDA0 but direct depthwise conv is assigned to device CPU (usually due to missing support)",
+              "0.02.894.927 I sched_reserve:      CUDA0 compute buffer size =   522.54 MiB",
+              "0.02.894.941 I sched_reserve:  CUDA_Host compute buffer size =    58.01 MiB",
+              "0.05.503.220 I common_memory_breakdown_print: | memory breakdown [MiB] | total    free     self   model   context   compute    unaccounted |",
+              "0.05.503.228 I common_memory_breakdown_print: |   - CUDA0 (T4)         | 14926 = 10868 + ( 3841 =  2350 +     968 +     522) +         216 |",
+              "0.05.503.627 D ~llama_context:      CUDA0 compute buffer size is 522.5391 MiB, matches expectation of 522.5391 MiB",
+              "0.05.503.636 D ~llama_context:  CUDA_Host compute buffer size is  58.0052 MiB, matches expectation of  58.0052 MiB"
+            ],
+            "eval_tps": 23.43,
+            "prompt_tps": 35.91,
+            "stderr_tail": ""
+          }
+        }
+      }
+    },
+    "elapsed_sec": 501.8
+  }
+}

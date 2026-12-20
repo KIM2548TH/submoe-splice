@@ -1,0 +1,189 @@
+{
+  "part_b_calibration_sensitivity": [
+    {
+      "cal_domain": "WikiText-2 EN (Default)",
+      "actual_sparsity_pct": 31.62,
+      "ppl_57k": {
+        "en_24k": 8.872,
+        "python_16k": 2.17,
+        "thai_wiki_16k": 17.603
+      }
+    },
+    {
+      "cal_domain": "Python Code Only",
+      "actual_sparsity_pct": 32.21,
+      "ppl_57k": {
+        "en_24k": 8.896,
+        "python_16k": 2.172,
+        "thai_wiki_16k": 17.702
+      }
+    },
+    {
+      "cal_domain": "Thai Wikipedia Only",
+      "actual_sparsity_pct": 31.47,
+      "ppl_57k": {
+        "en_24k": 8.868,
+        "python_16k": 2.174,
+        "thai_wiki_16k": 17.686
+      }
+    }
+  ],
+  "part_c_hot_metric_and_fraction": [
+    {
+      "label": "hot_12.5% (64/512)  Energy",
+      "hot_frac_pct": 12.5,
+      "stored_bpw": 2.65,
+      "eff_bpw_skip": 2.32,
+      "actual_sparsity_pct": 39.88,
+      "ppl_0skip": {
+        "en_24k": 8.754,
+        "python_16k": 2.157,
+        "thai_wiki_16k": 17.86
+      },
+      "ppl_gate_skip": {
+        "en_24k": 8.908,
+        "python_16k": 2.179,
+        "thai_wiki_16k": 17.835
+      }
+    },
+    {
+      "label": "hot_25.0% (128/512) Energy",
+      "hot_frac_pct": 25.0,
+      "stored_bpw": 2.8,
+      "eff_bpw_skip": 2.52,
+      "actual_sparsity_pct": 34.37,
+      "ppl_0skip": {
+        "en_24k": 8.746,
+        "python_16k": 2.159,
+        "thai_wiki_16k": 17.683
+      },
+      "ppl_gate_skip": {
+        "en_24k": 8.852,
+        "python_16k": 2.173,
+        "thai_wiki_16k": 17.764
+      }
+    },
+    {
+      "label": "hot_31.25% (160/512) Energy (A3)",
+      "hot_frac_pct": 31.25,
+      "stored_bpw": 2.88,
+      "eff_bpw_skip": 2.62,
+      "actual_sparsity_pct": 31.62,
+      "ppl_0skip": {
+        "en_24k": 8.729,
+        "python_16k": 2.161,
+        "thai_wiki_16k": 17.585
+      },
+      "ppl_gate_skip": {
+        "en_24k": 8.872,
+        "python_16k": 2.17,
+        "thai_wiki_16k": 17.603
+      }
+    },
+    {
+      "label": "hot_31.25% (160/512) Energy*||Wd||",
+      "hot_frac_pct": 31.25,
+      "stored_bpw": 2.88,
+      "eff_bpw_skip": 2.62,
+      "actual_sparsity_pct": 31.7,
+      "ppl_0skip": {
+        "en_24k": 8.741,
+        "python_16k": 2.16,
+        "thai_wiki_16k": 17.654
+      },
+      "ppl_gate_skip": {
+        "en_24k": 8.866,
+        "python_16k": 2.174,
+        "thai_wiki_16k": 17.651
+      }
+    },
+    {
+      "label": "hot_50.0% (256/512) Energy",
+      "hot_frac_pct": 50.0,
+      "stored_bpw": 3.11,
+      "eff_bpw_skip": 2.92,
+      "actual_sparsity_pct": 23.32,
+      "ppl_0skip": {
+        "en_24k": 8.676,
+        "python_16k": 2.16,
+        "thai_wiki_16k": 17.577
+      },
+      "ppl_gate_skip": {
+        "en_24k": 8.822,
+        "python_16k": 2.171,
+        "thai_wiki_16k": 17.72
+      }
+    }
+  ],
+  "part_a_models": [
+    {
+      "id": "T2",
+      "name": "Tensor-Splice Sensitivity-MSE 25/80 (0% Skip)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "actual_sparsity_pct": 0.0,
+      "ppl_57k": {
+        "en_24k": 8.667,
+        "python_16k": 2.153,
+        "thai_wiki_16k": 17.576
+      },
+      "lmeval": {
+        "arc_challenge_500": 58.6,
+        "winogrande_500": 74.6,
+        "hellaswag_300": 71.0,
+        "mmlu_57subj_285": 80.35,
+        "boolq_300": 84.0,
+        "macro_avg_5bench": 73.71,
+        "micro_acc_1885": 72.15,
+        "n_questions": 1885
+      },
+      "elapsed_sec": 514.8
+    },
+    {
+      "id": "T_SKIP",
+      "name": "Tensor-Splice T2 + Uniform 22% Gate-Skip (Exact 2.62 eff bpw)",
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.62,
+      "actual_sparsity_pct": 21.86,
+      "ppl_57k": {
+        "en_24k": 8.645,
+        "python_16k": 2.157,
+        "thai_wiki_16k": 17.613
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.8,
+        "winogrande_500": 74.0,
+        "hellaswag_300": 72.33,
+        "mmlu_57subj_285": 81.4,
+        "boolq_300": 84.0,
+        "macro_avg_5bench": 74.31,
+        "micro_acc_1885": 72.68,
+        "n_questions": 1885
+      },
+      "elapsed_sec": 673.9
+    }
+  ],
+  "part_a_paired_stats": [],
+  "part_a_generations": {
+    "T_SKIP": {
+      "benign_sys": "The function should return True if the port is open and False otherwise.\n\n```python\nimport socket\n\ndef check_port_open(host, port):\n    \"\"\"Check if a port is open on the given host. Returns True if open, False otherwise.\"\"\"\n    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:\n        s.settimeout(1)  # 1 second timeout\n        result = s.connect_ex((host, port))\n        return",
+      "thai_tech": "2-bit quantization ลดความละเอียดของน้ำหนักจาก 16 bit เหลือเพียง 4 ระดับค่า (เช่น -1, 0, 1, 2) ทำให้ข้อมูลสำคัญถูกสูญเสียไปและอาจทำให้โมเดลผิดพลาดอย่างรุนแรง\n\nการ Quantization แบบ 2-bit ย่อความละเอียดของน้ำหนักจาก 16 bit เหลือเพียง 4 ระดับค่า (เช่น -1, 0, 1, 2) ซึ่งเป็นการสูญเสียข้อมูลที่ละเอียดอ่อน",
+      "en_reason": "To find the average speed, divide the total distance traveled by the total time elapsed. The formula for average speed is:\n\n$$ \\text{Average Speed} = \\frac{\\text{Distance}}{\\text{Time}} $$\n\nSubstituting the given values into the formula:\n\n$$ \\frac{90 \\text{ km}}{1.5 \\text{ h}} = 60 \\text{ km/h} $$\n\nThus, the average speed"
+    }
+  },
+  "part_b_jaccard_overlap": {
+    "en_vs_py": 0.2292,
+    "en_vs_th": 0.2941,
+    "py_vs_th": 0.2238
+  },
+  "part_c_energy_vs_energy_wdown_jaccard": 0.9606,
+  "part_a_tskip_cold_only_ppl": {
+    "target_per_cold_layer_pct": 74.8,
+    "actual_total_sparsity_pct": 31.54,
+    "ppl_57k": {
+      "en_24k": 9.141,
+      "python_16k": 2.199,
+      "thai_wiki_16k": 18.803
+    }
+  }
+}

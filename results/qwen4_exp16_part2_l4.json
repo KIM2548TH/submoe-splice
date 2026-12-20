@@ -1,0 +1,206 @@
+{
+  "gpu": "NVIDIA L4, 23034 MiB",
+  "models": {
+    "iq2_s": {
+      "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+      "size_gb": 13.39
+    },
+    "t2": {
+      "path": "/tmp/gguf_run/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+      "size_gb": 15.12
+    },
+    "q4_k_s": {
+      "path": "/tmp/gguf_run/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+      "size_gb": 20.92
+    }
+  },
+  "benchmarks": {
+    "tier_24gb_l4_full_gpu": {
+      "iq2_s": {
+        "ok": true,
+        "rows": [
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 1966.72,
+            "stddev_ts": 236.28
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 0,
+            "avg_ts": 73.05,
+            "stddev_ts": 0.32
+          },
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 8192,
+            "avg_ts": 2055.36,
+            "stddev_ts": 128.98
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 8192,
+            "avg_ts": 70.19,
+            "stddev_ts": 0.21
+          }
+        ],
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "vram_probe": {
+          "ok": true,
+          "text": "The user just said \"Hello\". I should respond warmly and ask how I\n> EOF by user",
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "eval_tps": 63.95,
+          "stderr_tail": ""
+        }
+      },
+      "t2": {
+        "ok": true,
+        "rows": [
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 2222.62,
+            "stddev_ts": 33.17
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 0,
+            "avg_ts": 71.52,
+            "stddev_ts": 0.41
+          },
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 8192,
+            "avg_ts": 1849.65,
+            "stddev_ts": 492.4
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 8192,
+            "avg_ts": 68.65,
+            "stddev_ts": 0.34
+          }
+        ],
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "vram_probe": {
+          "ok": true,
+          "text": "The user just said \"Hello\". I should respond warmly and ask how I\n> EOF by user",
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "eval_tps": 62.03,
+          "stderr_tail": ""
+        }
+      },
+      "q4_k_s": {
+        "ok": true,
+        "rows": [
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 0,
+            "avg_ts": 2427.96,
+            "stddev_ts": 46.62
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 0,
+            "avg_ts": 60.28,
+            "stddev_ts": 0.28
+          },
+          {
+            "n_prompt": 512,
+            "n_gen": 0,
+            "n_depth": 8192,
+            "avg_ts": 2297.63,
+            "stddev_ts": 48.88
+          },
+          {
+            "n_prompt": 0,
+            "n_gen": 128,
+            "n_depth": 8192,
+            "avg_ts": 57.88,
+            "stddev_ts": 0.15
+          }
+        ],
+        "cuda_model_mib": null,
+        "cuda_kv_mib": null,
+        "cuda_compute_mib": null,
+        "vram_probe": {
+          "ok": true,
+          "text": "The user has just said \"Hello\". This is a simple greeting. I\n> EOF by user",
+          "cuda_model_mib": null,
+          "cuda_kv_mib": null,
+          "cuda_compute_mib": null,
+          "eval_tps": 55.21,
+          "stderr_tail": ""
+        }
+      }
+    }
+  },
+  "llama_perplexity_wikitext2_48chunks": {
+    "iq2_s": {
+      "ok": true,
+      "ppl": 7.3904,
+      "stderr": 0.18116,
+      "tail": "exity: tokenizing the input ..\n0.05.419.341 I perplexity: tokenization took 243.891 ms\n0.05.419.722 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.07.251.135 I perplexity: 1.83 seconds per pass - ETA 0.21.405.924 I Final estimate: PPL = 7.3904 +/- 0.18116\n"
+    },
+    "t2": {
+      "ok": true,
+      "ppl": 7.3203,
+      "stderr": 0.17926,
+      "tail": "exity: tokenizing the input ..\n0.06.450.660 I perplexity: tokenization took 217.834 ms\n0.06.451.086 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.08.288.159 I perplexity: 1.84 seconds per pass - ETA 0.23.829.655 I Final estimate: PPL = 7.3203 +/- 0.17926\n"
+    },
+    "q4_k_s": {
+      "ok": true,
+      "ppl": 7.0955,
+      "stderr": 0.17315,
+      "tail": "exity: tokenizing the input ..\n0.08.362.331 I perplexity: tokenization took 236.855 ms\n0.08.362.647 I perplexity: calculating perplexity over 48 chunks, n_ctx=512, batch_size=2048, n_seq=4\n0.09.964.321 I perplexity: 1.60 seconds per pass - ETA 0.23.463.351 I Final estimate: PPL = 7.0955 +/- 0.17315\n"
+    }
+  },
+  "t2_live_llamacpp_generations": {
+    "en": {
+      "ok": true,
+      "text": "The user wants a two-sentence explanation of why Mixture-of-Experts reduces compute per token. Keep it concise and accurate.\n\nKey idea: MoE replaces a single large feed-forward layer with many parallel expert FFNs plus a router that selects only top-k experts per token, so each token only activates ",
+      "cuda_model_mib": null,
+      "cuda_kv_mib": null,
+      "cuda_compute_mib": null,
+      "eval_tps": 69.82,
+      "stderr_tail": ""
+    },
+    "thai": {
+      "ok": true,
+      "text": "The user asks in Thai: \"Explain briefly in 2 sentences why Mixture-of-Experts saves computation time.\"\n\nI should explain: MoE activates only a subset of experts per token (sparse activation), so FLOPs per token stay roughly constant even as total model parameters grow — you can scale capacity withou",
+      "cuda_model_mib": null,
+      "cuda_kv_mib": null,
+      "cuda_compute_mib": null,
+      "eval_tps": 69.09,
+      "stderr_tail": ""
+    },
+    "python": {
+      "ok": true,
+      "text": "The user wants a clean Python function `is_prime(n: int) -> bool`. Let me write a good implementation with trial division up to sqrt(n), handling edge cases.\n\nI should provide the code and a brief explanation. Let me write it cleanly.\n\n```python\ndef is_prime(n: int) -> bool:\n    \"\"\"Return True if n ",
+      "cuda_model_mib": null,
+      "cuda_kv_mib": null,
+      "cuda_compute_mib": null,
+      "eval_tps": 69.57,
+      "stderr_tail": ""
+    }
+  },
+  "elapsed_sec": 460.8
+}

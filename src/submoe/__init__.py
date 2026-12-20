@@ -2,6 +2,7 @@
 
 from .calibrator import build_coactivation_partners, compute_hot_cold_indices, verify_zero_loss_permutation
 from .gguf_splicer import GGUFReader, TensorInfo, ZeroRequantRowSplicer
+from .gguf_tensor_splicer import ZeroRequantTensorSplicer, select_boundary_moe_tensors
 from .offload_engine import (
     HybridOffloadScheduler,
     HybridStepPlan,
@@ -16,6 +17,8 @@ __all__ = [
     "TensorInfo",
     "GGUFReader",
     "ZeroRequantRowSplicer",
+    "ZeroRequantTensorSplicer",
+    "select_boundary_moe_tensors",
     "SplicedLayerRunner",
     "compute_effective_read_bpw",
     "OffloadBudget",

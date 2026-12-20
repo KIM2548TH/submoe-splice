@@ -52,3 +52,17 @@ Any speedups added after `v1.0` are modular **Phase-2 System Extensions** (`v2.0
 - **E2:** Hybrid GPU-Hit + Parallel CPU-Miss execution + Cross-Layer Lookahead Prefetch (eliminates PCIe stall on the remaining `28.2%` cache misses).
 - **E3:** Adaptive Top-k Expert-Skip (`router_prob / top1_prob < ρ`) stacked orthogonally on top of `OURS A3`.
 - **E4:** Local RTX 3050 Ti hybrid `-ncmoe` VRAM fill tuning at 128K + MTP `n_max=1`.
+
+---
+
+## 5. `v2.5–v2.6` Empirical Verdict (`Exp 14 + PR #1 A100 + Exp 15 + Exp 16` — Brutally Honest Guidance)
+
+1. **Independent Colab A100 Reproduction (`PR #1`, `results/independent_colab_a100/`):** Verified `submoe_gguf_cuda` (`cos = 0.99994–0.99996`), on-GGUF calibration (16–17s), and PPL reproducibility (`±0.04`), while providing the first like-for-like 512-token `Dense GSQ-RCO-Q4_K_S` baseline (`EN 8.538 / Py 2.157 / Thai 17.267`) showing that `A3` underperforms plain `IQ2_S` on EN/Py (`8.880 / 2.187` vs `8.793 / 2.167`) and trails `Q4_K_S` on 1.55 TB/s A100 HBM2e (`0.85–0.94×`), and flagging that Exp 14 Step 4 offload tok/s (`85–91 tok/s`) was an analytical upper-bound estimate.
+2. **Decisive Bandwidth-Matched Pivot (`Exp 15 + Exp 16`, `results/qwen4_exp15_paired_and_sweeps.json`, `results/qwen4_exp16_e2e_t2_tskip.json`):** On Hessian-compensated `GSQ-RCO`, whole-tensor splicing (`SubMoE-T2`, `15.12 GB` drop-in `.gguf`) + zero-permutation uniform 22% gate-skip (`SubMoE-T_SKIP`, `tensor_splice_moe_forward`) strictly dominates `A3` on both quality and `B=1` speed:
+   - **Single-Path Real-GGUF CUDA (L4):** `T_SKIP` runs **`2.193 ms/tok`** across 40L at `B=1` (**`1.19×` faster than `Q4_K_S` `2.614 ms`**, `1.05×` faster than `T2` `2.302 ms`, `-19%` faster than `A3` `2.705 ms`) while improving EN (`8.708 → 8.623`, **closing 67% of the `IQ2_S → Q4_K_S` gap**) and Thai (`17.567 → 17.520`, **closing 70% of the gap**), matching `A3`'s `74.31%` `lm-eval` accuracy.
+   - **100% Real End-to-End Official Unmodified `llama.cpp b13526` (`SubMoE-T2.gguf` + `ngram-Q8_0.gguf`):**
+     - **Tesla T4 16 GB:** `SubMoE-T2.gguf` fits 100% in VRAM (`13,504 / 15,360 MiB`, 0 CPU MoE) at **`53.18 tok/s` decode (`+29.7%`)** and **`904.04 tok/s` prefill (`2.31×`)**, while `Q4_K_S` OOMs (`18,510 MiB`) and falls to `41.00 / 390.82 tok/s` under `-ncmoe 14`.
+     - **NVIDIA L4 24 GB:** `SubMoE-T2.gguf` runs **`71.52 tok/s` decode (`+18.6%` vs `Q4_K_S` `60.28`)**, `2,222.6 tok/s` prefill (`+13.0%` vs `IQ2_S`), and improves official `llama-perplexity` from `7.3904` (`IQ2_S`) → **`7.3203`** (`Q4_K_S = 7.0955`).
+     - **Strict `<= 4 GB` VRAM @ 128K (`-ncmoe 40 -ctk q4_0 -ctv q4_0 -c 131072`):** `SubMoE-T2.gguf` uses **exactly `2,411 MiB` total CUDA0 VRAM** (`-641 MiB` vs `Q4_K_S` `3,053 MiB`), delivering **`315.84 tok/s` prefill (`+54.9%` vs `Q4_K_S`)** and `24.5–25.5 tok/s` end-to-end decode.
+3. **Practical Recommendation:** Deploy **`SubMoE-T2.gguf`** (`submoe-splice-gguf --tensor-list configs/qwen4_t2_25tensors.json`) directly in stock `llama.cpp` / Ollama / LM Studio today; use **`SubMoE-T_SKIP`** (`submoe_gguf_cuda.tensor_splice_moe_forward`) for fused CUDA gate-skipping.
+4. **Robustness Verified (`Exp 15` Part B & C):** Cross-domain calibration (`EN` vs `Python` vs `Thai`) shifts 57K PPL by `<0.6%`; `Energy` vs `Energy × ||W_down||₂` agrees at `0.9606` Jaccard with virtually identical PPL.

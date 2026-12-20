@@ -12,6 +12,7 @@ from submoe.calibrator import (
     verify_zero_loss_permutation,
 )
 from submoe.gguf_splicer import GGUFReader, ZeroRequantRowSplicer
+from submoe.gguf_tensor_splicer import ZeroRequantTensorSplicer, parse_gguf_header_raw, select_boundary_moe_tensors
 from submoe.spliced_loader import SplicedLayerRunner, compute_effective_read_bpw
 from submoe.bench_cli import estimate_hit_rate
 from submoe.serve_cli import select_llama_profile
@@ -329,6 +330,67 @@ class TestSubMoESplice(unittest.TestCase):
                 spliced_cold_e0 = f.read(44 * 136)
             raw_cold_e0 = splicer.cold.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 0, cold_idx[0])
             self.assertEqual(spliced_cold_e0, raw_cold_e0)
+
+    def test_whole_tensor_gguf_splicer_bit_exact_standard_gguf(self):
+        """
+        Verifies ZeroRequantTensorSplicer creates a valid standard GGUF v3 file
+        whose upgraded tensor is bit-exact with hot_gguf, untouched tensors are
+        bit-exact with cold_gguf, and raw KV metadata is preserved verbatim.
+        """
+        rng = np.random.default_rng(2026)
+        E, d_ff, d_model = 4, 64, 128
+        w_gate = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_up = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_down = (rng.standard_normal((E, d_model, d_ff)) * 0.05).astype(np.float32)
+
+        with tempfile.TemporaryDirectory() as tmpd:
+            hot_gguf = os.path.join(tmpd, "hot_f16.gguf")
+            cold_gguf = os.path.join(tmpd, "cold_q8.gguf")
+            out_gguf = os.path.join(tmpd, "spliced_t2.gguf")
+            _write_synthetic_moe_gguf(hot_gguf, w_gate, w_up, w_down, gate_up_type="f16", down_type="f16")
+            _write_synthetic_moe_gguf(cold_gguf, w_gate, w_up, w_down, gate_up_type="q8_0", down_type="q8_0")
+
+            tsplicer = ZeroRequantTensorSplicer(hot_gguf=hot_gguf, cold_gguf=cold_gguf)
+            upgrade = tsplicer.resolve_upgrade_set(tensor_names=["blk.0.ffn_up_exps.weight"])
+            plan = tsplicer.estimate_plan(upgrade)
+            self.assertEqual(plan["upgraded_tensors"], 1)
+            self.assertEqual(plan["total_tensors"], 3)
+
+            res = tsplicer.splice_to_gguf(out_gguf, upgrade)
+            self.assertEqual(res["actual_file_bytes"], os.path.getsize(out_gguf))
+
+            # Verify valid standard GGUF v3 header + verbatim KV bytes + bit-exact payloads
+            out_hdr = parse_gguf_header_raw(out_gguf)
+            cold_hdr = parse_gguf_header_raw(cold_gguf)
+            self.assertEqual(out_hdr.kv_raw_bytes, cold_hdr.kv_raw_bytes)
+            self.assertEqual(out_hdr.tensors["blk.0.ffn_up_exps.weight"].tname, "f16")
+            self.assertEqual(out_hdr.tensors["blk.0.ffn_gate_exps.weight"].tname, "q8_0")
+            self.assertEqual(out_hdr.tensors["blk.0.ffn_down_exps.weight"].tname, "q8_0")
+
+            out_reader = GGUFReader(out_gguf)
+            hot_reader = GGUFReader(hot_gguf)
+            cold_reader = GGUFReader(cold_gguf)
+            all_rows = np.arange(d_ff)
+            self.assertEqual(
+                out_reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 2, all_rows),
+                hot_reader.read_expert_rows_raw("blk.0.ffn_up_exps.weight", 2, all_rows),
+            )
+            self.assertEqual(
+                out_reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 2, all_rows),
+                cold_reader.read_expert_rows_raw("blk.0.ffn_gate_exps.weight", 2, all_rows),
+            )
+
+    def test_boundary_tensor_selection_preset(self):
+        names = []
+        for l in range(40):
+            names.append(f"blk.{l}.ffn_gate_exps.weight")
+            names.append(f"blk.{l}.ffn_up_exps.weight")
+            names.append(f"blk.{l}.ffn_down_exps.weight")
+        sel = select_boundary_moe_tensors(names, num_layers=40, target_count=25)
+        self.assertEqual(len(sel), 25)
+        self.assertIn("blk.0.ffn_up_exps.weight", sel)
+        self.assertIn("blk.39.ffn_up_exps.weight", sel)
+        self.assertNotIn("blk.20.ffn_up_exps.weight", sel)
 
 
 if __name__ == "__main__":

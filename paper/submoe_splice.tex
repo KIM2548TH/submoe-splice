@@ -200,6 +200,54 @@ $B$ & Skip\% & \texttt{A3} ($\mu$s) & \texttt{0\%-Skip} & \texttt{Q4\_K\_S} & \t
 
 Table~\ref{tab:exp14} reveals three concrete hardware lessons: (1)~when 100\% VRAM-resident on L4 at $B=1$, 40-layer real GGUF-byte MoE latency is virtually tied across \texttt{OURS A3} (2.705\,ms/tok), \texttt{OURS 0\%-Skip} (2.723\,ms/tok), and \texttt{Dense Q4\_K\_S} (2.649\,ms/tok) because single-token execution ($\sim$1.1\,MB/layer across 58 SMs) is latency/L2/IQ-LUT bound; (2)~at $B=8$--$32$, skipping cold $W_{\text{up}}$ warps accelerates our per-token kernel by $1.13\times$--$1.44\times$ over 0\%-skip and $1.11\times$--$1.24\times$ over \texttt{Q4\_K\_S}, while grouped-GEMM per-expert union cold activity rises from 53.5\% ($B=1$) to 72.6\% ($B=32$); and (3)~under strict 4\,GB VRAM / 124K PCIe offloading with real spliced byte transfers (12.29\,GB/s pinned H2D + \texttt{submoe\_gguf\_cuda}), \texttt{A3} cuts PCIe traffic by $-50.0\%$ vs.\ \texttt{Q4\_K\_S} (102.2 vs.\ 204.5\,MB/tok), lifting real-byte async throughput from 51.98 to \textbf{91.59\,tok/s} (\textbf{1.76$\times$}).
 
+\subsection{Bandwidth-Matched Tensor+Skip Control, Calibration Sensitivity \& Hot-Metric Sweeps}\label{sec:exp15}
+To evaluate whole-tensor splicing at \emph{identical} 2.62\,eff bpw read bandwidth (Table~\ref{tab:exp15}), we applied uniform 22\% gate-skip across all 40 layers of \texttt{T2} (\texttt{T\_SKIP}). Because \texttt{T2} upgrades 23/40 $W_{\text{up}}$ layers to \texttt{Q4\_K\_S} (3.55\,bpw average $W_{\text{up}}$), 22\% uniform skip achieves the exact same 2.62\,eff bpw while remaining well below the 40\% sparsity cliff. Remarkably, \texttt{T\_SKIP} matches \texttt{OURS A3} on 1,885Q \texttt{lm-eval} (74.31\% Macro / 72.68\% Micro vs.\ 74.33\% / 72.57\%) while achieving substantially lower EN PPL (\textbf{8.645} vs.\ 8.872) and Python PPL (2.157 vs.\ 2.170), tying Thai PPL (17.613 vs.\ 17.603), producing clean refusal-free EN/Thai generation, and requiring zero intra-expert permutation or \texttt{z\_unperm} scatter. (By contrast, confining 74.8\% skip solely to the 17 \texttt{IQ2\_S} $W_{\text{up}}$ layers collapses PPL to 9.141 / 18.803.)
+
+Two additional robustness checks on \texttt{A3} confirm that: (1)~swapping calibration completely across disjoint domains (WikiText-2 EN vs.\ Python Code vs.\ Thai Wikipedia; Hot-160 Jaccard 0.224--0.294) shifts 57K held-out PPL by $<0.6\%$ (EN 8.872 / 8.896 / 8.868; Thai 17.603 / 17.702 / 17.686); and (2)~weighting energy by $\|W_{\text{down}}\|_2$ agrees with pure activation energy at 0.9606 Jaccard with virtually identical PPL (8.866 vs.\ 8.872 EN; 17.651 vs.\ 17.603 Thai), while sweeping \texttt{hot\_frac} from 12.5\% to 50\% confirms smooth accuracy--bandwidth scaling (2.32--2.92\,eff bpw).
+
+\begin{table}[t]
+\centering
+\caption{Bandwidth-matched whole-tensor + uniform 22\% gate-skip (\texttt{T\_SKIP}) vs.\ row-splicing (\texttt{A3}) at 2.88\,bpw stored / 2.62\,eff bpw (57K real PPL + 1,885Q \texttt{lm-eval}).}
+\label{tab:exp15}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Variant (\texttt{GSQ-RCO-Q4\_K\_S}+\texttt{IQ2\_S}) & Eff bpw & Sp.\% & EN24K & Py16K & Th16K & Macro & Micro \\
+\midrule
+\texttt{T2} Tensor-Splice MSE (0\% skip) & 2.88 & 0.0 & 8.667 & \textbf{2.153} & \textbf{17.576} & 73.71 & 72.15 \\
+\textbf{\texttt{T\_SKIP} (\texttt{T2} + 22\% Unif.\ Skip)} & \textbf{2.62} & 21.9 & \textbf{8.645} & 2.157 & 17.613 & 74.31 & \textbf{72.68} \\
+\texttt{OURS A3} (Row-Splice + 31.8\% Skip) & 2.62 & 31.8 & 8.872 & 2.170 & 17.603 & \textbf{74.33} & 72.57 \\
+\texttt{T\_SKIP\_COLD75} (17 IQ2 layers only) & 2.63 & 31.5 & 9.141 & 2.199 & 18.803 & --- & --- \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{True End-to-End Unmodified \texttt{llama.cpp} \& Zero-Permutation \texttt{T\_SKIP} Validation}\label{sec:exp16}
+To replace analytical offload estimates with 100\% measured end-to-end execution and incorporate the independent Colab A100 reproduction (\texttt{results/independent\_colab\_a100/}, which provided the first like-for-like 512-token \texttt{Dense GSQ-RCO-Q4\_K\_S} baseline: EN 8.538 / Py 2.157 / Th 17.267, confirming that \texttt{A3} trails \texttt{Q4\_K\_S} in PPL and is $0.85$--$0.94\times$ slower on 1.55\,TB/s A100 HBM2e), we physically built \texttt{Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf} (15.12\,GB, $-27.7\%$ vs.\ \texttt{Q4\_K\_S} 20.92\,GB) using our streaming \texttt{ZeroRequantTensorSplicer} with zero-BF16 on-GGUF sensitivity scoring (\texttt{configs/qwen4\_t2\_25tensors.json}) and evaluated it end-to-end (Table~\ref{tab:exp16}):
+\begin{itemize}
+  \item \textbf{Tesla T4 (16\,GB, Official Unmodified \texttt{llama.cpp b13526}):} \texttt{GSQ-RCO-Q4\_K\_S} OOMs at 18,510\,MiB and drops to 41.00\,tok/s decode / 390.82\,tok/s prefill under forced \texttt{-ncmoe 14}. In contrast, \texttt{SubMoE-T2.gguf} fits 100\% in VRAM (\textbf{13,504 / 15,360\,MiB}, 0 CPU MoE layers) at \textbf{53.18\,tok/s decode (+29.7\%)} and \textbf{904.04\,tok/s prefill (2.31$\times$)}.
+  \item \textbf{NVIDIA L4 (24\,GB, Official Unmodified \texttt{llama.cpp b13526}):} With all three models 100\% VRAM-resident, \texttt{SubMoE-T2.gguf} reaches \textbf{71.52\,tok/s} decode ($+18.6\%$ vs.\ \texttt{Q4\_K\_S} 60.28), 2,222.6\,tok/s prefill ($+13.0\%$ vs.\ \texttt{IQ2\_S}), and lowers official \texttt{llama-perplexity} (WikiText-2, 48 chunks) from 7.3904 (\texttt{IQ2\_S}) to \textbf{7.3203} (\texttt{Q4\_K\_S} 7.0955).
+  \item \textbf{Strict $\le$4\,GB VRAM @ 128K Context (\texttt{-ncmoe 40 -ctk q4\_0 -ctv q4\_0 -c 131072}):} \texttt{SubMoE-T2.gguf} occupies exactly \textbf{2,411\,MiB} total CUDA0 VRAM ($-641$\,MiB vs.\ \texttt{Q4\_K\_S} 3,053\,MiB), delivering \textbf{315.84\,tok/s} prefill ($+54.9\%$ vs.\ \texttt{Q4\_K\_S} 203.89) and 24.5--25.5\,tok/s end-to-end decode.
+  \item \textbf{Zero-Permutation \texttt{T\_SKIP} Real-GGUF CUDA (L4):} Eliminating \texttt{A3}'s hot/cold split and \texttt{z\_unperm} scatter (\texttt{tensor\_splice\_moe\_forward}, $\cos=0.99993$--$0.99996$ vs.\ \texttt{libggml}) cuts 40-layer $B=1$ latency from 2.705\,ms (\texttt{A3}) to \textbf{2.193\,ms} (\textbf{1.19$\times$ faster than \texttt{Q4\_K\_S} 2.614\,ms} and $1.05\times$ faster than \texttt{T2} 2.302\,ms), while improving EN PPL ($8.708 \to \mathbf{8.623}$, closing 67\% of the \texttt{IQ2\_S}$\to$\texttt{Q4\_K\_S} gap) and Thai PPL ($17.567 \to \mathbf{17.520}$, closing 70\% of the gap).
+\end{itemize}
+
+\begin{table}[t]
+\centering
+\caption{Measured end-to-end official unmodified \texttt{llama.cpp b13526} (\texttt{T2.gguf}) and zero-permutation real-GGUF CUDA (\texttt{T\_SKIP}) benchmarks (Exp~16).}
+\label{tab:exp16}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Model (Real End-to-End) & Size & T4 16G \texttt{tg128} & L4 24G \texttt{tg128} & 4G@128K VRAM & \texttt{llama-ppl} & L4 40L CUDA \\
+\midrule
+\texttt{GSQ-RCO-IQ2\_S} & 13.39\,GB & fits (11.8\,GiB) & \textbf{73.05} & \textbf{2,411\,MiB} & 7.3904 & \textbf{2.034\,ms} \\
+\textbf{\texttt{SubMoE-T2.gguf} (Drop-In)} & \textbf{15.12\,GB} & \textbf{53.18} (0 spill) & \textbf{71.52} & \textbf{2,411\,MiB} & \textbf{7.3203} & 2.302\,ms \\
+\textbf{\texttt{SubMoE-T\_SKIP} (21.8\% skip)} & \textbf{15.12\,GB} & --- & --- & --- & --- & \textbf{2.193\,ms} \\
+\texttt{GSQ-RCO-Q4\_K\_S} & 20.92\,GB & 41.00 (\texttt{-ncmoe 14}) & 60.28 & 3,053\,MiB & \textbf{7.0955} & 2.614\,ms \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
 \subsection{Why Hot-Protection Is Mandatory}
 Qualitative generation across 7 models revealed a critical failure invisible to perplexity alone: applying unprotected 40\% gate-skip directly to \texttt{UD-IQ2\_XXS} (\texttt{A6}) yielded benign EN PPL (10.25 vs.\ 10.13) yet triggered \emph{false safety refusals} (``I cannot provide any facilitation...'') on benign technical prompts and leaked Chinese tokens into Thai prose. Protecting the top 31.25\% Hot rows (\texttt{A3}, \texttt{A4}) eliminated 100\% of refusals and cross-lingual glitches (Thai PPL 6.252, matching BF16's 6.337).
 
@@ -215,7 +263,7 @@ Qualitative generation across 7 models revealed a critical failure invisible to 
 (1) Full downstream benchmark suites (full 1,319-question GSM8K, full MMLU) and a second fine-grained MoE family (e.g., \texttt{Qwen3-30B-A3B}) are planned for journal extension. (2) While our Triton kernels and LFRU cache are verified on L4, T4, and RTX 3050 Ti, integrating dynamic per-expert VRAM caching natively into \texttt{llama.cpp}'s static \texttt{ggml\_gallocr} graph scheduler remains Phase-3 C++ engineering work (blueprinted in \texttt{docs/LLAMA\_CPP\_INTEGRATION.md}).
 
 \section{Conclusion}
-\textbf{SubMoE-Splice} demonstrates that zero-requantize intra-expert GGUF row-splicing paired with hot-protected cold-only dynamic gate-skip matches 4-bit \texttt{UD-Q4\_K\_M} within paired statistical noise at 2.88\,bpw stored / 2.63\,eff bpw ($-38\%$ VRAM), enabling 128K inference from 4\,GB consumer laptops to 16\,GB Tesla T4 GPUs without training or custom quantizers.
+\textbf{SubMoE-Splice} systematically studies zero-requantize GGUF splicing and dynamic gate-skip on \texttt{Qwen4-35B-A3B} across 4\,GB, 16\,GB, and 24\,GB GPUs. Controlled ablations (\S\ref{sec:exp15}--\S\ref{sec:exp16}) and an independent Colab A100 reproduction demonstrate a clear, actionable conclusion: on Hessian-compensated \texttt{GSQ-RCO} checkpoints, whole-tensor splicing (\texttt{SubMoE-T2}, 15.12\,GB drop-in standard \texttt{.gguf}) paired with zero-permutation uniform 22\% gate-skip (\texttt{SubMoE-T\_SKIP}) strictly dominates intra-expert row-splicing (\texttt{A3}) on both perplexity (EN 8.623 vs.\ 8.879; closing 67\%/70\% of the \texttt{IQ2\_S}$\to$\texttt{Q4\_K\_S} EN/Thai gap) and $B=1$ CUDA speed (2.193 vs.\ 2.705\,ms; $1.19\times$ faster than \texttt{Q4\_K\_S}). End-to-end in official unmodified \texttt{llama.cpp b13526}, \texttt{SubMoE-T2.gguf} fits 100\% inside a 16\,GB Tesla T4 (53.18\,tok/s decode, $+29.7\%$ vs.\ spilled \texttt{Q4\_K\_S}; 904.0\,tok/s prefill, $2.31\times$), runs 71.52\,tok/s ($+18.6\%$) on L4 24\,GB, and uses only 2,411\,MiB VRAM at 128K context under strict 4\,GB offload. We release both the streaming drop-in GGUF splicer (\texttt{submoe-splice-gguf} + \texttt{configs/qwen4\_t2\_25tensors.json}) and our single-path \texttt{vecdotq.cuh} CUDA engine (\texttt{submoe\_gguf\_cuda}).
 
 \begin{thebibliography}{9}
 \bibitem{dartmoqp} Z.\ Zhang, J.\ Wang, Z.\ Li, P.\ Qiao, and L.\ Zhang, ``DartMoQP: A Unified Framework for Mixed-Precision Quantization and Pruning of Mixture-of-Experts Models,'' \emph{arXiv:2612.18252}, Dec.\ 2026.

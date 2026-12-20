@@ -1,0 +1,213 @@
+{
+  "gpu": "NVIDIA L4",
+  "elapsed_sec": 407.7,
+  "t2_selected_tensors": [
+    "blk.26.ffn_up_exps.weight",
+    "blk.26.ffn_gate_exps.weight",
+    "blk.23.ffn_gate_exps.weight",
+    "blk.22.ffn_gate_exps.weight",
+    "blk.23.ffn_up_exps.weight",
+    "blk.37.ffn_up_exps.weight",
+    "blk.22.ffn_up_exps.weight",
+    "blk.39.ffn_up_exps.weight",
+    "blk.34.ffn_up_exps.weight",
+    "blk.34.ffn_gate_exps.weight",
+    "blk.31.ffn_up_exps.weight",
+    "blk.24.ffn_gate_exps.weight",
+    "blk.31.ffn_gate_exps.weight",
+    "blk.39.ffn_gate_exps.weight",
+    "blk.30.ffn_gate_exps.weight",
+    "blk.37.ffn_gate_exps.weight",
+    "blk.29.ffn_gate_exps.weight",
+    "blk.35.ffn_up_exps.weight",
+    "blk.5.ffn_gate_exps.weight",
+    "blk.29.ffn_up_exps.weight",
+    "blk.30.ffn_up_exps.weight",
+    "blk.18.ffn_gate_exps.weight",
+    "blk.24.ffn_up_exps.weight",
+    "blk.35.ffn_gate_exps.weight",
+    "blk.4.ffn_gate_exps.weight"
+  ],
+  "splice_stats": {
+    "base_gguf": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+    "donor_gguf": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+    "total_tensors": 911,
+    "upgraded_tensors": 25,
+    "estimated_file_gb": 15.123,
+    "moe_bytes_gb": 12.268,
+    "moe_stored_bpw": 2.973,
+    "upgraded_preview": [
+      {
+        "name": "blk.4.ffn_gate_exps.weight",
+        "from": "iq1_s",
+        "to": "iq4_xs",
+        "delta_mb": 90.18
+      },
+      {
+        "name": "blk.5.ffn_gate_exps.weight",
+        "from": "iq1_s",
+        "to": "iq4_xs",
+        "delta_mb": 90.18
+      },
+      {
+        "name": "blk.18.ffn_gate_exps.weight",
+        "from": "iq1_m",
+        "to": "iq4_xs",
+        "delta_mb": 83.89
+      },
+      {
+        "name": "blk.22.ffn_gate_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.22.ffn_up_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.23.ffn_gate_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.23.ffn_up_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.24.ffn_gate_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.24.ffn_up_exps.weight",
+        "from": "iq2_xxs",
+        "to": "iq4_xs",
+        "delta_mb": 73.4
+      },
+      {
+        "name": "blk.26.ffn_gate_exps.weight",
+        "from": "iq2_xs",
+        "to": "iq4_xs",
+        "delta_mb": 65.01
+      }
+    ],
+    "output_path": "/vol/gguf_spliced/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+    "actual_file_bytes": 15122833696
+  },
+  "t2_gguf_path": "/vol/gguf_spliced/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf",
+  "verification_vs_libggml": [
+    {
+      "layer": 0,
+      "gate_type": 29,
+      "up_type": 29,
+      "down_type": 17,
+      "cos_sim": 0.999958
+    },
+    {
+      "layer": 5,
+      "gate_type": 23,
+      "up_type": 19,
+      "down_type": 16,
+      "cos_sim": 0.999941
+    },
+    {
+      "layer": 10,
+      "gate_type": 17,
+      "up_type": 17,
+      "down_type": 21,
+      "cos_sim": 0.999944
+    },
+    {
+      "layer": 20,
+      "gate_type": 21,
+      "up_type": 21,
+      "down_type": 21,
+      "cos_sim": 0.999933
+    },
+    {
+      "layer": 35,
+      "gate_type": 23,
+      "up_type": 23,
+      "down_type": 21,
+      "cos_sim": 0.999926
+    }
+  ],
+  "single_path_cuda_l4": {
+    "t2_0skip": {
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.88,
+      "vram_gb": 17.48,
+      "ppl_57k": {
+        "en_24k": 8.708,
+        "python_16k": 2.164,
+        "thai_wiki_16k": 17.567
+      },
+      "moe_40l_ms_b1": 2.302,
+      "l10_batch_us": {
+        "1": 50.72,
+        "2": 83.39,
+        "4": 150.87,
+        "8": 279.21,
+        "16": 562.62,
+        "32": 1202.79
+      },
+      "sample_en": " Mixture-of-Experts (MoE) reduces compute per token by routing each token to only a small subset of specialized expert networks, rather than processing it through all parameters. This sparse activation means only a fraction of the model's t",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะแบ่งโมเดลออกเป็นหลาย ๆ ส่วน (Experts) แล้วใช้เฉพาะส่วนที่เกี่ยวข้องกับข้อมูลนั้น ๆ แทนการประมวลผลด้วยโมเดลทั้งหมดในครั้งเดียว ทำให้ลดจำนวนการคำนวณลงได้อย่างมาก นอกจากนี้ การที่โมเดลทำงานเฉ"
+    },
+    "t_skip_22pct": {
+      "stored_bpw": 2.88,
+      "eff_bpw": 2.67,
+      "actual_sparsity_pct": 21.76,
+      "vram_gb": 17.48,
+      "ppl_57k": {
+        "en_24k": 8.623,
+        "python_16k": 2.165,
+        "thai_wiki_16k": 17.52
+      },
+      "moe_40l_ms_b1": 2.193,
+      "l10_batch_us": {
+        "1": 51.2,
+        "2": 83.25,
+        "4": 147.76,
+        "8": 275.56,
+        "16": 550.45,
+        "32": 1174.94
+      },
+      "sample_en": " Mixture-of-Experts (MoE) reduces compute per token by routing each token to only a small subset of expert networks instead of activating the entire model. This sparse activation means that while the total parameter count is large, the numb",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะแบ่งงานให้โมเดลย่อย (Experts) ที่มีความถนัดเฉพาะทางทำงานเฉพาะตัวอย่างน้อยที่สุดเท่าที่จำเป็นต่อคำตอบ แทนที่จะให้โมเดลใหญ่ประมวลผลทุกส่วนไปพร้อมกัน ทำให้ลดปริมาณการคำนวณลงได้อย่างมาก"
+    },
+    "dense_iq2_s_kernel": {
+      "moe_40l_ms_b1": 2.034,
+      "l10_batch_us": {
+        "1": 49.54,
+        "2": 81.1,
+        "4": 145.0,
+        "8": 270.2,
+        "16": 549.34,
+        "32": 1173.71
+      }
+    },
+    "dense_q4_k_s_kernel": {
+      "moe_40l_ms_b1": 2.614,
+      "l10_batch_us": {
+        "1": 38.26,
+        "2": 61.13,
+        "4": 111.09,
+        "8": 225.18,
+        "16": 533.98,
+        "32": 1159.85
+      }
+    }
+  },
+  "l10_t2_types": {
+    "gate": false,
+    "up": false
+  }
+}

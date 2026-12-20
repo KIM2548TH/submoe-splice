@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "submoe-splice"
-version = "0.1.0"
-description = "Zero-Requantize Intra-Expert Row-Splicing + Hot-Protected Dynamic Gate-Skip + 4GB VRAM/124K Context Offloading for Ultra-Fine-Grained MoE LLMs"
+version = "0.2.0"
+description = "Zero-Requantize GGUF Splicing (Drop-In Tensor Splicer + Intra-Expert Row-Splicing) & Dynamic Gate-Skip for 4GB-16GB VRAM MoE Inference"
 readme = "README.md"
 license = { file = "LICENSE" }
 requires-python = ">=3.10"
@@ -27,6 +27,7 @@ dev = [
 
 [project.scripts]
 submoe-splice = "submoe.gguf_splicer:main"
+submoe-splice-gguf = "submoe.gguf_tensor_splicer:main"
 submoe-bench = "submoe.bench_cli:main"
 submoe-serve = "submoe.serve_cli:main"
 
