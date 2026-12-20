@@ -1,0 +1,41 @@
+0.11.067.984 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.11.129.948 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.11.129.979 W model has unused tensor blk.40.hc_attn_up.weight (size = 1179648 bytes) -- ignoring
+0.11.130.070 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.11.130.274 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.11.130.376 W model has unused tensor blk.40.hc_ffn_up.weight (size = 1179648 bytes) -- ignoring
+0.11.130.469 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 1198080 bytes) -- ignoring
+0.11.130.782 W model has unused tensor blk.40.attn_q.weight (size = 9437184 bytes) -- ignoring
+0.11.130.859 W model has unused tensor blk.40.attn_k.weight (size = 589824 bytes) -- ignoring
+0.11.130.931 W model has unused tensor blk.40.attn_v.weight (size = 589824 bytes) -- ignoring
+0.11.131.035 W model has unused tensor blk.40.attn_output.weight (size = 4718592 bytes) -- ignoring
+0.11.131.108 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.11.131.134 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.11.131.159 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.11.131.228 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.11.131.304 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.11.131.331 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.11.131.354 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.11.131.420 W model has unused tensor blk.40.ffn_down_exps.weight (size = 150994944 bytes) -- ignoring
+0.11.131.543 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 150994944 bytes) -- ignoring
+0.11.131.616 W model has unused tensor blk.40.ffn_up_exps.weight (size = 150994944 bytes) -- ignoring
+0.11.131.691 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.11.131.767 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 589824 bytes) -- ignoring
+0.11.131.851 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 589824 bytes) -- ignoring
+0.11.131.925 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 589824 bytes) -- ignoring
+0.11.132.000 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 4718592 bytes) -- ignoring
+0.11.132.077 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.11.132.107 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.11.132.133 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.11.132.164 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 1179648 bytes) -- ignoring
+0.11.132.237 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 1179648 bytes) -- ignoring
+0.17.246.291 I cmn          init: llama threadpool init, n_threads = 8
+0.17.720.600 I 
+0.17.720.684 I system_info: n_threads = 8 (n_threads_batch = 8) / 16 | CUDA : ARCHS = 750,800,860,890,900,1030,1200,1210 | USE_GRAPHS = 1 | FA_QUANTS = q4_0-q4_0,q8_0-q8_0,f16-f16,bf16-bf16,f8_e4m3-f8_e4m3 | NATIVE_FP8 = 1 | BLACKWELL_NATIVE_FP4 = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.17.720.701 I perplexity: tokenizing the input ..
+0.18.689.938 I perplexity: tokenization took 969.217 ms
+0.18.690.095 I perplexity: calculating perplexity over 32 chunks, n_ctx=512, batch_size=512, n_seq=1
+0.21.622.512 I perplexity: 2.93 seconds per pass - ETA 1.55 minutes
+[1]11.4315,[2]16.6816,[3]15.2152,[4]13.4902,[5]12.2590,[6]11.2421,[7]10.1421,[8]10.9132,[9]11.2296,[10]11.2536,[11]11.4534,[12]11.1763,[13]11.6045,[14]11.6069,[15]11.6725,[16]11.5400,[17]11.3480,[18]11.5220,[19]11.7094,[20]12.0353,[21]12.4295,[22]12.7457,[23]13.0071,[24]13.1113,[25]13.2680,[26]13.7432,[27]14.1508,[28]14.2243,[29]14.0067,[30]13.9337,[31]14.1968,[32]13.8061,
+0.44.914.591 I Final estimate: PPL = 13.8061 +/- 0.46447
+

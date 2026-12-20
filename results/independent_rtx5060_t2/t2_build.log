@@ -1,0 +1,73 @@
+<frozen runpy>:130: RuntimeWarning: 'submoe.gguf_tensor_splicer' found in sys.modules after import of package 'submoe', but prior to execution of 'submoe.gguf_tensor_splicer'; this may result in unpredictable behaviour
+{
+  "base_gguf": "Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf",
+  "donor_gguf": "Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf",
+  "total_tensors": 911,
+  "upgraded_tensors": 25,
+  "estimated_file_gb": 15.123,
+  "moe_bytes_gb": 12.268,
+  "moe_stored_bpw": 2.973,
+  "upgraded_preview": [
+    {
+      "name": "blk.4.ffn_gate_exps.weight",
+      "from": "iq1_s",
+      "to": "iq4_xs",
+      "delta_mb": 90.18
+    },
+    {
+      "name": "blk.5.ffn_gate_exps.weight",
+      "from": "iq1_s",
+      "to": "iq4_xs",
+      "delta_mb": 90.18
+    },
+    {
+      "name": "blk.18.ffn_gate_exps.weight",
+      "from": "iq1_m",
+      "to": "iq4_xs",
+      "delta_mb": 83.89
+    },
+    {
+      "name": "blk.22.ffn_gate_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.22.ffn_up_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.23.ffn_gate_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.23.ffn_up_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.24.ffn_gate_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.24.ffn_up_exps.weight",
+      "from": "iq2_xxs",
+      "to": "iq4_xs",
+      "delta_mb": 73.4
+    },
+    {
+      "name": "blk.26.ffn_gate_exps.weight",
+      "from": "iq2_xs",
+      "to": "iq4_xs",
+      "delta_mb": 65.01
+    }
+  ]
+}
+Verified standard GGUF written: ../models/gsq/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf (15.123 GB)
