@@ -1,0 +1,148 @@
+{
+  "gpu": "NVIDIA H200",
+  "references": {
+    "bf16": {
+      "en_24k": 8.484,
+      "python_16k": 2.156,
+      "thai_wiki_16k": 17.032
+    },
+    "dense_q4_k_s_a100": {
+      "en_24k": 8.538,
+      "python_16k": 2.157,
+      "thai_wiki_16k": 17.267
+    },
+    "v26_t_skip_cuda": {
+      "en_24k": 8.623,
+      "python_16k": 2.165,
+      "thai_wiki_16k": 17.52
+    },
+    "v26_t2_0skip_cuda": {
+      "en_24k": 8.708,
+      "python_16k": 2.164,
+      "thai_wiki_16k": 17.567
+    },
+    "dense_iq2_s": {
+      "en_24k": 8.793,
+      "python_16k": 2.167,
+      "thai_wiki_16k": 18.108
+    }
+  },
+  "variants": [
+    {
+      "id": "V3-A0_Pure_NoCoComp",
+      "stored_bpw": 3.0,
+      "ppl_0skip": {
+        "en_24k": 9.379,
+        "python_16k": 2.271,
+        "thai_wiki_16k": 23.804
+      },
+      "dual_skip_c35": {
+        "actual_skip_pct": 28.42,
+        "eff_bpw": 2.53,
+        "ppl_57k": {
+          "en_24k": 9.454,
+          "python_16k": 2.283,
+          "thai_wiki_16k": 23.865
+        }
+      },
+      "dual_skip_c45": {
+        "actual_skip_pct": 36.3,
+        "eff_bpw": 2.4,
+        "ppl_57k": {
+          "en_24k": 9.565,
+          "python_16k": 2.281,
+          "thai_wiki_16k": 24.1
+        }
+      },
+      "generations_c45": {}
+    },
+    {
+      "id": "V3-A1_Pure_SkipAwareCoComp",
+      "stored_bpw": 3.0,
+      "ppl_0skip": {
+        "en_24k": 9.512,
+        "python_16k": 2.284,
+        "thai_wiki_16k": 25.247
+      },
+      "dual_skip_c35": {
+        "actual_skip_pct": 28.49,
+        "eff_bpw": 2.53,
+        "ppl_57k": {
+          "en_24k": 9.545,
+          "python_16k": 2.291,
+          "thai_wiki_16k": 25.161
+        }
+      },
+      "dual_skip_c45": {
+        "actual_skip_pct": 36.37,
+        "eff_bpw": 2.39,
+        "ppl_57k": {
+          "en_24k": 9.618,
+          "python_16k": 2.303,
+          "thai_wiki_16k": 25.355
+        }
+      },
+      "generations_c45": {
+        "en": " each token is routed to only a subset of experts, so the active parameters per forward pass are far smaller than the total model size.\nMixture-of-Experts reduces compute per token because each token is routed to only a ",
+        "th": " โมเดล AI ที่ทำงานเฉพาะ Expert ที่เกี่ยวข้อง (Sparse) และ Training ที่ต้องกระจายข้อมูลไปหลาย Expert (Distributed)\n\nMixture-of-Experts (MoE) ประหยัดเวลาคำนวณได้เพราะโมเดลทำงานเฉพาะ Expert ที่เกี่ยวข้อง (Sparse) — ในแต่ละ ",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n <= 3:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n    i = 5\n"
+      }
+    },
+    {
+      "id": "V3-B0_T2Hybrid_ColWdown_NoCoComp",
+      "stored_bpw": 3.12,
+      "ppl_0skip": {
+        "en_24k": 8.783,
+        "python_16k": 2.187,
+        "thai_wiki_16k": 20.85
+      },
+      "dual_skip_mild": {
+        "actual_skip_pct": 22.25,
+        "ppl_57k": {
+          "en_24k": 8.764,
+          "python_16k": 2.194,
+          "thai_wiki_16k": 20.887
+        }
+      },
+      "dual_skip_agg": {
+        "actual_skip_pct": 35.32,
+        "ppl_57k": {
+          "en_24k": 8.87,
+          "python_16k": 2.206,
+          "thai_wiki_16k": 21.204
+        }
+      },
+      "generations": {}
+    },
+    {
+      "id": "V3-B1_T2Hybrid_Hot128Col_CoComp",
+      "stored_bpw": 3.12,
+      "ppl_0skip": {
+        "en_24k": 8.828,
+        "python_16k": 2.19,
+        "thai_wiki_16k": 21.848
+      },
+      "dual_skip_mild": {
+        "actual_skip_pct": 26.7,
+        "ppl_57k": {
+          "en_24k": 8.838,
+          "python_16k": 2.201,
+          "thai_wiki_16k": 21.73
+        }
+      },
+      "dual_skip_agg": {
+        "actual_skip_pct": 34.35,
+        "ppl_57k": {
+          "en_24k": 8.912,
+          "python_16k": 2.211,
+          "thai_wiki_16k": 21.791
+        }
+      },
+      "generations": {
+        "en": " each token is routed to only a subset of experts, so only those experts process it.\n\nMixture-of-Experts reduces compute per token because a gating network routes each token to only a small subset of experts, activating ",
+        "th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะโมเดลถูกแบ่งออกเป็น \"ผู้เชี่ยวชาญ\" หลายตัว แต่จะถูกเรียกใช้งานเฉพาะบางตัวที่ตรงกับงานนั้นๆ เท่านั้น (Sparsity) ทำให้ mỗiครั้งที่คำนวณใช้เพียงส่วนน้อยของพารามิเตอร์ทั้งห",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5"
+      }
+    }
+  ]
+}

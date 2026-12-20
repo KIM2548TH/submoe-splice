@@ -323,6 +323,38 @@ All numbers in this section are **100% real measured end-to-end executions** (ze
 
 ---
 
+### 10. Future Architecture Blueprint & Controlled Negative Result: Column-Major `W_down` Dual-Skip ([Exp 17 CPU](experiments/17_v3_dualskip_cpu_gate.cpp), [Exp 17 GPU](experiments/17_v3_dualskip_gpu_gate.py), [Exp 18 H200](experiments/18_v3_cocompensated_dualskip_quality_gate.py))
+
+Because GGUF stores `ffn_down_exps` row-major along `ne[0] = d_ff = 512` (two 256-element super-blocks), `T_SKIP` can skip `W_up` but must still read `W_down` dense. We tested a **two-stage Go/No-Go gate** to see whether storing `W_down` **Column-Major** (enabling simultaneous **`W_up + W_down` Dual-Skip**) works in both hardware speed and post-hoc quantization quality:
+
+#### A. Speed Gate (`Exp 17`, PASS — Real AVX2+FMA CPU DDR5 + Real CUDA Active-Index Compaction on L4, `cos = 1.0000000`)
+
+| Target Hardware & Regime | `Dense Q4` | `Dense Q2` Row | `v2.6 W_up-Only (35%)` | **`v3.0 Dual-Skip Col-Major (35%)`** | **`v3.0 Dual-Skip (45%)`** | Speedup (`v3 35%` vs Q4 / Q2 / Wup) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **CPU DDR5 (`B=1`, Ryzen 5 6600H, 40L × Top-8)** | `16.31 ms` (`566 MB`) | `19.26 ms` (`315 MB`) | `17.27 ms` (`278 MB`) | **`14.92 ms`** (**`241 MB`, `-23.3%` vs Q2**) | **`14.18 ms`** (`220 MB`, `-30%`) | **`1.09×` / `1.29×` / `1.16×`** |
+| **GPU CUDA L4 (`B=1`, 1L, 64-blk Split-N)** | `43.81 µs` | `43.64 µs` | **`41.50 µs`** | `51.57 µs` *(~8 µs `memset`)* | `47.73 µs` | `0.85×` / `0.85×` / `0.80×` |
+| **GPU CUDA L4 (`B=4`, MTP / Prefill / Serving)** | `227.27 µs` | `213.40 µs` | `188.90 µs` | **`142.14 µs`** | **`127.69 µs`** | **`1.60×` / `1.50×` / `1.33×`** |
+| **GPU CUDA L4 (`B=8`)** | `582.52 µs` | `534.70 µs` | `435.94 µs` | **`340.17 µs`** | **`299.59 µs`** | **`1.71×` / `1.57×` / `1.28×`** |
+| **GPU CUDA L4 (`B=16`)** | `1,268.28 µs` | `1,057.90 µs` | `960.02 µs` | **`709.54 µs`** | **`652.13 µs`** | **`1.79×` / `1.49×` / `1.35×`** |
+| **GPU CUDA L4 (`B=32`)** | `2,864.23 µs` | `2,017.11 µs` | `1,821.95 µs` | **`1,491.29 µs`** | **`1,353.92 µs`** | **`1.92×` / `1.35×` / `1.22×`** |
+
+#### B. Quality Gate (`Exp 18`, H200 57K PPL — Honest `NO-GO` for Fast Post-Hoc Re-Quantization)
+
+| Variant (`57,344` Real Held-Out PPL Tokens, H200) | Stored (`Eff`) bpw | Dual-Skip? | EN 24K ↓ | Python 16K ↓ | Thai Wiki 16K ↓ | Qualitative Note |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **★ `v2.6 SubMoE-T_SKIP` (Zero-Requantize Winner)** | **`2.97 (2.76)`** | `W_up` only | **`8.623`** | **`2.165`** | **`17.520`** | Clean EN / Thai / Code |
+| `Dense GSQ-RCO-IQ2_S` *(Official 2-bit)* | `2.50` | No | `8.793` | `2.167` | `18.108` | Clean EN / Thai / Code |
+| `V3-B0` (`T2` Gate/Up + Post-Hoc Col `W_down` Hot128-Q4+NF2) | `3.12 (~2.65)` | **Yes (`22.3%`)** | **`8.764`** | `2.194` | `20.887` *(+3.4!)* | EN beats `IQ2_S`, Thai degrades |
+| `V3-B1` (`V3-B0` + EN Ridge Co-Comp) | `3.12 (~2.45)` | **Yes (`34.4%`)** | `8.912` | `2.211` | `21.791` *(+4.3!)* | Vietnamese token leak (`mỗi`) in Thai |
+| `V3-A0` (Self-Contained Post-Hoc Hot128-Q4+Cold384-NF2) | `3.00 (2.40)` | **Yes (`36.3%`)** | `9.565` | `2.281` | `24.100` *(+6.6!)* | Far behind gradient-trained `GSQ-RCO` |
+| `V3-A1` (`V3-A0` + EN Ridge Co-Comp) | `3.00 (2.39)` | **Yes (`36.4%`)** | `9.618` | `2.303` | `25.355` *(+7.8!)* | Repetitive EN/Thai output |
+
+> **Takeaway (Why `v2.6` Zero-Requantize Wins Today & Blueprint for Next-Gen Quantizers):**
+> 1. **Post-hoc re-quantization cannot replace multi-hour multilingual gradient quantization (`GSQ-RCO`):** Even replacing *only* `W_down` with post-hoc Hot-128 Q4 + Cold-384 NF2-ALS (`V3-B0`) degrades Thai PPL by `+3.37` (`17.52 → 20.89`), and EN-only ridge co-compensation overfits 256-expert MoEs (`~384` tokens/expert `< d_ff = 512`), triggering cross-lingual leakage. This empirically vindicates **`v2.6`'s zero-requantize design (`SubMoE-T2` + `SubMoE-T_SKIP`)**.
+> 2. **Clear architectural directive for future quantizers (`GSQ` / `DartMoQP` / `llama.cpp`):** `Exp 17` proves that **if gradient-based quantizers train and store `W_down` natively in Column-Major layout from day one**, Active-Index Compaction Dual-Skip unlocks **`1.29×–1.36×` CPU 4 GB offload speedups (`-23%` to `-30%` DDR5 reads, beating `Q4_0`)** and **`1.60×–1.92×` GPU speedups at `B >= 4`** with zero warp divergence.
+
+---
+
 ## Related Work & Narrowed Novelty Positioning
 
 Several prior works explore individual components of efficient MoE inference; **SubMoE-Splice** is explicitly positioned around the combined mechanism of **training-free, zero-requantize intra-expert GGUF row-splicing coupled with hot-protected cold-only dynamic gate-skip**:

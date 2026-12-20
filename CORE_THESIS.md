@@ -66,3 +66,10 @@ Any speedups added after `v1.0` are modular **Phase-2 System Extensions** (`v2.0
      - **Strict `<= 4 GB` VRAM @ 128K (`-ncmoe 40 -ctk q4_0 -ctv q4_0 -c 131072`):** `SubMoE-T2.gguf` uses **exactly `2,411 MiB` total CUDA0 VRAM** (`-641 MiB` vs `Q4_K_S` `3,053 MiB`), delivering **`315.84 tok/s` prefill (`+54.9%` vs `Q4_K_S`)** and `24.5–25.5 tok/s` end-to-end decode.
 3. **Practical Recommendation:** Deploy **`SubMoE-T2.gguf`** (`submoe-splice-gguf --tensor-list configs/qwen4_t2_25tensors.json`) directly in stock `llama.cpp` / Ollama / LM Studio today; use **`SubMoE-T_SKIP`** (`submoe_gguf_cuda.tensor_splice_moe_forward`) for fused CUDA gate-skipping.
 4. **Robustness Verified (`Exp 15` Part B & C):** Cross-domain calibration (`EN` vs `Python` vs `Thai`) shifts 57K PPL by `<0.6%`; `Energy` vs `Energy × ||W_down||₂` agrees at `0.9606` Jaccard with virtually identical PPL.
+
+---
+
+## 6. `v2.7` Column-Major `W_down` Dual-Skip Go/No-Go Gate (`Exp 17 + Exp 18`)
+
+- **Speed Gate (`Exp 17`, PASS):** Simultaneous `W_up + W_down` Column-Major Dual-Skip achieves **`1.29×–1.36×` vs `Q2_0` and `1.09×–1.15×` vs `Q4_0`** on real CPU DDR5 (Ryzen 5 6600H, `-23.3%` to `-30.0%` RAM reads vs Q2, `-57.4%` to `-61.1%` vs Q4) and **`1.60×–1.92×` vs `Q4`** on L4 GPU CUDA (`B=4..32`, Active-Index Compaction, `cos = 1.0000000`).
+- **Quality Gate (`Exp 18`, NO-GO for Post-Hoc Re-Quantization):** Fast post-hoc 2-bit re-quantization of Column-Major `W_down` (`NF2-ALS` + Hot-128 Q4, with or without EN ridge co-compensation) degrades Thai PPL from `17.520` (`v2.6 T_SKIP`) to `20.89–25.36`. **Verdict:** Keep `v2.6` Zero-Requantize (`SubMoE-T2` + `SubMoE-T_SKIP`) as the deployment champion today, and publish `Exp 17–18` as a clear architectural blueprint for future gradient-trained Column-Major `W_down` quantizers.

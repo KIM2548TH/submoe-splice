@@ -1,0 +1,78 @@
+{
+  "gpu": "NVIDIA L4",
+  "cos_exact": 1.0,
+  "results": [
+    {
+      "batch": 1,
+      "q4_us": 43.81,
+      "q2_row_us": 43.64,
+      "wup_skip_35_us": 41.5,
+      "v3_dualskip_0_us": 65.93,
+      "v3_dualskip_22_us": 57.07,
+      "v3_dualskip_35_us": 51.57,
+      "v3_dualskip_45_us": 47.73,
+      "v3_35_vs_q4": 0.85,
+      "v3_35_vs_q2": 0.85
+    },
+    {
+      "batch": 2,
+      "q4_us": 83.11,
+      "q2_row_us": 78.15,
+      "wup_skip_35_us": 73.02,
+      "v3_dualskip_0_us": 108.84,
+      "v3_dualskip_22_us": 92.69,
+      "v3_dualskip_35_us": 84.21,
+      "v3_dualskip_45_us": 76.64,
+      "v3_35_vs_q4": 0.99,
+      "v3_35_vs_q2": 0.93
+    },
+    {
+      "batch": 4,
+      "q4_us": 227.27,
+      "q2_row_us": 213.4,
+      "wup_skip_35_us": 188.9,
+      "v3_dualskip_0_us": 192.31,
+      "v3_dualskip_22_us": 159.22,
+      "v3_dualskip_35_us": 142.14,
+      "v3_dualskip_45_us": 127.69,
+      "v3_35_vs_q4": 1.6,
+      "v3_35_vs_q2": 1.5
+    },
+    {
+      "batch": 8,
+      "q4_us": 582.52,
+      "q2_row_us": 534.7,
+      "wup_skip_35_us": 435.94,
+      "v3_dualskip_0_us": 452.68,
+      "v3_dualskip_22_us": 389.86,
+      "v3_dualskip_35_us": 340.17,
+      "v3_dualskip_45_us": 299.59,
+      "v3_35_vs_q4": 1.71,
+      "v3_35_vs_q2": 1.57
+    },
+    {
+      "batch": 16,
+      "q4_us": 1268.28,
+      "q2_row_us": 1057.9,
+      "wup_skip_35_us": 960.02,
+      "v3_dualskip_0_us": 1003.83,
+      "v3_dualskip_22_us": 849.07,
+      "v3_dualskip_35_us": 709.54,
+      "v3_dualskip_45_us": 652.13,
+      "v3_35_vs_q4": 1.79,
+      "v3_35_vs_q2": 1.49
+    },
+    {
+      "batch": 32,
+      "q4_us": 2864.23,
+      "q2_row_us": 2017.11,
+      "wup_skip_35_us": 1821.95,
+      "v3_dualskip_0_us": 1825.09,
+      "v3_dualskip_22_us": 1578.88,
+      "v3_dualskip_35_us": 1491.29,
+      "v3_dualskip_45_us": 1353.92,
+      "v3_35_vs_q4": 1.92,
+      "v3_35_vs_q2": 1.35
+    }
+  ]
+}
