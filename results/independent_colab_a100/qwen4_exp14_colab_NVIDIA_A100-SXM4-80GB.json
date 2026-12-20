@@ -1,0 +1,74 @@
+{
+  "gpu": "NVIDIA A100-SXM4-80GB",
+  "elapsed_sec": 445.6,
+  "calibration_source": "On-GGUF self-calibration directly on Dense GSQ-RCO-IQ2_S (zero 70 GB BF16 model loaded)",
+  "verification_vs_libggml": [
+    {"layer": 0, "hot_ggml_type": 10, "cold_ggml_type": 29, "down_ggml_type": 17, "dense_cos_sim": 0.999957, "dense_rel_l2": 0.00926, "spliced_cos_sim": 0.999955, "spliced_rel_l2": 0.00949},
+    {"layer": 5, "hot_ggml_type": 23, "cold_ggml_type": 19, "down_ggml_type": 16, "dense_cos_sim": 0.999945, "dense_rel_l2": 0.01054, "spliced_cos_sim": 0.999947, "spliced_rel_l2": 0.01025},
+    {"layer": 10, "hot_ggml_type": 12, "cold_ggml_type": 17, "down_ggml_type": 21, "dense_cos_sim": 0.999952, "dense_rel_l2": 0.0098, "spliced_cos_sim": 0.999947, "spliced_rel_l2": 0.01032},
+    {"layer": 20, "hot_ggml_type": 12, "cold_ggml_type": 21, "down_ggml_type": 21, "dense_cos_sim": 0.999947, "dense_rel_l2": 0.01029, "spliced_cos_sim": 0.999945, "spliced_rel_l2": 0.0105},
+    {"layer": 35, "hot_ggml_type": 23, "cold_ggml_type": 22, "down_ggml_type": 21, "dense_cos_sim": 0.99995, "dense_rel_l2": 0.00999, "spliced_cos_sim": 0.999944, "spliced_rel_l2": 0.0106}
+  ],
+  "single_path_models": {
+    "dense_iq2_s": {
+      "name": "Dense GSQ-RCO-IQ2_S (Real GGUF CUDA)",
+      "vram_gb": 15.99, "stored_bpw": 2.5, "eff_bpw": 2.5,
+      "moe_40l_ms_b1": 4.218,
+      "full_model_decode_tps_en": 6.01, "full_model_decode_tps_th": 5.99,
+      "ppl_57k": {"en_24k": 8.793, "python_16k": 2.167, "thai_wiki_16k": 18.108},
+      "sample_en": "\nMixture-of-Experts (MoE) reduces FLOPs per token by activating only a subset of expert networks for each token, rather than processing all experts. This selective activation means that only a fraction of the total param",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะใช้หลักการ \"Sparse Activation\" หรือการเรียกใช้งานเฉพาะส่วนที่จำเป็นเท่านั้น โดยโมเดลจะถูกแบ่งเป็นหลาย ๆ โมเดลย่อย (Experts) และจะมีตัวกรอง (Router) ทำหน้าที่เลือกเฉพาะ "
+    },
+    "ours_row_splice_0skip": {
+      "name": "OURS Row-Splice Only (0% Skip, Real GGUF CUDA)",
+      "vram_gb": 17.3, "stored_bpw": 2.88, "eff_bpw": 2.88,
+      "moe_40l_ms_b1": 4.289,
+      "full_model_decode_tps_en": 5.97, "full_model_decode_tps_th": 6.06,
+      "ppl_57k": {"en_24k": 8.742, "python_16k": 2.168, "thai_wiki_16k": 17.614},
+      "sample_en": "\nA Mixture-of-Experts (MoE) model reduces FLOPs per token by activating only a subset of its expert networks for each token, rather than all experts. This selective activation means that the computational cost per token ",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะระบบจะเลือกใช้งานเฉพาะ \"ผู้เชี่ยวชาญ\" (Expert) บางส่วนที่ตรงกับงานนั้นๆ เท่านั้น ไม่จำเป็นต้องเรียกใช้โมเดลทั้งหมดพร้อมกัน ทำให้จำนวนพารามิเตอร์ที่ถูกประมวลผลต่อหนึ่งคำ"
+    },
+    "ours_a3_gate_skip": {
+      "name": "OURS A3 (Row-Splice + Hot-Prot Gate-Skip, Real GGUF CUDA)",
+      "vram_gb": 17.3, "stored_bpw": 2.88, "eff_bpw": 2.63,
+      "actual_sparsity_pct": 32.34,
+      "moe_40l_ms_b1": 4.381,
+      "full_model_decode_tps_en": 6.06, "full_model_decode_tps_th": 6.03,
+      "ppl_57k": {"en_24k": 8.88, "python_16k": 2.187, "thai_wiki_16k": 17.725},
+      "sample_en": "\nMixture-of-Experts (MoE) reduces FLOPs per token by activating only a subset of expert networks for each token, rather than processing all experts. This selective activation means that while the model has more total par",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะใช้หลักการ \"ความเชี่ยวชาญเฉพาะทาง\" (Specialization) โดยไม่จำเป็นต้องให้โมเดลทั้งหมดประมวลผลข้อมูลทุกส่วน \n\nในทางปฏิบัติ โมเดล MoE จะถูกแบ่งออกเป็นหลายส่วน (Experts) และ"
+    },
+    "dense_q4_k_s": {
+      "name": "Dense GSQ-RCO-Q4_K_S (Real GGUF CUDA)",
+      "vram_gb": 22.6, "stored_bpw": 4.33, "eff_bpw": 4.33,
+      "moe_40l_ms_b1": 4.144,
+      "full_model_decode_tps_en": 5.93, "full_model_decode_tps_th": 5.99,
+      "ppl_57k": {"en_24k": 8.538, "python_16k": 2.157, "thai_wiki_16k": 17.267},
+      "ppl_chunk_len": 512,
+      "sample_en": "\nMixture-of-Experts (MoE) reduces FLOPs per token by activating only a subset of the model's parameters (the \"experts\") for each input token, rather than using the entire network. This selective activation means that onl",
+      "sample_th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะใช้หลักการ \"ทำงานเฉพาะคนทำงาน\" (Sparse Activation) โดยแทนที่จะใช้โมเดลทั้งหมดประมวลผลข้อมูลทุกชิ้น (Dense) มันจะเพิ่มจำนวน \"ผู้เชี่ยวชาญ\" (Experts) เข้ามา แต่จะเลือกเรี"
+    }
+  },
+  "batch_size_sweep_l10": [
+    {"batch_size": 1, "a3_us_per_layer": 51.4, "sp0_us_per_layer": 51.1, "q4_us_per_layer": 48.4, "iq2_us_per_layer": 47.8, "a3_vs_q4_speedup": 0.942, "a3_vs_sp0_speedup": 0.994, "a3_toks_per_s_40l_moe": 486.6, "indiv_cold_active_pct": 53.55, "grouped_expert_union_cold_active_pct": 53.55, "avg_tokens_per_hit_expert": 1.0},
+    {"batch_size": 2, "a3_us_per_layer": 52.2, "sp0_us_per_layer": 54.5, "q4_us_per_layer": 47.8, "iq2_us_per_layer": 55.7, "a3_vs_q4_speedup": 0.917, "a3_vs_sp0_speedup": 1.045, "a3_toks_per_s_40l_moe": 958.7, "indiv_cold_active_pct": 52.79, "grouped_expert_union_cold_active_pct": 58.73, "avg_tokens_per_hit_expert": 1.37},
+    {"batch_size": 4, "a3_us_per_layer": 89.1, "sp0_us_per_layer": 94.4, "q4_us_per_layer": 82.1, "iq2_us_per_layer": 92.7, "a3_vs_q4_speedup": 0.922, "a3_vs_sp0_speedup": 1.059, "a3_toks_per_s_40l_moe": 1122.5, "indiv_cold_active_pct": 52.5, "grouped_expert_union_cold_active_pct": 62.76, "avg_tokens_per_hit_expert": 1.8},
+    {"batch_size": 8, "a3_us_per_layer": 163.5, "sp0_us_per_layer": 171.3, "q4_us_per_layer": 143.7, "iq2_us_per_layer": 169.0, "a3_vs_q4_speedup": 0.879, "a3_vs_sp0_speedup": 1.048, "a3_toks_per_s_40l_moe": 1223.4, "indiv_cold_active_pct": 51.0, "grouped_expert_union_cold_active_pct": 67.69, "avg_tokens_per_hit_expert": 2.69},
+    {"batch_size": 16, "a3_us_per_layer": 304.2, "sp0_us_per_layer": 318.7, "q4_us_per_layer": 260.7, "iq2_us_per_layer": 316.2, "a3_vs_q4_speedup": 0.857, "a3_vs_sp0_speedup": 1.048, "a3_toks_per_s_40l_moe": 1315.0, "indiv_cold_active_pct": 51.16, "grouped_expert_union_cold_active_pct": 69.88, "avg_tokens_per_hit_expert": 3.6},
+    {"batch_size": 32, "a3_us_per_layer": 580.3, "sp0_us_per_layer": 609.0, "q4_us_per_layer": 490.2, "iq2_us_per_layer": 606.1, "a3_vs_q4_speedup": 0.845, "a3_vs_sp0_speedup": 1.05, "a3_toks_per_s_40l_moe": 1378.7, "indiv_cold_active_pct": 51.31, "grouped_expert_union_cold_active_pct": 72.84, "avg_tokens_per_hit_expert": 5.11}
+  ],
+  "real_byte_4gb_124k_offload": {
+    "measured_pcie_h2d_gbps": 12.18,
+    "a3_l10_expert_bytes": 1235968,
+    "q4_l10_expert_bytes": 1769472,
+    "a3_pcie_mb_per_tok_4gb_124k": 111.5,
+    "q4_pcie_mb_per_tok_4gb_124k": 212.3,
+    "pcie_traffic_reduction_pct": 47.5,
+    "a3_real_cuda_40l_moe_ms": 4.381,
+    "q4_real_cuda_40l_moe_ms": 4.144,
+    "a3_4gb_sync_tok_s": 61.97,
+    "a3_4gb_async_tok_s": 85.06,
+    "q4_4gb_sync_tok_s": 41.36,
+    "q4_4gb_async_tok_s": 49.92
+  }
+}
