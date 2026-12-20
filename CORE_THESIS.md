@@ -1,6 +1,6 @@
-# SubMoE-Splice — Core Research Thesis & Locked Milestone (`v1.0-core-milestone`)
+# SubMoE-Splice — Core Research Thesis & Evolution Log (`v1.0` → `v2.6`)
 
-> **Rule for all future engineering extensions (`v2+`):** Every optimization built after `v1.0` must stack cleanly *on top of* these three locked core contributions without diluting, replacing, or compromising the headline scientific claim.
+> **Status (`v2.6`):** Sections 1–4 preserve our original `v1.0-core-milestone` archive (`A3` row-splicing + Triton proxy). **Section 5 below is our current, empirically updated `v2.6` headline verdict** after independent Colab A100 reproduction (`PR #1`) and true end-to-end `llama.cpp b13526` + zero-permutation `T_SKIP` validation (`Exp 15–16`): **`SubMoE-T2` (`~3-bit` / `15.12 GB` drop-in `.gguf`, `Q2_K_XL`–`Q3_K_XXS` size tier) + `SubMoE-T_SKIP` (`2.76 eff bpw` read) strictly dominates `A3` on Hessian-compensated `GSQ-RCO` checkpoints.**
 
 ---
 
