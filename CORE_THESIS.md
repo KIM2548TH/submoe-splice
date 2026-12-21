@@ -69,7 +69,11 @@ Any speedups added after `v1.0` are modular **Phase-2 System Extensions** (`v2.0
 
 ---
 
-## 6. `v2.7` Column-Major `W_down` Dual-Skip Go/No-Go Gate (`Exp 17 + Exp 18`)
+## 6. `v2.7–v2.8` Column-Major `W_down` Dual-Skip Gate (`Exp 17–19`)
 
 - **Speed Gate (`Exp 17`, PASS):** Simultaneous `W_up + W_down` Column-Major Dual-Skip achieves **`1.29×–1.36×` vs `Q2_0` and `1.09×–1.15×` vs `Q4_0`** on real CPU DDR5 (Ryzen 5 6600H, `-23.3%` to `-30.0%` RAM reads vs Q2, `-57.4%` to `-61.1%` vs Q4) and **`1.60×–1.92×` vs `Q4`** on L4 GPU CUDA (`B=4..32`, Active-Index Compaction, `cos = 1.0000000`).
-- **Quality Gate (`Exp 18`, NO-GO for Post-Hoc Re-Quantization):** Fast post-hoc 2-bit re-quantization of Column-Major `W_down` (`NF2-ALS` + Hot-128 Q4, with or without EN ridge co-compensation) degrades Thai PPL from `17.520` (`v2.6 T_SKIP`) to `20.89–25.36`. **Verdict:** Keep `v2.6` Zero-Requantize (`SubMoE-T2` + `SubMoE-T_SKIP`) as the deployment champion today, and publish `Exp 17–18` as a clear architectural blueprint for future gradient-trained Column-Major `W_down` quantizers.
+- **2-bit Quality Gate (`Exp 18`, NO-GO):** Fast post-hoc 2-bit re-quantization of Column-Major `W_down` (`NF2-ALS` + Hot-128 Q4, with or without EN ridge co-compensation) degrades Thai PPL from `17.520` (`v2.6 T_SKIP`) to `20.89–25.36` (confirming 2-bit Column-Major requires gradient training).
+- **3-bit `NF3-ALS` Quality Gate (`Exp 19`, 0-Training Conditional GO):** Stepping Column-Major `W_down` to 3-bit Group-32 Lloyd-Max `NF3-ALS` (`3.50 bpw`, 4.3s across all 40 layers, zero gradient training) eliminates Exp 18's Thai collapse and Vietnamese leakage completely:
+  - **`V3-3B-IQ2` (`2.83` stored / `2.12 eff bpw` @ 35.4% Dual-Skip, `-15.2%` vs `IQ2_S`):** `EN 8.909 / Py 2.186 / Thai 18.713` (`0%→35.4%` Dual-Skip adds only `+0.032` Thai).
+  - **`V3-3B-T2` (`3.31` stored / `2.52 eff bpw` @ 35.2% Dual-Skip):** `EN 8.773` (beats `IQ2_S` `8.793`) / `Py 2.193` / `Thai 18.262`; at `22.2%` skip (`2.81 eff bpw`), Dual-Skip improves both EN (`8.697→8.677`) and Thai (`18.209→18.173`).
+  - **`V3-3B-Hot128` (`3.39` stored / `2.63 eff bpw` @ 34.2% Dual-Skip):** `Thai 17.915` (beats `IQ2_S` `18.108` with zero training!) and fluent native Thai/EN/Code generation.
