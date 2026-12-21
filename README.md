@@ -361,6 +361,21 @@ We packed `NF3-ALS` into exact **14 bytes / 32 weights (`3.500 bpw` = 2B FP16 sc
 > 2. **Single-Stream `B = 1` Latency — `v2.6 SubMoE-T_SKIP` Still Wins:** On L4 `B = 1` (`41.62` vs `61–71 µs`) and on fast DDR5-4800 AVX2 CPUs (`14.50` vs `16.00–16.41 ms`, where `Q4_0` `vpmaddubsw` hits `38.9 GB/s` while 3-bit `NF3` LUT unpack caps at `~16.3 GB/s` without AVX-512), **`v2.6 SubMoE-T_SKIP` (`EN 8.623 / Thai 17.520`) remains the #1 single-user `B=1` champion**, while `V3-3B-IQ2`'s `-52.7%` / `-14.8%` memory-read reduction (`268 MB/tok`) pays off immediately on **GPU `B >= 4`** and **lower-bandwidth RAM/PCIe buses (`<= 20 GB/s`)**.
 > 3. **Future Direction (`Exp 17` 2-bit ceiling):** Training `GSQ-RCO`/`DartMoQP` natively with 2-bit Column-Major `W_down` combines `Exp 17`'s peak speed (`1.60×–1.92×` GPU, `14.18–14.92 ms` CPU) with `GSQ-RCO` quality.
 
+#### C. TRUE Single-Path End-to-End Verification (`Exp 21`, Real 40-Layer `Qwen4-35B-A3B` on L4 — [`21_v3_single_path_e2e_nf3_l4.py`](experiments/21_v3_single_path_e2e_nf3_l4.py), [`qwen4_exp21_single_path_e2e_nf3_l4.json`](results/qwen4_exp21_single_path_e2e_nf3_l4.json))
+
+To eliminate *any* gap between quality evaluation and kernel speed benchmarking, we integrated `dualskip_nf3_gguf_forward` directly into [`submoe_gguf_cuda`](src/submoe/cuda_gguf_kernel.py) (real `ggml-cuda/vecdotq.cuh` DP4A for `GSQ-RCO-IQ2_S` `W_gate/W_up` + bit-packed 3-bit Group-32 `NF3-ALS` `__shfl_sync` Column-Major `W_down`, zero `quantize_q8_1(z)`) and ran **all 40 layers of real `Qwen4-35B-A3B` live on NVIDIA L4** (`10,460 MiB` MoE VRAM / `15,849 MiB` total incl. BF16 backbone; quantized & packed in `40.2s`; **`cos = 0.999785`** vs `libggml-base.so` + FP32 reference):
+
+| Metric (Same Single-Path Live Engine on L4) | `Real Q4_K_S` (`vecdotq`) | `Real IQ2_S` (`vecdotq`) | `Real W_up-Only IQ2` (35%) | **🆕 `v3.0 NF3` 21.7% (`2.40b`)** | **🆕 `v3.0 NF3` 34.5% (`2.14b`)** | `34.5%` vs `Q4_K_S / IQ2_S / W_up` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **57K Held-Out PPL (EN / Py / Thai) ↓** | `8.538 / 2.157 / 17.267` | `8.793 / 2.167 / 18.108` | — | **`8.785`** `/ 2.183 / 18.501` | `8.841 / 2.196 / 18.563` | **21.7% beats `IQ2_S` EN @ `-4%` RAM!** |
+| **L10 Real-GGUF `B = 1` Latency** | `47.3 µs` | `47.3 µs` | `48.4 µs` | `71.0 µs` *(40L: `4.76 ms`)* | `64.5 µs` *(40L: `4.19 ms`)* | `0.73× / 0.73× / 0.75×` |
+| **L10 Real-GGUF `B = 4` Latency** | **`96.2 µs`** | `120.1 µs` | `115.5 µs` | `139.6 µs` | `126.4 µs` | `0.76× / 0.95× / 0.91×` |
+| **L10 Real-GGUF `B = 8` Latency** | `215.7 µs` | `313.2 µs` | `294.1 µs` | `264.6 µs` | **`234.7 µs`** | `0.92×` / **`1.33×` / `1.25×`** |
+| **L10 Real-GGUF `B = 16` Latency** | `500.8 µs` | `673.0 µs` | `574.4 µs` | `506.9 µs` | **`447.2 µs`** | **`1.12× / 1.50× / 1.28×`** |
+| **L10 Real-GGUF `B = 32` Latency** | `1,073.0 µs` | `1,270.0 µs` | `1,136.3 µs` | `1,088.5 µs` | **`969.8 µs`** | **`1.11× / 1.31× / 1.17×`** |
+
+> **Single-Path E2E Conclusion (`Exp 21`):** Executing **quality and speed through the exact same bit-packed real-GGUF CUDA engine** confirms that `V3-3B-IQ2` (`10.21 GiB` MoE VRAM) beats real `GSQ-RCO-IQ2_S` on EN PPL at `21.7%` Dual-Skip (`8.785` vs `8.793` @ `2.40 eff bpw`), cuts 40L latency by `-27.1%` (`5.75 → 4.19 ms`) at `34.5%` Dual-Skip (`2.14 eff bpw`), and **strictly beats real `Q4_K_S` (`1.11×–1.12×`), real `IQ2_S` (`1.31×–1.50×`), and real `W_up`-Only (`1.17×–1.28×`) at `B = 16–32` (and beats `IQ2_S` by `1.33×` starting at `B = 8`)**! At `B = 1–4`, `v2.6 SubMoE-T_SKIP` remains faster due to `dualskip_nf3`'s per-call `zero_()` + `atomicAdd` overhead.
+
 ---
 
 ## Related Work & Narrowed Novelty Positioning

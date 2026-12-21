@@ -1,0 +1,111 @@
+{
+  "gpu": "NVIDIA L4",
+  "model": "Qwen/Qwen4-35B-A3B (40L x 256E, real GSQ-RCO-IQ2_S Gate/Up + bit-packed 3-bit NF3-ALS Col-Major W_down)",
+  "quant_pack_40l_sec": 40.18,
+  "moe_vram_mib": 10460.0,
+  "total_model_vram_mib": 15849.0,
+  "single_path_correctness_cos": 0.999785,
+  "single_path_quality": {
+    "skip_0": {
+      "actual_skip_pct": 0.0,
+      "eff_bpw": 2.833,
+      "ppl_57k": {
+        "en_24k": 8.805,
+        "python_16k": 2.184,
+        "thai_wiki_16k": 18.47
+      },
+      "generations": {}
+    },
+    "skip_22": {
+      "actual_skip_pct": 21.66,
+      "eff_bpw": 2.4,
+      "ppl_57k": {
+        "en_24k": 8.785,
+        "python_16k": 2.183,
+        "thai_wiki_16k": 18.501
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by routing each token to only a subset of experts (e.g., top-k gating), so only those selected experts perform forward computation while the rest remain inactive. This ",
+        "th": " เพราะโมเดลมีพารามิเตอร์มาก แต่ในการคำนวณจริงจะเลือกใช้งานเฉพาะบางตัวเท่านั้น ทำให้การคำนวณต่อตัวอย่างละ 100% → 10%\n\n**ทำไม Mixture-of-Experts ถึงช่วยประหยัดเวลาคำนวณ?**\n\nเพราะโมเดลมีพารามิเตอร์",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5"
+      }
+    },
+    "skip_35": {
+      "actual_skip_pct": 34.52,
+      "eff_bpw": 2.143,
+      "ppl_57k": {
+        "en_24k": 8.841,
+        "python_16k": 2.196,
+        "thai_wiki_16k": 18.563
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by activating only a subset of experts (e.g., top-k routers) for each token, so the forward pass touches far fewer parameters than a dense model of the same total size.",
+        "th": " เพราะโมเดลถูกแบ่งเป็น \"ผู้เชี่ยวชาญเฉพาะทาง\" ผู้เชี่ยวชาญแต่ละคนจะทำงานเฉพาะกับงานที่ตัวเองถนัดเท่านั้น ไม่จำเป็นต้องประมวลผลทุกส่วน\n\nเพราะโมเดลถูกแบ่งเป็น \"ผู้เชี่ยวชาญเฉพาะทาง\" แต่ละตัวจะทำงานเฉพาะกับงานที่ตัวเองถนัดเ",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n == 2 or n == 3:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n   "
+      }
+    }
+  },
+  "latency_40layer_b1_ms": {
+    "nf3_0": 5.75,
+    "nf3_22": 4.763,
+    "nf3_35": 4.191
+  },
+  "l10_real_gguf_batch_sweep_us": {
+    "B=1": {
+      "dense_q4_k_s_us": 47.34,
+      "dense_iq2_s_us": 47.34,
+      "wup_only_iq2_35_us": 48.42,
+      "v3_nf3_0_us": 80.86,
+      "v3_nf3_22_us": 70.95,
+      "v3_nf3_35_us": 64.51,
+      "speedup_35_vs_q4_k_s": 0.734,
+      "speedup_35_vs_iq2_s": 0.734,
+      "speedup_35_vs_wup35": 0.751
+    },
+    "B=4": {
+      "dense_q4_k_s_us": 96.19,
+      "dense_iq2_s_us": 120.1,
+      "wup_only_iq2_35_us": 115.54,
+      "v3_nf3_0_us": 149.85,
+      "v3_nf3_22_us": 139.57,
+      "v3_nf3_35_us": 126.38,
+      "speedup_35_vs_q4_k_s": 0.761,
+      "speedup_35_vs_iq2_s": 0.95,
+      "speedup_35_vs_wup35": 0.914
+    },
+    "B=8": {
+      "dense_q4_k_s_us": 215.65,
+      "dense_iq2_s_us": 313.17,
+      "wup_only_iq2_35_us": 294.06,
+      "v3_nf3_0_us": 311.83,
+      "v3_nf3_22_us": 264.57,
+      "v3_nf3_35_us": 234.68,
+      "speedup_35_vs_q4_k_s": 0.919,
+      "speedup_35_vs_iq2_s": 1.334,
+      "speedup_35_vs_wup35": 1.253
+    },
+    "B=16": {
+      "dense_q4_k_s_us": 500.75,
+      "dense_iq2_s_us": 672.97,
+      "wup_only_iq2_35_us": 574.4,
+      "v3_nf3_0_us": 602.15,
+      "v3_nf3_22_us": 506.88,
+      "v3_nf3_35_us": 447.16,
+      "speedup_35_vs_q4_k_s": 1.12,
+      "speedup_35_vs_iq2_s": 1.505,
+      "speedup_35_vs_wup35": 1.285
+    },
+    "B=32": {
+      "dense_q4_k_s_us": 1072.98,
+      "dense_iq2_s_us": 1270.05,
+      "wup_only_iq2_35_us": 1136.28,
+      "v3_nf3_0_us": 1230.44,
+      "v3_nf3_22_us": 1088.48,
+      "v3_nf3_35_us": 969.76,
+      "speedup_35_vs_q4_k_s": 1.106,
+      "speedup_35_vs_iq2_s": 1.31,
+      "speedup_35_vs_wup35": 1.172
+    }
+  },
+  "elapsed_sec": 580.7
+}
