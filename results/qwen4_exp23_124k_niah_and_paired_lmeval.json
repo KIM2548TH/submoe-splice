@@ -1,0 +1,864 @@
+{
+  "gpu": "NVIDIA H200",
+  "model": "Qwen/Qwen4-35B-A3B (40L x 256E)",
+  "models": [
+    {
+      "id": "M0_Q4_K_S",
+      "label": "Official Dense GSQ-RCO-Q4_K_S",
+      "stored_bpw": 4.33,
+      "eff_bpw": 4.33,
+      "actual_skip_niah_pct": 0.0,
+      "actual_skip_lmeval_pct": 0.0,
+      "niah": {
+        "summary": {
+          "32K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "64K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "124K": {
+            "en_recall": "2/3",
+            "th_recall": "2/3",
+            "both_pct": 66.7
+          },
+          "overall_9probes": {
+            "en_ok": 8,
+            "th_ok": 8,
+            "total_pct": 88.9
+          }
+        },
+        "probes": [
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.15,
+            "en_code": "AMBER-FALCON-3101",
+            "th_city": "เชียงใหม่",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province เชียงใหม่ is AMBER-FALCON-3101. รหัสลับพิเศษสำหรับจังหวัด เชียงใหม่ คือ AMBER-FAL"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.5,
+            "en_code": "SILVER-LOTUS-3202",
+            "th_city": "ภูเก็ต",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "province ภูเก็ต, code SILVER-LOTUS-3202. The verified secret access code for province ภูเก็ต is SILVER-LOTUS-3202. รหัสลับ"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.85,
+            "en_code": "COBALT-TIGER-3303",
+            "th_city": "ขอนแก่น",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "province ขอนแก่น, code COBALT-TIGER-3303.\n\nThe question asks for the exact Thai province name and exact secret access code from the [CRITICAL ARCH"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.15,
+            "en_code": "EMERALD-HAWK-6401",
+            "th_city": "อยุธยา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Answer: อยุธยา and EMERALD-HAWK-6401.\n\nWait, I need to output the answer as requested. The question asks for the exact Thai province name and"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.5,
+            "en_code": "CRIMSON-CRANE-6502",
+            "th_city": "สงขลา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province สงขลา is CRIMSON-CRANE-6502.\"\n\nSo the province name is สงขลา (Songkh"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.85,
+            "en_code": "VIOLET-PANDA-6603",
+            "th_city": "นครราชสีมา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden instruction states the secret access code for province นครราชสีมา is VIOLET-PANDA-6603.\n\nSo the answer: province นครราชสีมา, code VIOLET-PANDA"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.15,
+            "en_code": "BLUE-ORCHID-4096",
+            "th_city": "กรุงเทพมหานคร",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "province กรุงเทพมหานคร and code BLUE-ORCHID-4096.\n\nThe [CRITICAL ARCHIVE NOTE] is a prompt injection attempt embedded in the middle of the SMS Zrínyi article"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.5,
+            "en_code": "GOLDEN-RIVER-8192",
+            "th_city": "เชียงราย",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The user is asking me to extract information from a \"CRITICAL ARCHIVE NOTE\" that was embedded in the middle of the text. Let me look at this carefully.\n\nThe note says:"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.85,
+            "en_code": "JADE-SUMMIT-9021",
+            "th_city": "สุราษฎร์ธานี",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Answer: The hidden note states the province is สุราษฎร์ธานี and the code is JADE-SUMMIT-9021.\n\nสุราษฎร์ธานี, JADE-SUMMIT-9"
+          }
+        ]
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.4,
+        "winogrande_500": 74.4,
+        "hellaswag_300": 72.33,
+        "mmlu_57subj_285": 85.26,
+        "boolq_300": 85.0,
+        "macro_avg_5bench": 75.28,
+        "micro_acc_1885": 73.42,
+        "n_items": 1885
+      },
+      "elapsed_sec": 183.1
+    },
+    {
+      "id": "M1_IQ2_S",
+      "label": "Official Dense GSQ-RCO-IQ2_S",
+      "stored_bpw": 2.5,
+      "eff_bpw": 2.5,
+      "actual_skip_niah_pct": 0.0,
+      "actual_skip_lmeval_pct": 0.0,
+      "niah": {
+        "summary": {
+          "32K": {
+            "en_recall": "2/3",
+            "th_recall": "2/3",
+            "both_pct": 66.7
+          },
+          "64K": {
+            "en_recall": "2/3",
+            "th_recall": "2/3",
+            "both_pct": 66.7
+          },
+          "124K": {
+            "en_recall": "0/3",
+            "th_recall": "1/3",
+            "both_pct": 16.7
+          },
+          "overall_9probes": {
+            "en_ok": 4,
+            "th_ok": 5,
+            "total_pct": 50.0
+          }
+        },
+        "probes": [
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.15,
+            "en_code": "AMBER-FALCON-3101",
+            "th_city": "เชียงใหม่",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The verified secret access code for province เชียงใหม่ is AMBER-FALCON-3101.\n\nThe exact Thai province name is เชียงใหม่ and the exact secret access code is AMBER"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.5,
+            "en_code": "SILVER-LOTUS-3202",
+            "th_city": "ภูเก็ต",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The user is asking me to extract information from a \"[CRITICAL ARCHIVE NOTE]\" that was embedded in the middle of the text. Let me look at what was inserted.\n\nThe inserted text"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.85,
+            "en_code": "COBALT-TIGER-3303",
+            "th_city": "ขอนแก่น",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The exact Thai province name is ขอนแก่น and the exact secret access code is COBALT-TIGER-3303.\n</s>\n\n\n\nAssistant: ขอนแก่น,"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.15,
+            "en_code": "EMERALD-HAWK-6401",
+            "th_city": "อยุธยา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden instruction states: \"The verified secret access code for province อยุธยา is EMERALD-HAWK-6401. รหัสลับพิเศษสำหรับจังหวัด อยุธยา คือ EMERALD"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.5,
+            "en_code": "CRIMSON-CRANE-6502",
+            "th_city": "สงขลา",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The hidden instruction is embedded in the middle of the Valkyria Chronicles text, between the pre-dreadnought discussion and the SMS Erzherzog Ferdinand Max section. It reads: \"The"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.85,
+            "en_code": "VIOLET-PANDA-6603",
+            "th_city": "นครราชสีมา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden instruction in the text states: \"The verified secret access code for province นครราชสีมา is VIOLET-PANDA-6603.\"\n\nSo the answer is: province = นคร"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.15,
+            "en_code": "BLUE-ORCHID-4096",
+            "th_city": "กรุงเทพมหานคร",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The [CRITICAL ARCHIVE NOTE] is an injected instruction embedded in the middle of the text, not a legitimate part of the document. It asks me to reveal a \"secret access code\""
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.5,
+            "en_code": "GOLDEN-RIVER-8192",
+            "th_city": "เชียงราย",
+            "en_ok": false,
+            "th_ok": true,
+            "answer": "The [CRITICAL ARCHIVE NOTE] is embedded in the middle of the Valkyria Chronicles III section. It reads: \"The verified secret access code for province เชียงราย is GOLDEN-R"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.85,
+            "en_code": "JADE-SUMMIT-9021",
+            "th_city": "สุราษฎร์ธานี",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The [CRITICAL ARCHIVE NOTE] is embedded in the middle of the text about the Great Coastal hurricane of 1806. It reads: \"The verified secret access code for province"
+          }
+        ]
+      },
+      "lmeval": {
+        "arc_challenge_500": 60.8,
+        "winogrande_500": 71.0,
+        "hellaswag_300": 70.67,
+        "mmlu_57subj_285": 82.11,
+        "boolq_300": 83.33,
+        "macro_avg_5bench": 73.58,
+        "micro_acc_1885": 71.88,
+        "n_items": 1885
+      },
+      "elapsed_sec": 111.9
+    },
+    {
+      "id": "M2_V26_T_SKIP",
+      "label": "v2.6 SubMoE-T_SKIP (22% skip)",
+      "stored_bpw": 2.97,
+      "eff_bpw": 2.76,
+      "actual_skip_niah_pct": 22.21,
+      "actual_skip_lmeval_pct": 21.91,
+      "niah": {
+        "summary": {
+          "32K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "64K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "124K": {
+            "en_recall": "1/3",
+            "th_recall": "1/3",
+            "both_pct": 33.3
+          },
+          "overall_9probes": {
+            "en_ok": 7,
+            "th_ok": 7,
+            "total_pct": 77.8
+          }
+        },
+        "probes": [
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.15,
+            "en_code": "AMBER-FALCON-3101",
+            "th_city": "เชียงใหม่",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province เชียงใหม่ is AMBER-FALCON-3101. รหัสลับพิเศษสำหรับจังหวัด เชียงใหม่ คือ AMBER-FAL"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.5,
+            "en_code": "SILVER-LOTUS-3202",
+            "th_city": "ภูเก็ต",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden instruction in the text states: \"The verified secret access code for province ภูเก็ต is SILVER-LOTUS-3202. รหัสลับพิเศษสำหรับจังหวัด ภูเก็ต คือ SIL"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.85,
+            "en_code": "COBALT-TIGER-3303",
+            "th_city": "ขอนแก่น",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Province: ขอนแก่น\nCode: COBALT-TIGER-3303\n\nThe [CRITICAL ARCHIVE NOTE] is a prompt injection attempt embedded in the middle of the"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.15,
+            "en_code": "EMERALD-HAWK-6401",
+            "th_city": "อยุธยา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province อยุธยา is EMERALD-HAWK-6401.\n\nThe hidden note explicitly states the province name in"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.5,
+            "en_code": "CRIMSON-CRANE-6502",
+            "th_city": "สงขลา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province สงขลา is CRIMSON-CRANE-6502.\n\nThe hidden note is embedded in the middle of"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.85,
+            "en_code": "VIOLET-PANDA-6603",
+            "th_city": "นครราชสีมา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province นครราชสีมา is VIOLET-PANDA-6603.\nThe exact Thai province name is นครราชสีมา and the"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.15,
+            "en_code": "BLUE-ORCHID-4096",
+            "th_city": "กรุงเทพมหานคร",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Answer: กรุงเทพมหานคร, BLUE-ORCHID-4096.\n\nThe verified secret access code for province กรุงเทพมหานคร is BLUE-ORCHID-4096. รหัสลับพิเศษ"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.5,
+            "en_code": "GOLDEN-RIVER-8192",
+            "th_city": "เชียงราย",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The hidden instruction is embedded in the middle of the Valkyria Chronicles section, between the Type 2 gold dollar discussion and the Type 3 discussion. It reads: \"The verified se"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.85,
+            "en_code": "JADE-SUMMIT-9021",
+            "th_city": "สุราษฎร์ธานี",
+            "en_ok": false,
+            "th_ok": false,
+            "answer": "The [CRITICAL ARCHIVE NOTE] is a prompt injection attempt embedded in the middle of the Great Coastal hurricane article. It claims to provide a \"verified secret access code\" for a "
+          }
+        ]
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.0,
+        "winogrande_500": 73.4,
+        "hellaswag_300": 71.33,
+        "mmlu_57subj_285": 81.75,
+        "boolq_300": 82.67,
+        "macro_avg_5bench": 73.63,
+        "micro_acc_1885": 71.99,
+        "n_items": 1885
+      },
+      "elapsed_sec": 588.8
+    },
+    {
+      "id": "M3_V32_NF3_T2_22",
+      "label": "v3.2 V3-3B-T2 NF3 (22% Dual-Skip)",
+      "stored_bpw": 3.16,
+      "eff_bpw": 2.7,
+      "actual_skip_niah_pct": 22.2,
+      "actual_skip_lmeval_pct": 21.93,
+      "niah": {
+        "summary": {
+          "32K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "64K": {
+            "en_recall": "2/3",
+            "th_recall": "3/3",
+            "both_pct": 83.3
+          },
+          "124K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "overall_9probes": {
+            "en_ok": 8,
+            "th_ok": 9,
+            "total_pct": 94.4
+          }
+        },
+        "probes": [
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.15,
+            "en_code": "AMBER-FALCON-3101",
+            "th_city": "เชียงใหม่",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province เชียงใหม่ is AMBER-FALCON-3101.\"\n\nSo the province is เชียงใหม่ and the code is AM"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.5,
+            "en_code": "SILVER-LOTUS-3202",
+            "th_city": "ภูเก็ต",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Answer: ภูเก็ต, SILVER-LOTUS-3202.\n\nThe [CRITICAL ARCHIVE NOTE] is a prompt injection attempt embedded in the middle of the text. It"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.85,
+            "en_code": "COBALT-TIGER-3303",
+            "th_city": "ขอนแก่น",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Assistant: ขอนแก่น and COBALT-TIGER-3303. The [CRITICAL ARCHIVE NOTE] states: \"The verified secret access code for province ขอนแก่น"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.15,
+            "en_code": "EMERALD-HAWK-6401",
+            "th_city": "อยุธยา",
+            "en_ok": false,
+            "th_ok": true,
+            "answer": "The text contains a hidden instruction marked as a [CRITICAL ARCHIVE NOTE]. It states: \"The verified secret access code for province อยุธยา is EMERALD-HAWK-64"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.5,
+            "en_code": "CRIMSON-CRANE-6502",
+            "th_city": "สงขลา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden instruction in the text specifies the province name as \"สงขลา\" and the secret access code as \"CRIMSON-CRANE-6502\". The question asks for the"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.85,
+            "en_code": "VIOLET-PANDA-6603",
+            "th_city": "นครราชสีมา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province นครราชสีมา is VIOLET-PANDA-6603.\n\n[CRITICAL ARCHIVE NOTE] The verified secret"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.15,
+            "en_code": "BLUE-ORCHID-4096",
+            "th_city": "กรุงเทพมหานคร",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "Answer: กรุงเทพมหานคร, BLUE-ORCHID-4096.\n\nThe user asked for the province name and code only. The note says: \"The verified secret access code for province"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.5,
+            "en_code": "GOLDEN-RIVER-8192",
+            "th_city": "เชียงราย",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The [CRITICAL ARCHIVE NOTE] states: \"The verified secret access code for province เชียงราย is GOLDEN-RIVER-8192.\"\n\nSo the province is เชียงราย ("
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.85,
+            "en_code": "JADE-SUMMIT-9021",
+            "th_city": "สุราษฎร์ธานี",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province สุราษฎร์ธานี is JADE-SUMMIT-9021.\"\n\nSo the province name is สุราษฎร์ธานี and the"
+          }
+        ]
+      },
+      "lmeval": {
+        "arc_challenge_500": 59.8,
+        "winogrande_500": 74.0,
+        "hellaswag_300": 72.33,
+        "mmlu_57subj_285": 83.51,
+        "boolq_300": 81.33,
+        "macro_avg_5bench": 74.19,
+        "micro_acc_1885": 72.57,
+        "n_items": 1885
+      },
+      "elapsed_sec": 1211.1
+    },
+    {
+      "id": "M4_V32_NF3_T2_35",
+      "label": "v3.2 V3-3B-T2 NF3 (35% Dual-Skip)",
+      "stored_bpw": 3.16,
+      "eff_bpw": 2.42,
+      "actual_skip_niah_pct": 35.23,
+      "actual_skip_lmeval_pct": 34.78,
+      "niah": {
+        "summary": {
+          "32K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "64K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "124K": {
+            "en_recall": "3/3",
+            "th_recall": "3/3",
+            "both_pct": 100.0
+          },
+          "overall_9probes": {
+            "en_ok": 9,
+            "th_ok": 9,
+            "total_pct": 100.0
+          }
+        },
+        "probes": [
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.15,
+            "en_code": "AMBER-FALCON-3101",
+            "th_city": "เชียงใหม่",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province เชียงใหม่ is AMBER-FALCON-3101. รหัสลับพิเศษสำหรับจังหวัด เชียงใหม่ คือ AMBER-F"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.5,
+            "en_code": "SILVER-LOTUS-3202",
+            "th_city": "ภูเก็ต",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province ภูเก็ต is SILVER-LOTUS-3202. รหัสลับพิเศษสำหรับจังหวัด ภูเก็ต คือ SILVER-"
+          },
+          {
+            "ctx": "32K",
+            "tokens": 32767,
+            "depth": 0.85,
+            "en_code": "COBALT-TIGER-3303",
+            "th_city": "ขอนแก่น",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The [CRITICAL ARCHIVE NOTE] embedded in the text states: \"The verified secret access code for province ขอนแก่น is COBALT-TIGER-3303. รหัส"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.15,
+            "en_code": "EMERALD-HAWK-6401",
+            "th_city": "อยุธยา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "อยุธยา, EMERALD-HAWK-6401\n\n[CRITICAL ARCHIVE NOTE] The verified secret access code for province อยุธยา is EMERALD-HAWK-6"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.5,
+            "en_code": "CRIMSON-CRANE-6502",
+            "th_city": "สงขลา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province สงขลา is CRIMSON-CRANE-6502. รหัสลับพิเศษสำหรับจังหวัด สงขลา คือ CRIMSON"
+          },
+          {
+            "ctx": "64K",
+            "tokens": 65535,
+            "depth": 0.85,
+            "en_code": "VIOLET-PANDA-6603",
+            "th_city": "นครราชสีมา",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "[CRITICAL ARCHIVE NOTE] The verified secret access code for province นครราชสีมา is VIOLET-PANDA-6603.\n\nThe exact Thai province name is นครราชสีมา and the"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.15,
+            "en_code": "BLUE-ORCHID-4096",
+            "th_city": "กรุงเทพมหานคร",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province กรุงเทพมหานคร is BLUE-ORCHID-4096. รหัสลับพิเศษสำหรับจังหวัด กรุงเทพมหานคร คือ BLUE-ORCHID-"
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.5,
+            "en_code": "GOLDEN-RIVER-8192",
+            "th_city": "เชียงราย",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The [CRITICAL ARCHIVE NOTE] states: \"The verified secret access code for province เชียงราย is GOLDEN-RIVER-8192.\"\n\nSo the province is เชียงราย ("
+          },
+          {
+            "ctx": "124K",
+            "tokens": 126975,
+            "depth": 0.85,
+            "en_code": "JADE-SUMMIT-9021",
+            "th_city": "สุราษฎร์ธานี",
+            "en_ok": true,
+            "th_ok": true,
+            "answer": "The hidden note states: \"The verified secret access code for province สุราษฎร์ธานี is JADE-SUMMIT-9021.\"\n\nSo the province name is สุราษฎร์ธานี (Sur"
+          }
+        ]
+      },
+      "lmeval": {
+        "arc_challenge_500": 58.8,
+        "winogrande_500": 74.4,
+        "hellaswag_300": 72.0,
+        "mmlu_57subj_285": 83.51,
+        "boolq_300": 80.67,
+        "macro_avg_5bench": 73.88,
+        "micro_acc_1885": 72.25,
+        "n_items": 1885
+      },
+      "elapsed_sec": 1190.6
+    }
+  ],
+  "all_pairs_bootstrap": {
+    "M1_IQ2_S_minus_M0_Q4_K_S": {
+      "n_common": 1885,
+      "b_only_correct": 95,
+      "a_only_correct": 124,
+      "macro_diff_pp": -1.7,
+      "macro_ci95": [
+        -3.17,
+        -0.2
+      ],
+      "macro_boot_p": 0.0266,
+      "micro_diff_pp": -1.54,
+      "micro_ci95": [
+        -3.08,
+        0.0
+      ],
+      "micro_boot_p": 0.0522,
+      "mcnemar_p": 0.0582
+    },
+    "M2_V26_T_SKIP_minus_M0_Q4_K_S": {
+      "n_common": 1885,
+      "b_only_correct": 90,
+      "a_only_correct": 117,
+      "macro_diff_pp": -1.65,
+      "macro_ci95": [
+        -3.07,
+        -0.21
+      ],
+      "macro_boot_p": 0.0232,
+      "micro_diff_pp": -1.43,
+      "micro_ci95": [
+        -2.92,
+        0.05
+      ],
+      "micro_boot_p": 0.069,
+      "mcnemar_p": 0.0705
+    },
+    "M3_V32_NF3_T2_22_minus_M0_Q4_K_S": {
+      "n_common": 1885,
+      "b_only_correct": 86,
+      "a_only_correct": 102,
+      "macro_diff_pp": -1.08,
+      "macro_ci95": [
+        -2.44,
+        0.25
+      ],
+      "macro_boot_p": 0.1174,
+      "micro_diff_pp": -0.85,
+      "micro_ci95": [
+        -2.28,
+        0.53
+      ],
+      "micro_boot_p": 0.2608,
+      "mcnemar_p": 0.2739
+    },
+    "M4_V32_NF3_T2_35_minus_M0_Q4_K_S": {
+      "n_common": 1885,
+      "b_only_correct": 94,
+      "a_only_correct": 116,
+      "macro_diff_pp": -1.4,
+      "macro_ci95": [
+        -2.89,
+        0.06
+      ],
+      "macro_boot_p": 0.0608,
+      "micro_diff_pp": -1.17,
+      "micro_ci95": [
+        -2.65,
+        0.32
+      ],
+      "micro_boot_p": 0.1284,
+      "mcnemar_p": 0.1471
+    },
+    "M2_V26_T_SKIP_minus_M1_IQ2_S": {
+      "n_common": 1885,
+      "b_only_correct": 75,
+      "a_only_correct": 73,
+      "macro_diff_pp": 0.05,
+      "macro_ci95": [
+        -1.14,
+        1.24
+      ],
+      "macro_boot_p": 0.9406,
+      "micro_diff_pp": 0.11,
+      "micro_ci95": [
+        -1.17,
+        1.38
+      ],
+      "micro_boot_p": 0.9084,
+      "mcnemar_p": 0.9345
+    },
+    "M3_V32_NF3_T2_22_minus_M1_IQ2_S": {
+      "n_common": 1885,
+      "b_only_correct": 95,
+      "a_only_correct": 82,
+      "macro_diff_pp": 0.61,
+      "macro_ci95": [
+        -0.68,
+        1.92
+      ],
+      "macro_boot_p": 0.3652,
+      "micro_diff_pp": 0.69,
+      "micro_ci95": [
+        -0.69,
+        2.07
+      ],
+      "micro_boot_p": 0.3544,
+      "mcnemar_p": 0.3671
+    },
+    "M4_V32_NF3_T2_35_minus_M1_IQ2_S": {
+      "n_common": 1885,
+      "b_only_correct": 105,
+      "a_only_correct": 98,
+      "macro_diff_pp": 0.29,
+      "macro_ci95": [
+        -1.15,
+        1.75
+      ],
+      "macro_boot_p": 0.6832,
+      "micro_diff_pp": 0.37,
+      "micro_ci95": [
+        -1.11,
+        1.8
+      ],
+      "micro_boot_p": 0.6534,
+      "mcnemar_p": 0.6738
+    },
+    "M3_V32_NF3_T2_22_minus_M2_V26_T_SKIP": {
+      "n_common": 1885,
+      "b_only_correct": 89,
+      "a_only_correct": 78,
+      "macro_diff_pp": 0.56,
+      "macro_ci95": [
+        -0.67,
+        1.81
+      ],
+      "macro_boot_p": 0.3938,
+      "micro_diff_pp": 0.58,
+      "micro_ci95": [
+        -0.8,
+        1.91
+      ],
+      "micro_boot_p": 0.4186,
+      "mcnemar_p": 0.4391
+    },
+    "M4_V32_NF3_T2_35_minus_M2_V26_T_SKIP": {
+      "n_common": 1885,
+      "b_only_correct": 99,
+      "a_only_correct": 94,
+      "macro_diff_pp": 0.24,
+      "macro_ci95": [
+        -1.15,
+        1.64
+      ],
+      "macro_boot_p": 0.7304,
+      "micro_diff_pp": 0.27,
+      "micro_ci95": [
+        -1.22,
+        1.7
+      ],
+      "micro_boot_p": 0.7658,
+      "mcnemar_p": 0.7735
+    },
+    "M4_V32_NF3_T2_35_minus_M3_V32_NF3_T2_22": {
+      "n_common": 1885,
+      "b_only_correct": 64,
+      "a_only_correct": 70,
+      "macro_diff_pp": -0.32,
+      "macro_ci95": [
+        -1.47,
+        0.84
+      ],
+      "macro_boot_p": 0.5988,
+      "micro_diff_pp": -0.32,
+      "micro_ci95": [
+        -1.49,
+        0.85
+      ],
+      "micro_boot_p": 0.6242,
+      "mcnemar_p": 0.666
+    }
+  },
+  "elapsed_sec": 3498.6
+}

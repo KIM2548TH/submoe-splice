@@ -1,0 +1,187 @@
+{
+  "gpu": "NVIDIA H200",
+  "model": "Qwen/Qwen3-30B-A3B (48L x 128E, top-8, d_model=2048, d_ff=768)",
+  "power_law": {
+    "top30_pct_energy": 58.15,
+    "top50_pct_energy": 68.94,
+    "layer0_top30_pct": 80.4
+  },
+  "variants": [
+    {
+      "id": "BF16_GroundTruth",
+      "stored_bpw": 16.0,
+      "eff_bpw": 16.0,
+      "ppl_57k": {
+        "en_24k": 10.396,
+        "python_16k": 2.498,
+        "thai_wiki_16k": 3.791
+      }
+    },
+    {
+      "id": "Official_Q4_K_S",
+      "stored_bpw": 4.542,
+      "eff_bpw": 4.542,
+      "ppl_57k": {
+        "en_24k": 10.571,
+        "python_16k": 2.509,
+        "thai_wiki_16k": 3.787
+      }
+    },
+    {
+      "id": "Official_Q2_K",
+      "stored_bpw": 2.896,
+      "eff_bpw": 2.896,
+      "ppl_57k": {
+        "en_24k": 11.446,
+        "python_16k": 2.655,
+        "thai_wiki_16k": 4.055
+      }
+    },
+    {
+      "id": "Official_UD_IQ2_XXS",
+      "stored_bpw": 2.583,
+      "eff_bpw": 2.583,
+      "ppl_57k": {
+        "en_24k": 11.441,
+        "python_16k": 2.646,
+        "thai_wiki_16k": 4.035
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by allowing only a subset of the model's experts to be activated for each input, rather than processing all experts for every token. This selective activation significa",
+        "th": " 1. 2.\n\nOkay, I need to explain in two short sentences why Mixture-of-Experts helps save computation time. Let me start by recalling what Mixture-of-Experts (MoE) is. From what I remember, MoE is a machine learning techn",
+        "code": "def is_prime(n: int) -> bool:\n    if n <= 1:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5) + 1"
+      }
+    },
+    {
+      "id": "SubMoE_A3_RowSplice",
+      "stored_bpw": 3.068,
+      "eff_bpw": 2.799,
+      "actual_skip_pct": 31.21,
+      "ppl_0skip": {
+        "en_24k": 10.882,
+        "python_16k": 2.583,
+        "thai_wiki_16k": 3.9
+      },
+      "ppl_57k": {
+        "en_24k": 11.048,
+        "python_16k": 2.63,
+        "thai_wiki_16k": 4.018
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by distributing the computation across multiple specialized sub-models (experts) that are activated only for relevant inputs. This selective activation ensures that onl",
+        "th": " 1. 2. คำตอบ: 1. 2.\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณได้เพราะ:\n\n1. ใช้ทรัพยากรการคำนวณเฉพาะกับข้อมูลที่เกี่ยว",
+        "code": "def is_prime(n: int) -> bool:\n    if n <= 1:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5) + 1"
+      }
+    },
+    {
+      "id": "SubMoE_T2_and_T_SKIP",
+      "stored_bpw": 3.032,
+      "actual_skip_pct": 22.16,
+      "ppl_t2_0skip": {
+        "en_24k": 10.986,
+        "python_16k": 2.571,
+        "thai_wiki_16k": 3.952
+      },
+      "ppl_tskip_22": {
+        "en_24k": 10.648,
+        "python_16k": 2.549,
+        "thai_wiki_16k": 3.943
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by only activating a subset of the model's parameters for each input, rather than using the entire model for every token. This selective activation leads to more effici",
+        "th": " 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. ",
+        "code": "def is_prime(n: int) -> bool:\n    if n <= 1:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5) + 1"
+      }
+    },
+    {
+      "id": "V3_ColWdown_2bit_NF2_Control",
+      "stored_bpw": 2.555,
+      "ppl_57k": {
+        "en_24k": 1417.587,
+        "python_16k": 118.631,
+        "thai_wiki_16k": 274.818
+      },
+      "generations": {
+        "en": "22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-22-2",
+        "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+        "code": "```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n```\n"
+      }
+    },
+    {
+      "id": "V3_ColWdown_3bit_NF3_DualSkip",
+      "quant_sec": 140.67,
+      "stored_bpw": 2.889,
+      "ppl_0skip": {
+        "en_24k": 333.488,
+        "python_16k": 22.761,
+        "thai_wiki_16k": 99.931
+      },
+      "dual_skip_22": {
+        "actual_skip_pct": 23.98,
+        "eff_bpw": 2.402,
+        "ppl_57k": {
+          "en_24k": 321.868,
+          "python_16k": 22.531,
+          "thai_wiki_16k": 103.837
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class class clas"
+        }
+      },
+      "dual_skip_35": {
+        "actual_skip_pct": 37.24,
+        "eff_bpw": 2.134,
+        "ppl_57k": {
+          "en_24k": 312.046,
+          "python_16k": 22.448,
+          "thai_wiki_16k": 105.325
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "class int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n: int\nclass int n:"
+        }
+      }
+    },
+    {
+      "id": "V3_3B_T2_NF3_DualSkip",
+      "stored_bpw": 3.063,
+      "ppl_0skip": {
+        "en_24k": 310.058,
+        "python_16k": 22.283,
+        "thai_wiki_16k": 82.734
+      },
+      "dual_skip_22": {
+        "actual_skip_pct": 24.04,
+        "eff_bpw": 2.563,
+        "ppl_57k": {
+          "en_24k": 301.272,
+          "python_16k": 21.984,
+          "thai_wiki_16k": 83.654
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 ประโยคว่า M ถือ 2 ประโยคว่า M ถี่ 2 ประโยคว่า M ถี่ 2 ประโยคว่า M ถี่ 2 ประโยคว่า M ถี่ 2 ประโยคว่า M ถี่ 2 ประโย",
+          "code": "class int bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool bool "
+        }
+      },
+      "dual_skip_35": {
+        "actual_skip_pct": 37.32,
+        "eff_bpw": 2.287,
+        "ppl_57k": {
+          "en_24k": 290.736,
+          "python_16k": 21.974,
+          "thai_wiki_16k": 82.499
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M 2 ประโยคว่าทำไม M",
+          "code": "class int bool n: int class int int int class int int class int int class int int class int int class int int class int int class int int class int int class int int class int int class int int class int int class int in"
+        }
+      }
+    }
+  ],
+  "elapsed_sec": 2227.1
+}

@@ -1,0 +1,206 @@
+{
+  "gpu": "NVIDIA H200",
+  "model": "Qwen/Qwen3-30B-A3B (48L x 128E)",
+  "sanity_cos_bf16_vs_q4_down0": 1.058986,
+  "exp24_unclamped_s_bug_layers": [],
+  "outlier_diagnosis_top8": [
+    {
+      "layer": 47,
+      "ch_rms_max_over_med": 4.61,
+      "ch_max_over_med": 25.98,
+      "nr_rms_max_over_med": 1.04,
+      "global_max": 3.2344,
+      "global_rms": 0.02558
+    },
+    {
+      "layer": 3,
+      "ch_rms_max_over_med": 1.73,
+      "ch_max_over_med": 17.52,
+      "nr_rms_max_over_med": 1.01,
+      "global_max": 1.9844,
+      "global_rms": 0.02394
+    },
+    {
+      "layer": 1,
+      "ch_rms_max_over_med": 2.34,
+      "ch_max_over_med": 17.44,
+      "nr_rms_max_over_med": 1.01,
+      "global_max": 1.9844,
+      "global_rms": 0.02378
+    },
+    {
+      "layer": 2,
+      "ch_rms_max_over_med": 2.57,
+      "ch_max_over_med": 17.12,
+      "nr_rms_max_over_med": 1.01,
+      "global_max": 1.9141,
+      "global_rms": 0.02374
+    },
+    {
+      "layer": 41,
+      "ch_rms_max_over_med": 2.01,
+      "ch_max_over_med": 11.91,
+      "nr_rms_max_over_med": 1.02,
+      "global_max": 1.5234,
+      "global_rms": 0.02578
+    },
+    {
+      "layer": 44,
+      "ch_rms_max_over_med": 2.49,
+      "ch_max_over_med": 10.73,
+      "nr_rms_max_over_med": 1.02,
+      "global_max": 1.4141,
+      "global_rms": 0.02658
+    },
+    {
+      "layer": 38,
+      "ch_rms_max_over_med": 2.14,
+      "ch_max_over_med": 10.69,
+      "nr_rms_max_over_med": 1.03,
+      "global_max": 1.3203,
+      "global_rms": 0.02494
+    },
+    {
+      "layer": 46,
+      "ch_rms_max_over_med": 2.24,
+      "ch_max_over_med": 10.38,
+      "nr_rms_max_over_med": 1.02,
+      "global_max": 1.3281,
+      "global_rms": 0.02658
+    }
+  ],
+  "variants": [
+    {
+      "id": "Naive_NF3_Clamped_IQ2_0skip",
+      "ppl_57k": {
+        "en_24k": 333.488,
+        "python_16k": 22.761,
+        "thai_wiki_16k": 99.931
+      }
+    },
+    {
+      "id": "RN_NF3_RMS_IQ2",
+      "ppl_0skip": {
+        "en_24k": 402.806,
+        "python_16k": 30.154,
+        "thai_wiki_16k": 119.45
+      },
+      "dual_skip_22": {
+        "skip_pct": 23.91,
+        "ppl_57k": {
+          "en_24k": 383.417,
+          "python_16k": 29.714,
+          "thai_wiki_16k": 126.261
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "class int(n: int) -> bool\n```\n```\nclass int(n: int) -> bool\n```\n```\nclass int(n: int) -> bool\n```\n```\nclass int(n: int) -> bool\n```\n```\nclass int(n: int) -> bool\n```\n``"
+        }
+      },
+      "dual_skip_35": {
+        "skip_pct": 37.12,
+        "ppl_57k": {
+          "en_24k": 359.327,
+          "python_16k": 29.969,
+          "thai_wiki_16k": 135.465
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "class int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int int in"
+        }
+      }
+    },
+    {
+      "id": "RN_NF3_RMS_V3_T2",
+      "ppl_0skip": {
+        "en_24k": 381.955,
+        "python_16k": 29.335,
+        "thai_wiki_16k": 99.421
+      },
+      "dual_skip_22": {
+        "skip_pct": 23.96,
+        "ppl_57k": {
+          "en_24k": 360.854,
+          "python_16k": 28.898,
+          "thai_wiki_16k": 100.199
+        },
+        "generations": {
+          "en": " Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Experts Exp",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: class int bool n: clas"
+        }
+      },
+      "dual_skip_35": {
+        "skip_pct": 37.19,
+        "ppl_57k": {
+          "en_24k": 336.762,
+          "python_16k": 29.131,
+          "thai_wiki_16k": 103.086
+        },
+        "generations": {
+          "en": " Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute per token: Mixture-of-Experts reduces compute ",
+          "th": " 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2",
+          "code": "def is_prime(n: int) -> bool:\n    n = int\n    return True\n```\n```python\ndef is_prime(n: int) -> bool: n = int\n    return True\n```\n```python\ndef is_prime(n: int) -> bool: n = int\n    return True"
+        }
+      }
+    },
+    {
+      "id": "All48L_ColQ4_0_IQ2_0skip",
+      "ppl_57k": {
+        "en_24k": 11.384,
+        "python_16k": 2.636,
+        "thai_wiki_16k": 4.076
+      }
+    },
+    {
+      "id": "Hybrid_Top8ColQ4_40LRNNF3_V3_T2",
+      "protected_layers": [
+        1,
+        2,
+        3,
+        38,
+        41,
+        44,
+        46,
+        47
+      ],
+      "ppl_0skip": {
+        "en_24k": 11.016,
+        "python_16k": 2.579,
+        "thai_wiki_16k": 4.002
+      },
+      "dual_skip_22": {
+        "skip_pct": 22.14,
+        "ppl_57k": {
+          "en_24k": 10.771,
+          "python_16k": 2.563,
+          "thai_wiki_16k": 3.989
+        },
+        "generations": {
+          "en": " Mixture-of-Experts (MoE) models reduce compute per token by only activating a subset of the model's parameters for each input, rather than processing the entire model for every token. This selective activation leads to ",
+          "th": " 1. 2. 1. Mixture-of-Experts ช่วยประหยัดเวลาคำนวณเพราะสามารถแบ่งงานให้แต่ละ \"ผู้เชี่ยวชาญ\" ทำงานเฉพาะส่วนที่เหมาะสมกับทักษะของตน 2. ด้",
+          "code": "def is_prime(n: int) -> bool:\n    \"\"\"Returns True if n is a prime number, False otherwise.\"\"\"\n    if n <= 1:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in"
+        }
+      },
+      "dual_skip_35": {
+        "skip_pct": 35.02,
+        "ppl_57k": {
+          "en_24k": 10.823,
+          "python_16k": 2.588,
+          "thai_wiki_16k": 4.063
+        }
+      }
+    },
+    {
+      "id": "RN_NF2_RMS_Control_0skip",
+      "ppl_57k": {
+        "en_24k": 823.052,
+        "python_16k": 71.356,
+        "thai_wiki_16k": 154.977
+      }
+    }
+  ],
+  "elapsed_sec": 681.7
+}
