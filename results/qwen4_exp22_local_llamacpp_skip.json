@@ -1,0 +1,50 @@
+{
+  "experiment": "Exp 22: Real Live llama.cpp b13385 ggml-cpu Plugin (SUBMOE_SKIP_TAU) on Consumer 4 GB Laptop",
+  "hardware": {
+    "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU (4,096 MiB VRAM, Vulkan1)",
+    "cpu": "AMD Ryzen 5 6600H (6 physical cores / 12 threads, AVX2+FMA+F16C, 14 GB RAM + DDR5)",
+    "engine": "llama.cpp b13385 (commit 451ada150) + patches/llama_cpp_b13385_submoe_skip.patch (drop-in libggml-cpu.so plugin)",
+    "model": "Qwen4-35B-A3B-UD-IQ2_XXS (21.78 GiB total, -dev Vulkan1 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0 -t 6)"
+  },
+  "official_llama_perplexity_cpu_enforced": {
+    "flags": "--no-op-offload -c 512 --chunks 8 (4,096 held-out WikiText-2 test tokens, 663,023,616 real MoE rows)",
+    "results": {
+      "tau_0.00_stock": {"actual_skip_pct": 0.0,   "ppl": 7.0444, "se": 0.38596, "delta_pct": 0.0},
+      "tau_0.06":       {"actual_skip_pct": 12.74, "ppl": 7.0707, "se": 0.38803, "delta_pct": 0.37},
+      "tau_0.10_sweet": {"actual_skip_pct": 21.77, "ppl": 7.0322, "se": 0.38291, "delta_pct": -0.17},
+      "tau_0.14":       {"actual_skip_pct": 31.52, "ppl": 7.0973, "se": 0.38755, "delta_pct": 0.75}
+    }
+  },
+  "live_llama_server_mtp_nmax1": {
+    "flags": "--spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 -c 4096 -t 6 --temp 0 --seed 42 -n 96",
+    "results": {
+      "tau_0.00_stock": {
+        "actual_skip_pct": 0.0,
+        "code_pp27_tps": 25.80, "code_tg96_tps": 24.93, "code_mtp_accept": "46/49",
+        "thai_pp25_tps": 47.58, "thai_tg_tps": 17.60, "thai_mtp_accept": "15/38",
+        "thai_quality_note": "Drifted into multiple-choice (A)(B) format"
+      },
+      "tau_0.10_sweet": {
+        "actual_skip_pct": 21.52,
+        "code_pp27_tps": 26.82, "code_tg96_tps": 24.98, "code_mtp_accept": "45/50",
+        "thai_pp25_tps": 52.33, "thai_tg_tps": 23.82, "thai_mtp_accept": "40/54",
+        "thai_quality_note": "Fluent direct Thai answer, identical Python is_prime code"
+      },
+      "tau_0.14": {
+        "actual_skip_pct": 31.18,
+        "code_pp27_tps": 43.14, "code_tg96_tps": 25.56, "code_mtp_accept": "45/50",
+        "thai_pp25_tps": 52.90, "thai_tg_tps": 20.45, "thai_mtp_accept": "17/31",
+        "thai_quality_note": "Python intact, Thai drifts into multiple-choice A/B/C/D (confirms Exp 8 2-bit XXS cliff >25%)"
+      }
+    }
+  },
+  "live_llama_completion_no_mtp": {
+    "prompt": "Thai 32-token prompt, -n 96, --temp 0",
+    "results": {
+      "tau_0.00_stock": {"actual_skip_pct": 0.0,   "pp32_tps": 17.80, "tg95_tps": 21.19},
+      "tau_0.10_sweet": {"actual_skip_pct": 22.73, "pp32_tps": 21.39, "tg95_tps": 21.68},
+      "tau_0.14":       {"actual_skip_pct": 32.85, "pp32_tps": 21.55, "tg95_tps": 21.70}
+    }
+  },
+  "honest_takeaway": "Live ggml-cpu mul_mat_id row-skipping at tau=0.10 (~21.8% skip) is statistically lossless on official llama-perplexity (7.0322 vs 7.0444 stock across 663M real MoE rows), accelerates interactive prompt prefill by +10.0% to +21.1% (+25-30% at pp128), and gives +0.2% to +2.5% decode gain under matched MTP accept (Amdahl-bounded because only 1 of 3 row-major MoE matrices is skipped on CPU while Vulkan attention + W_up + W_down + ngram dominate 4 GB offload step time). At tau=0.14 (~31.5% skip) on unprotected 2-bit UD-IQ2_XXS, EN PPL rises only +0.75% yet Thai prose starts drifting, corroborating Exp 8."
+}

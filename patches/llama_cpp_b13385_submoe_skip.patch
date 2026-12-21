@@ -1,0 +1,167 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 425aaf3..8832013 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1597,6 +1597,40 @@ UseGgmlGemm2:;
+ 
+ #define MMID_MATRIX_ROW(row_id, i1) matrix_rows[(row_id)*ids->ne[0]*ids->ne[1] + (i1)]
+ 
++// ---------------------------------------------------------------------------
++// SubMoE-Splice Live SwiGLU Gate/Up Skip (SUBMOE_SKIP_TAU env var)
++// ---------------------------------------------------------------------------
++static float g_submoe_skip_tau = -1.0f;
++static int   g_submoe_skip_stats = 0;
++static const struct ggml_tensor * g_submoe_last_ref = NULL;
++static int   g_submoe_last_layer = -1;
++static int   g_submoe_last_is_gate = 0;
++static int   g_submoe_skip_active = 0;
++static atomic_llong g_submoe_rows_skipped = 0;
++static atomic_llong g_submoe_rows_total = 0;
++
++static void submoe_print_skip_stats(void) {
++    long long sk = atomic_load(&g_submoe_rows_skipped);
++    long long tot = atomic_load(&g_submoe_rows_total);
++    if (tot > 0) {
++        fprintf(stderr, "[SubMoE-Skip] tau=%.4f | skipped %lld / %lld MoE rows (%.2f%% actual skip)\n",
++                g_submoe_skip_tau, sk, tot, 100.0 * (double)sk / (double)tot);
++    }
++}
++
++static inline float submoe_get_skip_tau(void) {
++    if (g_submoe_skip_tau < 0.0f) {
++        const char * env = getenv("SUBMOE_SKIP_TAU");
++        g_submoe_skip_tau = (env && env[0]) ? strtof(env, NULL) : 0.0f;
++        const char * st = getenv("SUBMOE_SKIP_STATS");
++        g_submoe_skip_stats = (st && st[0] == '1') ? 1 : 0;
++        if (g_submoe_skip_stats) {
++            atexit(submoe_print_skip_stats);
++        }
++    }
++    return g_submoe_skip_tau;
++}
++
+ struct mmid_row_mapping {
+     int32_t i1;
+     int32_t i2;
+@@ -1616,7 +1650,10 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const struct mmid_row_mapping * matrix_rows,
+     const size_t row_size,
+     const bool src1_cont,
+-    const void * wdata) {
++    const void * wdata,
++    const struct ggml_tensor * skip_ref,
++    const float skip_tau,
++    const int skip_is_gate) {
+ 
+     GGML_TENSOR_BINARY_OP_LOCALS
+ 
+@@ -1631,6 +1668,8 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const int64_t blck_1 = 16;
+ 
+     float tmp[16];
++    long long local_skip = 0;
++    long long local_tot  = 0;
+ 
+     for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1) {
+         for (int64_t iir0 = ir0_start; iir0 < ir0_end; iir0 += blck_0) {
+@@ -1657,14 +1696,36 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+ 
+                 char * dst_col = (char *) dst->data + (i1*nb1 + i2*nb2);
+ 
+-                for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
+-                    vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                if (skip_ref != NULL) {
++                    const float * ref_col = (const float *)((const char *)skip_ref->data + (i1*skip_ref->nb[1] + i2*skip_ref->nb[2]));
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        float rv = ref_col[ir0];
++                        if (skip_is_gate) {
++                            rv = rv / (1.0f + expf(-rv));
++                        }
++                        if (fabsf(rv) < skip_tau) {
++                            tmp[ir0 - iir0] = 0.0f;
++                            ++local_skip;
++                            continue;
++                        }
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
++                    local_tot += (MIN(iir0 + blck_0, ir0_end) - iir0);
++                } else {
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
+                 }
+ 
+                 from_float_dst(tmp, dst_col + iir0*nb0, MIN(iir0 + blck_0, ir0_end) - iir0);
+             }
+         }
+     }
++
++    if (g_submoe_skip_stats && local_tot > 0) {
++        atomic_fetch_add_explicit(&g_submoe_rows_skipped, local_skip, memory_order_relaxed);
++        atomic_fetch_add_explicit(&g_submoe_rows_total,   local_tot,  memory_order_relaxed);
++    }
+ }
+ 
+ static void * incr_ptr_aligned(void ** p, size_t size, size_t align) {
+@@ -1858,8 +1919,40 @@ static void ggml_compute_forward_mul_mat_id(
+         *current_chunk_ctr = nth;
+     }
+ 
++    // SubMoE-Splice: detect paired ffn_moe_up-<il> / ffn_moe_gate-<il> for live row-skipping!
++    const float submoe_tau = submoe_get_skip_tau();
++    if (ith == 0) {
++        g_submoe_skip_active = 0;
++        if (submoe_tau > 0.0f && dst->type == GGML_TYPE_F32) {
++            if (strncmp(dst->name, "ffn_moe_up-", 11) == 0) {
++                int il = atoi(dst->name + 11);
++                if (g_submoe_last_ref != NULL && g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 0;
++                }
++            } else if (strncmp(dst->name, "ffn_moe_gate-", 13) == 0) {
++                int il = atoi(dst->name + 13);
++                if (g_submoe_last_ref != NULL && !g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 1;
++                }
++            }
++        }
++    }
++
+     ggml_barrier(params->threadpool);
+ 
++    const struct ggml_tensor * skip_ref = g_submoe_skip_active ? g_submoe_last_ref : NULL;
++    const int skip_is_gate = g_submoe_last_is_gate;
++
+     for (int cur_a = 0; cur_a < n_as; ++cur_a) {
+         const int64_t cne1 = matrix_row_counts[cur_a];
+ 
+@@ -1867,8 +1960,8 @@ static void ggml_compute_forward_mul_mat_id(
+             continue;
+         }
+ 
+-        // tiled takes over if profitable for this expert (see tiled.h)
+-        if (ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
++        // tiled takes over if profitable for this expert (bypass when live SubMoE skip is active)
++        if (skip_ref == NULL && ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
+             continue;
+         }
+ 
+@@ -1915,7 +2008,8 @@ static void ggml_compute_forward_mul_mat_id(
+             ggml_compute_forward_mul_mat_id_one_chunk(
+                 dst, src0, src1, ids, cur_a,
+                 ir0_start, ir0_end, ir1_start, ir1_end,
+-                src0_cur, matrix_rows, row_size, src1_cont, wdata
++                src0_cur, matrix_rows, row_size, src1_cont, wdata,
++                skip_ref, submoe_tau, skip_is_gate
+             );
+ 
+             if (nth >= nchunk0 * nchunk1) {

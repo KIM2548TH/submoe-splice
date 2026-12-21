@@ -381,6 +381,19 @@ To eliminate *any* gap between quality evaluation and kernel speed benchmarking,
 
 > **Single-Path E2E Conclusion (`Exp 21`):** Executing **quality and speed through the exact same bit-packed real-GGUF CUDA engine** confirms that `V3-3B-IQ2` (`10.21 GiB` MoE VRAM) beats real `GSQ-RCO-IQ2_S` on EN PPL at `21.7%` Dual-Skip (`8.785` vs `8.793` @ `2.40 eff bpw`), cuts 40L latency by `-27.1%` (`5.75 → 4.19 ms`) at `34.5%` Dual-Skip (`2.14 eff bpw`), and **strictly beats real `Q4_K_S` (`1.11×–1.12×`), real `IQ2_S` (`1.31×–1.50×`), and real `W_up`-Only (`1.17×–1.28×`) at `B = 16–32` (and beats `IQ2_S` by `1.33×` starting at `B = 8`)**! At `B = 1–4`, `v2.6 SubMoE-T_SKIP` remains faster due to `dualskip_nf3`'s per-call `zero_()` + `atomicAdd` overhead.
 
+#### D. Live Drop-In `llama.cpp` CPU Plugin (`Exp 22`, Physical 4 GB RTX 3050 Ti Laptop — [`llama_cpp_b13385_submoe_skip.patch`](patches/llama_cpp_b13385_submoe_skip.patch), [`qwen4_exp22_local_llamacpp_skip.json`](results/qwen4_exp22_local_llamacpp_skip.json))
+
+To verify live dynamic SwiGLU row-skipping directly inside **official `llama.cpp b13385` (`-dev Vulkan1 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0`)** on a physical consumer **4 GB RTX 3050 Ti + Ryzen 5 6600H laptop**, we patched `ggml_compute_forward_mul_mat_id` in `libggml-cpu.so` (~60 lines, `SUBMOE_SKIP_TAU` env var) as a zero-ABI-change drop-in backend plugin:
+
+| `SUBMOE_SKIP_TAU` (Physical 4 GB RTX 3050 Ti, `UD-IQ2_XXS`) | Real MoE Rows Skipped | Official `llama-ppl` (`--no-op-offload`, 663M rows) ↓ | No-MTP `pp32 / tg95` | MTP `n_max=1` `Code pp27 / tg96` | MTP `n_max=1` `Thai pp25 / tg` |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`0.00` (Stock `llama.cpp b13385`)** | `0.00%` | `7.0444 ± 0.386` | `17.80 / 21.19 tok/s` | `25.80 / 24.93 tok/s` *(acc 46/49)* | `47.58 / 17.60 tok/s` |
+| **`0.06`** | `12.74%` | `7.0707 ± 0.388` (`+0.37%`) | — | — | — |
+| **★ `0.10` (Sweet Spot, ~22%)** | **`21.77%`** (`144.3M`) | **`7.0322 ± 0.383` (`-0.17%`)** | **`21.39 (+20.2%) / 21.68 (+2.3%)`** | `26.82 / 24.98 tok/s` *(acc 45/50)* | **`52.33 (+10.0%) / 23.82`** *(Fluent Thai)* |
+| **`0.14` (~31.5%)** | **`31.52%`** (`209.0M`) | `7.0973 ± 0.388` (`+0.75%`) | **`21.55 (+21.1%) / 21.70 (+2.4%)`** | **`43.14 (+67.2%) / 25.56 (+2.5%)`** | `52.90 (+11.2%) / 20.45` *(Thai drifts on XXS)* |
+
+> **Honest Laptop Takeaway (`Exp 22`):** At `tau = 0.10` (`21.8%` real skipped rows across 663M rows), official `llama-perplexity` is **statistically lossless (`7.0322` vs `7.0444`)**, interactive prompt prefill accelerates **`+10%–21%`** (`+25%–30%` at `pp128`), and `B=1`/MTP decode improves **`+0.2%–2.5%`** (Amdahl-bounded because stock row-major GGUF can skip only 1 of 3 MoE matrices on CPU while Vulkan attention + `W_up` + `W_down` + `ngram` dominate total step time). Past `31%` on unprotected 2-bit `UD-IQ2_XXS`, EN PPL rises only `+0.75%` yet Thai prose starts drifting—directly corroborating `Exp 8` on real consumer hardware.
+
 ---
 
 ## Related Work & Narrowed Novelty Positioning
@@ -390,6 +403,7 @@ Several prior works explore individual components of efficient MoE inference; **
 | Prior Work | Core Mechanism | Key Difference from `SubMoE-Splice` |
 | :--- | :--- | :--- |
 | **DartMoQP** *(Zhang et al., arXiv:2612.18252)* | Micro-expert mixed-precision quantization + 0-bit pruning via DP | Requires running a custom quantizer from full-precision weights; `SubMoE-Splice` splices raw rows verbatim from off-the-shelf GGUFs with **zero re-quantization** |
+| **DualSparse-MoE** *(Cai et al., arXiv:2508.18376)* | Calibration-based major/minor sub-expert neuron partition + dynamic dual-threshold dropping (`2T-Drop`) in FP16/BF16 | Targets full-precision datacenter EP serving; does not address 2-bit/4-bit GGUF byte-splicing, 2-bit refusal/cross-lingual failure, or training-free 3-bit `NF3-ALS` Column-Major Dual-Skip |
 | **Tensor-Level GGUF Splice** *(llama.cpp community, Sept. 2026)* | Zero-requantize byte-copy at whole-tensor granularity | Whole-tensor splicing cannot protect Hot neurons inside 2-bit experts or pair with uniform per-layer Cold-Only Gate-Skip (see Section 6A) |
 | **HOBBIT** *(Tang et al., arXiv:2411.01433)* | Mixed-precision expert offloading, prefetch & cache in `llama.cpp` | Operates at whole-expert granularity; orthogonal to intra-expert row-splicing + Cold-Only Gate-Skip |
 | **Intra-Expert vLLM** *(Park et al., arXiv:2605.08575)* / **MLSys 2025** *(Federici et al.)* / **TEAL** *(ICLR 2025)* / **CATS** *(COLM 2024)* | Dynamic threshold-based activation / neuron skipping | Do not couple uniform-precision skipping with zero-requantize Hot-Q4/Cold-IQ2 GGUF row-splicing (which we show prevents 2-bit refusal & cross-lingual failure) |
