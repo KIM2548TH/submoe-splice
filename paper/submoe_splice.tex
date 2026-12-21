@@ -67,8 +67,10 @@ Full-precision (BF16) profiling across all 40 layers $\times$ 256 experts on NVI
 \subsection{Zero-Requantize Row-Splicing}
 Because \texttt{SwiGLU} is invariant to any shared intra-expert neuron permutation $\pi$:
 \begin{equation}
-  W_{\text{down}}\,\big(\text{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big)
-  = (W_{\text{down}} P_\pi^\top)\,\big(\text{SiLU}(P_\pi W_{\text{gate}} x) \odot (P_\pi W_{\text{up}} x)\big),
+\begin{aligned}
+  &W_{\text{down}}\,\big(\text{SiLU}(W_{\text{gate}} x) \odot (W_{\text{up}} x)\big) \\
+  &\quad = (W_{\text{down}} P_\pi^\top)\,\big(\text{SiLU}(P_\pi W_{\text{gate}} x) \odot (P_\pi W_{\text{up}} x)\big),
+\end{aligned}
 \end{equation}
 and GGUF stores \texttt{ffn\_gate\_exps} and \texttt{ffn\_up\_exps} with shape $(d_{\text{model}}, d_{\text{ff}}, E)$ quantized along contiguous row blocks of $n_e[0]=d_{\text{model}}=2048$, every neuron row $j \in \{0,\dots,511\}$ is an independent contiguous byte slice (e.g., 528\,B in \texttt{IQ2\_XXS}, 1,152\,B in \texttt{Q4\_K}). Given calibration energy scores $s_{\ell,e,j} = \sum_t z_{\ell,e,j}(t)^2$, we select the top $N_{\text{hot}}=160$ (31.25\%) rows verbatim from a high-precision official GGUF (\texttt{ISTA-DASLab GSQ-RCO-Q4\_K\_S}) and the remaining $N_{\text{cold}}=352$ (68.75\%) rows verbatim from a compact official GGUF (\texttt{GSQ-RCO-IQ2\_S}), leaving \texttt{ffn\_down\_exps} 100\% untouched in its native \texttt{IQ2\_S} encoding. No weight is ever re-quantized.
 
@@ -231,11 +233,11 @@ To replace analytical offload estimates with 100\% measured end-to-end execution
   \item \textbf{Zero-Permutation \texttt{T\_SKIP} Real-GGUF CUDA (L4):} Eliminating \texttt{A3}'s hot/cold split and \texttt{z\_unperm} scatter (\texttt{tensor\_splice\_moe\_forward}, $\cos=0.99993$--$0.99996$ vs.\ \texttt{libggml}) cuts 40-layer $B=1$ latency from 2.705\,ms (\texttt{A3}) to \textbf{2.193\,ms} (\textbf{1.19$\times$ faster than \texttt{Q4\_K\_S} 2.614\,ms} and $1.05\times$ faster than \texttt{T2} 2.302\,ms), while improving EN PPL ($8.708 \to \mathbf{8.623}$, closing 67\% of the \texttt{IQ2\_S}$\to$\texttt{Q4\_K\_S} gap) and Thai PPL ($17.567 \to \mathbf{17.520}$, closing 70\% of the gap).
 \end{itemize}
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Measured end-to-end official unmodified \texttt{llama.cpp b13526} (\texttt{T2.gguf}) and zero-permutation real-GGUF CUDA (\texttt{T\_SKIP}) benchmarks (Exp~16).}
 \label{tab:exp16}
-\resizebox{\columnwidth}{!}{%
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 Model (Real End-to-End) & Size & T4 16G \texttt{tg128} & L4 24G \texttt{tg128} & 4G@128K VRAM & \texttt{llama-ppl} & L4 40L CUDA \\
@@ -246,7 +248,7 @@ Model (Real End-to-End) & Size & T4 16G \texttt{tg128} & L4 24G \texttt{tg128} &
 \texttt{GSQ-RCO-Q4\_K\_S} & 20.92\,GB & 41.00 (\texttt{-ncmoe 14}) & 60.28 & 3,053\,MiB & \textbf{7.0955} & 2.614\,ms \\
 \bottomrule
 \end{tabular}}
-\end{table}
+\end{table*}
 
 \subsection{Column-Major $W_{\text{down}}$ Dual-Skip Speed Proof \& 2-bit vs.\ 3-bit Post-Hoc Gate}\label{sec:exp17_18}
 \begin{figure*}[t]
