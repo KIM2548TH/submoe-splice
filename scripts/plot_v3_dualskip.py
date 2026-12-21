@@ -53,26 +53,28 @@ th_e21  = [18.470, 18.501, 18.563]
 ax1.plot(bpw_e21, th_e21, "-o", color="#7C3AED", linewidth=2.0, markersize=6.5, zorder=6,
          label="Exp 21: Single-Path NF3-ALS (0-train)")
 
-# Exp 19 V3-3B-T2 (35.2%, 2.52b) and Hot128 (34.2%, 2.63b)
-ax1.scatter([2.52, 2.63], [18.262, 17.915], s=72, marker="^", color="#D97706", zorder=6,
-            label="Exp 19: T2 / Hot128 + NF3 (35% skip)")
+# Exp 25 Single-Path Real-GGUF V3-3B-T2 curve: 0% (3.155b), 21.6% (2.695b), 34.5% (2.421b)
+bpw_t2 = [3.155, 2.695, 2.421]
+th_t2  = [18.026, 17.984, 18.129]
+ax1.plot(bpw_t2, th_t2, "-^", color="#D97706", linewidth=2.0, markersize=6.8, zorder=7,
+         label="Exp 25: Single-Path V3-3B-T2 (beats IQ2 EN+TH)")
 
 # Reference vertical line at IQ2_S 2.50 bpw
 ax1.axvline(2.50, color="#0284C7", linestyle="--", linewidth=1.0, alpha=0.55)
 ax1.text(2.47, 23.25, "IQ2_S 2.50 bpw\nRAM-read wall", color="#0369A1", fontsize=7.8, ha="right", va="top")
 
 # Clean callouts (zero overlap with legend!)
-ax1.annotate("V3-3B-IQ2 34.5%\n(2.14b, -14.3% RAM)", xy=(2.143, 18.563), xytext=(1.96, 19.85),
-             fontsize=7.5, color="#5B21B6", fontweight="bold",
+ax1.annotate("V3-3B-IQ2 34.5%\n(2.14b, -14.3% RAM)", xy=(2.143, 18.563), xytext=(1.94, 20.05),
+             fontsize=7.4, color="#5B21B6", fontweight="bold",
              arrowprops=dict(arrowstyle="->", color="#7C3AED", lw=1.0))
-ax1.annotate("Hot128-NF3\n(17.92, beats IQ2_S)", xy=(2.63, 17.915), xytext=(2.92, 19.15),
-             fontsize=7.5, color="#B45309",
+ax1.annotate("V3-3B-T2 21.6%\n(2.70b, TH 17.98 < IQ2)", xy=(2.695, 17.984), xytext=(2.95, 19.30),
+             fontsize=7.4, color="#B45309", fontweight="bold",
              arrowprops=dict(arrowstyle="->", color="#D97706", lw=0.9))
-ax1.annotate("v2.6 T_SKIP\n(17.52, best B=1)", xy=(2.74, 17.520), xytext=(3.18, 17.85),
-             fontsize=7.5, color="#047857", fontweight="bold",
+ax1.annotate("v2.6 T_SKIP\n(17.52, quality best)", xy=(2.74, 17.520), xytext=(3.32, 17.75),
+             fontsize=7.4, color="#047857", fontweight="bold",
              arrowprops=dict(arrowstyle="->", color="#059669", lw=0.9))
-ax1.annotate("2-bit post-hoc\nThai collapse", xy=(2.65, 20.887), xytext=(3.05, 20.55),
-             fontsize=7.5, color="#B91C1C", fontweight="bold",
+ax1.annotate("2-bit post-hoc\nThai collapse", xy=(2.65, 20.887), xytext=(3.05, 20.70),
+             fontsize=7.4, color="#B91C1C", fontweight="bold",
              arrowprops=dict(arrowstyle="->", color="#DC2626", lw=0.9))
 
 ax1.set_title("A. Quality vs. Effective Read Bandwidth (57K Held-Out)")
@@ -86,48 +88,50 @@ ax1.spines["top"].set_visible(False)
 ax1.spines["right"].set_visible(False)
 
 # ---------------------------------------------------------------------------
-# Panel B: Exp 21 Single-Path Real-GGUF L4 Batch Scaling (Speedup vs Real IQ2_S)
+# Panel B: Exp 25b v3.2 Zero-Memset Dynamic-SplitN Speedup vs Real Dense Q4_K_S
+# (All methods with fair pre-allocated workspaces; Cold-L2 40L at B=1 + L10 B=4..32)
 # ---------------------------------------------------------------------------
-batches = ["B=1", "B=4", "B=8", "B=16", "B=32"]
+batches = ["B=1\n(40L)", "B=1\n(L10)", "B=4", "B=8", "B=16", "B=32"]
 x = np.arange(len(batches))
-w = 0.26
+w = 0.25
 
-# Exact Exp 21 Layer-10 real vecdotq.cuh latencies (us)
-iq2_us   = np.array([47.34, 120.10, 313.17, 672.97, 1270.05])
-q4_us    = np.array([47.34,  96.19, 215.65, 500.75, 1072.98])
-wup35_us = np.array([48.42, 115.54, 294.06, 574.40, 1136.28])
-nf3_35   = np.array([64.51, 126.38, 234.68, 447.16,  969.76])
+# Exact Exp 25b fair pre-allocated workspace latencies (ms for 40L, us for L10)
+q4_t    = np.array([2.612, 32.32, 186.16, 448.54, 866.65, 1931.63])
+iq2_t   = np.array([2.126, 39.44, 160.42, 379.04, 848.55, 1615.07])
+wup35_t = np.array([2.198, 37.57, 152.93, 356.74, 785.66, 1493.91])
+# Best v3.2 NF3 35%: 40L sp16=2.075ms (sp8=2.101ms); L10 B=1 sp8=30.78us; B=4..32 V3-3B-T2 dynamic Split-N
+v32_t   = np.array([2.075, 30.78, 114.26, 290.03, 712.50, 1360.77])
 
-sp_q4    = iq2_us / q4_us
-sp_wup35 = iq2_us / wup35_us
-sp_nf3   = iq2_us / nf3_35
+sp_iq2   = q4_t / iq2_t
+sp_wup35 = q4_t / wup35_t
+sp_v32   = q4_t / v32_t
 
-b1 = ax2.bar(x - w, sp_q4, width=w * 0.92, color="#64748B", label="Real Q4_K_S (vecdotq.cuh)")
-b2 = ax2.bar(x,     sp_wup35, width=w * 0.92, color="#059669", label="Real W_up-Only IQ2 (35% skip)")
-b3 = ax2.bar(x + w, sp_nf3, width=w * 0.92, color="#7C3AED", label="v3.0 Single-Path NF3-ALS (34.5% Dual-Skip)")
+b1 = ax2.bar(x - w, sp_iq2, width=w * 0.92, color="#0284C7", label="Real Dense IQ2_S (_ws)")
+b2 = ax2.bar(x,     sp_wup35, width=w * 0.92, color="#059669", label="Real W_up-Only 35% (_ws)")
+b3 = ax2.bar(x + w, sp_v32, width=w * 0.92, color="#7C3AED", label="v3.2 NF3 Dynamic-SplitN 35% (_ws)")
 
-ax2.axhline(1.0, color="#0284C7", linestyle="--", linewidth=1.1, label="Real Dense IQ2_S Baseline (1.00x)")
+ax2.axhline(1.0, color="#475569", linestyle="--", linewidth=1.1, label="Real Dense Q4_K_S Baseline (1.00x)")
 
-for bars, col, bold in [(b1, "#334155", False), (b2, "#047857", False), (b3, "#5B21B6", True)]:
+for bars, col, bold in [(b1, "#0369A1", False), (b2, "#047857", False), (b3, "#5B21B6", True)]:
     for bar in bars:
         h = bar.get_height()
-        ax2.text(bar.get_x() + bar.get_width() / 2, h + 0.03, f"{h:.2f}x",
-                 ha="center", va="bottom", fontsize=6.9, color=col,
+        ax2.text(bar.get_x() + bar.get_width() / 2, h + 0.025, f"{h:.2f}x",
+                 ha="center", va="bottom", fontsize=6.6, color=col,
                  fontweight="bold" if bold else "normal")
 
-ax2.set_title("B. Single-Path Real-GGUF Speedup on L4 (Exp 21, L10)")
-ax2.set_xlabel("Batch Size (B=1 decode; B=4-32 MTP / prefill / serving)")
-ax2.set_ylabel("Speedup vs. Real Dense IQ2_S (higher is better)")
+ax2.set_title("B. v3.2 Fair-Workspace Speedup vs. Real Q4_K_S (Exp 25b)")
+ax2.set_xlabel("Batch Size (B<=32 Dual-Skip; B>32 auto-dispatches Dense GEMM)")
+ax2.set_ylabel("Speedup vs. Real Dense Q4_K_S (higher is better)")
 ax2.set_xticks(x)
 ax2.set_xticklabels(batches)
 ax2.set_ylim(0.0, 2.08)
 ax2.grid(True, axis="y", linestyle="-", alpha=0.8)
-ax2.legend(loc="upper center", ncol=2, fontsize=7.3, framealpha=0.96)
+ax2.legend(loc="upper center", ncol=2, fontsize=7.1, framealpha=0.96)
 ax2.spines["top"].set_visible(False)
 ax2.spines["right"].set_visible(False)
 
-fig.suptitle("SubMoE-Splice v3.1: Training-Free 3-bit NF3-ALS Column-Major Dual-Skip (Qwen4-35B-A3B)",
-             fontsize=11.5, fontweight="bold", y=0.97)
+fig.suptitle("SubMoE-Splice v3.2: Training-Free 3-bit NF3-ALS Dual-Skip Winning from B=1 to B=32 (L4)",
+             fontsize=11.3, fontweight="bold", y=0.97)
 
 svg_path = os.path.join(REPO_ROOT, "assets", "dualskip_nf3_e2e.svg")
 pdf_path = os.path.join(REPO_ROOT, "paper", "fig_dualskip_nf3.pdf")

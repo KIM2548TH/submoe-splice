@@ -1,0 +1,166 @@
+{
+  "gpu": "NVIDIA L4",
+  "kernel_version": "v3.2 (zero-atomic 8-warp/block direct-write NF3 + fused quantize_q8_1_and_zero + pre-allocated workspaces)",
+  "quant_pack_40l_sec": 53.74,
+  "v3_t2_moe_vram_mib": 12116.0,
+  "v3_t2_total_model_vram_mib": 17505.0,
+  "v3_t2_exact_bpw": {
+    "gate_bpw": 3.081,
+    "up_bpw": 2.884,
+    "down_nf3_bpw": 3.5,
+    "stored_bpw": 3.155
+  },
+  "correctness_cos": {
+    "B1_direct": 0.999979,
+    "B4_direct": 0.999921,
+    "B8_direct": 0.999911,
+    "B8_splitn": 0.999911
+  },
+  "v3_t2_single_path_quality": {
+    "skip_0": {
+      "actual_skip_pct": 0.0,
+      "eff_bpw": 3.155,
+      "ppl_57k": {
+        "en_24k": 8.66,
+        "python_16k": 2.178,
+        "thai_wiki_16k": 18.026
+      },
+      "generations": {}
+    },
+    "skip_22": {
+      "actual_skip_pct": 21.64,
+      "eff_bpw": 2.695,
+      "ppl_57k": {
+        "en_24k": 8.662,
+        "python_16k": 2.182,
+        "thai_wiki_16k": 17.984
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by activating only a small subset of expert networks for each input, rather than processing every token through all parameters. This sparse activation means that while ",
+        "th": "\n\nMixture-of-Experts (MoE) ช่วยประหยัดเวลาคำนวณเพราะโมเดลจะทำงานเฉพาะ Expert ที่เกี่ยวข้องกับการประมวลผลข้อมูลในขณะนั้นๆ เท่านั้น แทนที่จะคำนวณผ่าน Expert ทั้งหมด ทำให้ลดจำนวนการดำเนินการทางคณิตศาสตร์ที่ต้องใช้ได้อย่างมา",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5"
+      }
+    },
+    "skip_35": {
+      "actual_skip_pct": 34.51,
+      "eff_bpw": 2.421,
+      "ppl_57k": {
+        "en_24k": 8.751,
+        "python_16k": 2.186,
+        "thai_wiki_16k": 18.129
+      },
+      "generations": {
+        "en": " Mixture-of-Experts (MoE) reduces compute per token by activating only a small subset of expert networks for each token, rather than processing every token through all parameters. This sparse activation means the model c",
+        "th": "\n\nMixture-of-Experts (MoE) ช่วยลดเวลาในการคำนวณเพราะโมเดลจะทำงานเฉพาะ Expert ที่เกี่ยวข้องหรือจำเป็นกับข้อมูลนั้นๆ เท่านั้น โดยไม่จำเป็นต้องเรียกใช้ Expert ทั้งหมด (Active Parameters) ทำให้การประมวลผลเร็วขึ้นมากเมื่อเทีย",
+        "code": "def is_prime(n: int) -> bool:\n    if n < 2:\n        return False\n    if n == 2:\n        return True\n    if n % 2 == 0:\n        return False\n    for i in range(3, int(n**0.5"
+      }
+    }
+  },
+  "l10_hot_l2_ws_batch_sweep_us": {
+    "B=1": {
+      "dense_q4_k_s_ws_us": 29.76,
+      "dense_iq2_s_ws_us": 36.29,
+      "wup_only_iq2_35_ws_us": 34.97,
+      "v3_iq2_direct_0_us": 103.53,
+      "v3_iq2_direct_22_us": 88.06,
+      "v3_iq2_direct_35_us": 82.11,
+      "v3_iq2_splitn_35_us": 63.31,
+      "v3_t2_direct_22_us": 91.43,
+      "v3_t2_direct_35_us": 81.55,
+      "best_iq2_35_mode": "splitn",
+      "speedup_iq2_35_vs_q4": 0.47,
+      "speedup_iq2_35_vs_iq2": 0.573,
+      "speedup_iq2_35_vs_wup35": 0.552,
+      "speedup_t2_35_vs_q4": 0.365,
+      "speedup_t2_35_vs_iq2": 0.445
+    },
+    "B=4": {
+      "dense_q4_k_s_ws_us": 101.84,
+      "dense_iq2_s_ws_us": 119.6,
+      "wup_only_iq2_35_ws_us": 113.25,
+      "v3_iq2_direct_0_us": 255.76,
+      "v3_iq2_direct_22_us": 241.5,
+      "v3_iq2_direct_35_us": 206.03,
+      "v3_iq2_splitn_35_us": 121.78,
+      "v3_t2_direct_22_us": 238.46,
+      "v3_t2_direct_35_us": 203.06,
+      "best_iq2_35_mode": "splitn",
+      "speedup_iq2_35_vs_q4": 0.836,
+      "speedup_iq2_35_vs_iq2": 0.982,
+      "speedup_iq2_35_vs_wup35": 0.93,
+      "speedup_t2_35_vs_q4": 0.502,
+      "speedup_t2_35_vs_iq2": 0.589
+    },
+    "B=8": {
+      "dense_q4_k_s_ws_us": 214.91,
+      "dense_iq2_s_ws_us": 328.54,
+      "wup_only_iq2_35_ws_us": 293.11,
+      "v3_iq2_direct_0_us": 538.41,
+      "v3_iq2_direct_22_us": 454.82,
+      "v3_iq2_direct_35_us": 387.14,
+      "v3_iq2_splitn_35_us": 227.46,
+      "v3_t2_direct_22_us": 451.39,
+      "v3_t2_direct_35_us": 388.34,
+      "best_iq2_35_mode": "splitn",
+      "speedup_iq2_35_vs_q4": 0.945,
+      "speedup_iq2_35_vs_iq2": 1.444,
+      "speedup_iq2_35_vs_wup35": 1.289,
+      "speedup_t2_35_vs_q4": 0.553,
+      "speedup_t2_35_vs_iq2": 0.846
+    },
+    "B=16": {
+      "dense_q4_k_s_ws_us": 501.2,
+      "dense_iq2_s_ws_us": 657.77,
+      "wup_only_iq2_35_ws_us": 562.71,
+      "v3_iq2_direct_0_us": 1072.26,
+      "v3_iq2_direct_22_us": 912.5,
+      "v3_iq2_direct_35_us": 784.65,
+      "v3_iq2_splitn_35_us": 442.11,
+      "v3_t2_direct_22_us": 907.69,
+      "v3_t2_direct_35_us": 785.25,
+      "best_iq2_35_mode": "splitn",
+      "speedup_iq2_35_vs_q4": 1.134,
+      "speedup_iq2_35_vs_iq2": 1.488,
+      "speedup_iq2_35_vs_wup35": 1.273,
+      "speedup_t2_35_vs_q4": 0.638,
+      "speedup_t2_35_vs_iq2": 0.838
+    },
+    "B=32": {
+      "dense_q4_k_s_ws_us": 1165.91,
+      "dense_iq2_s_ws_us": 1259.0,
+      "wup_only_iq2_35_ws_us": 1122.93,
+      "v3_iq2_direct_0_us": 2273.14,
+      "v3_iq2_direct_22_us": 1897.75,
+      "v3_iq2_direct_35_us": 1593.41,
+      "v3_iq2_splitn_35_us": 915.52,
+      "v3_t2_direct_22_us": 1894.92,
+      "v3_t2_direct_35_us": 1615.28,
+      "best_iq2_35_mode": "splitn",
+      "speedup_iq2_35_vs_q4": 1.273,
+      "speedup_iq2_35_vs_iq2": 1.375,
+      "speedup_iq2_35_vs_wup35": 1.227,
+      "speedup_t2_35_vs_q4": 0.722,
+      "speedup_t2_35_vs_iq2": 0.779
+    }
+  },
+  "cold_l2_40layer_b1_decode_ms": {
+    "dense_q4_k_s_ms": 2.606,
+    "dense_iq2_s_ms": 2.087,
+    "wup_only_iq2_35_ms": 2.174,
+    "v3_iq2_direct_0_ms": 7.641,
+    "v3_iq2_direct_22_ms": 6.327,
+    "v3_iq2_direct_35_ms": 5.47,
+    "v3_iq2_splitn_35_ms": 4.118,
+    "v3_t2_direct_0_ms": 7.859,
+    "v3_t2_direct_22_ms": 6.476,
+    "v3_t2_direct_35_ms": 5.632,
+    "speedup_v3_iq2_35_vs_q4": 0.476,
+    "speedup_v3_iq2_35_vs_iq2": 0.382,
+    "speedup_v3_iq2_35_vs_wup35": 0.397,
+    "speedup_v3_iq2_direct_vs_splitn": 0.753,
+    "speedup_v3_t2_35_vs_q4": 0.463,
+    "speedup_v3_t2_35_vs_iq2": 0.371,
+    "speedup_v3_t2_22_vs_q4": 0.402
+  },
+  "elapsed_sec": 672.3
+}

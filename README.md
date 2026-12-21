@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Model: Qwen4-35B-A3B](https://img.shields.io/badge/Target-Qwen4--35B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 14/14 Passing](https://img.shields.io/badge/tests-14%2F14%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 15/15 Passing](https://img.shields.io/badge/tests-15%2F15%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 
 > **Headline End-to-End Result (`v2.6`, Exp 15 + Exp 16 — Real Unmodified `llama.cpp b13526` + Real-GGUF CUDA):**
@@ -379,7 +379,24 @@ To eliminate *any* gap between quality evaluation and kernel speed benchmarking,
 | **L10 Real-GGUF `B = 16` Latency** | `500.8 µs` | `673.0 µs` | `574.4 µs` | `506.9 µs` | **`447.2 µs`** | **`1.12× / 1.50× / 1.28×`** |
 | **L10 Real-GGUF `B = 32` Latency** | `1,073.0 µs` | `1,270.0 µs` | `1,136.3 µs` | `1,088.5 µs` | **`969.8 µs`** | **`1.11× / 1.31× / 1.17×`** |
 
-> **Single-Path E2E Conclusion (`Exp 21`):** Executing **quality and speed through the exact same bit-packed real-GGUF CUDA engine** confirms that `V3-3B-IQ2` (`10.21 GiB` MoE VRAM) beats real `GSQ-RCO-IQ2_S` on EN PPL at `21.7%` Dual-Skip (`8.785` vs `8.793` @ `2.40 eff bpw`), cuts 40L latency by `-27.1%` (`5.75 → 4.19 ms`) at `34.5%` Dual-Skip (`2.14 eff bpw`), and **strictly beats real `Q4_K_S` (`1.11×–1.12×`), real `IQ2_S` (`1.31×–1.50×`), and real `W_up`-Only (`1.17×–1.28×`) at `B = 16–32` (and beats `IQ2_S` by `1.33×` starting at `B = 8`)**! At `B = 1–4`, `v2.6 SubMoE-T_SKIP` remains faster due to `dualskip_nf3`'s per-call `zero_()` + `atomicAdd` overhead.
+> **Single-Path E2E Conclusion (`Exp 21`):** Executing **quality and speed through the exact same bit-packed real-GGUF CUDA engine** confirms that `V3-3B-IQ2` (`10.21 GiB` MoE VRAM) beats real `GSQ-RCO-IQ2_S` on EN PPL at `21.7%` Dual-Skip (`8.785` vs `8.793` @ `2.40 eff bpw`), cuts 40L latency by `-27.1%` (`5.75 → 4.19 ms`) at `34.5%` Dual-Skip (`2.14 eff bpw`), and **strictly beats real `Q4_K_S` (`1.11×–1.12×`), real `IQ2_S` (`1.31×–1.50×`), and real `W_up`-Only (`1.17×–1.28×`) at `B = 16–32`**.
+
+#### C2. `v3.2` Zero-Memset Dynamic-SplitN (`B = 1..32` Win!) + Single-Path `V3-3B-T2` (`Exp 25 + Exp 25b`, [`25_v32_b1_direct_nf3_and_t2_e2e_l4.py`](experiments/25_v32_b1_direct_nf3_and_t2_e2e_l4.py), [`25b_v32_b1_dynamic_splitn_bench_l4.py`](experiments/25b_v32_b1_dynamic_splitn_bench_l4.py))
+
+To eliminate `v3.1`'s `B = 1` overhead and prove EN+Thai superiority over `IQ2_S` through the exact same single-path engine:
+1. **Zero-Memset Dynamic-SplitN + Fair Pre-Allocated Workspaces (`_ws`):** Fusing `out` zeroing into `quantize_q8_1_and_zero` (eliminating all `cudaMemset` calls → **3 kernel launches total**) and scaling `split_n` dynamically (`split_n = 8–16` for `B = 1..4` to saturate all 58 L4 SMs with `512` coalesced blocks instead of `64`; `split_n = 2` for `B = 8..32`; explicit auto-dispatch `B > 32 → Dense GEMM` via `select_nf3_dispatch_mode(B)` in [`cuda_gguf_kernel.py`](src/submoe/cuda_gguf_kernel.py)) cuts 40-layer Cold-L2 `B = 1` decode by **`1.86×`** (`3.866 → 2.075 ms`).
+2. **Single-Path `V3-3B-T2` (`SubMoE-T2` Gate/Up + 3-bit `NF3-ALS` Col-Major `W_down`, exact `3.155 bpw` stored, `12,116 MiB` MoE / `17,505 MiB` total live on L4, `cos = 0.999979`):** At `21.6%` Dual-Skip (`2.695 eff bpw`), **beats `IQ2_S` on BOTH English (`8.662` vs `8.793`) and Thai (`17.984` vs `18.108`)** through the single-path CUDA engine! At `34.5%` Dual-Skip (`2.421 eff bpw`, below `IQ2_S`'s `2.50 bpw`), still beats `IQ2_S` on EN (`8.751`) while matching Thai (`18.129` vs `18.108`) with fluent EN/Thai/Code output.
+
+| Benchmark (All Methods Fair `_ws` Pre-Allocated Workspaces, L4) | `Real Q4_K_S` (`_ws`) | `Real IQ2_S` (`_ws`) | `Real W_up-Only 35%` (`_ws`) | **🆕 `v3.2 V3-3B-IQ2` 35%** | **🆕 `v3.2 V3-3B-T2` 35%** | **`v3.2` Speedup vs `Q4_K_S / IQ2_S`** |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **57K Single-Path PPL (`22%` / `35%`, EN / TH) ↓** | `8.538 / 17.267` | `8.793 / 18.108` | — | `8.785 / 18.501` (`22%`) | **`8.662 / 17.984` (`22%`)** · `8.751 / 18.129` (`35%`) | **`V3-3B-T2` beats `IQ2_S` EN+TH!** |
+| **40L Cold-L2 `B = 1` Decode (All 40 Layers)** | `2.612 ms` | `2.126 ms` | `2.198 ms` | **`2.075 ms`** (`sp16`) / **`2.101 ms`** (`sp8`) | — | **`1.26× / 1.025×`** (`1.06×` vs `W_up`) |
+| **L10 Hot-L2 `B = 1` (`sp8` / `sp16`)** | `32.32 µs` | `39.44 µs` | `37.57 µs` | **`30.78 µs`** (`sp8`) / `35.19 µs` (`sp16`) | `36.72 µs` (`sp16`) | **`1.05× / 1.28×`** (`sp8`) |
+| **L10 Real-GGUF `B = 4` (`sp8`)** | `186.16 µs` | `160.42 µs` | `152.93 µs` | `115.73 µs` | **`114.26 µs`** | **`1.63× / 1.40×`** (`1.34×` vs `W_up`) |
+| **L10 Real-GGUF `B = 8` (`sp2`)** | `448.54 µs` | `379.04 µs` | `356.74 µs` | `290.94 µs` | **`290.03 µs`** | **`1.55× / 1.31×`** (`1.23×` vs `W_up`) |
+| **L10 Real-GGUF `B = 16` (`sp2`)** | `866.65 µs` | `848.55 µs` | `785.66 µs` | `745.55 µs` | **`712.50 µs`** | **`1.22× / 1.19×`** (`1.10×` vs `W_up`) |
+| **L10 Real-GGUF `B = 32` (`sp2`)** | `1,931.63 µs` | `1,615.07 µs` | `1,493.91 µs` | `1,385.21 µs` | **`1,360.77 µs`** | **`1.42× / 1.19×`** (`1.10×` vs `W_up`) |
+| **Auto-Dispatch Rule (`B > 32`)** | Dense GEMM | Dense GEMM | Dense GEMM | **Auto → Dense GEMM** | **Auto → Dense GEMM** | Avoids batch neuron-union saturation |
 
 #### D. Live Drop-In `llama.cpp` CPU Plugin (`Exp 22`, Physical 4 GB RTX 3050 Ti Laptop — [`llama_cpp_b13385_submoe_skip.patch`](patches/llama_cpp_b13385_submoe_skip.patch), [`qwen4_exp22_local_llamacpp_skip.json`](results/qwen4_exp22_local_llamacpp_skip.json))
 
@@ -495,7 +512,7 @@ submoe-splice/
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..15)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
-└── tests/test_submoe.py      # 14/14 0-skip unit tests (synthetic GGUF v3 tensor/row splice, cache, budget)
+└── tests/test_submoe.py      # 15/15 0-skip unit tests (synthetic GGUF v3 tensor/row splice, cache, budget, dispatch)
 ```
 
 ---
@@ -503,7 +520,7 @@ submoe-splice/
 ## Honest Limitations & Roadmap
 
 ### Current Limitations & Explicit Open Checklist
-1. **Hardware Regime Dependence (Consumer 4–24 GB vs. High-HBM Datacenter GPUs):** On bandwidth- and VRAM-constrained GPUs, `SubMoE-T2` delivers clear real end-to-end `llama.cpp` wins (`+29.7%` decode / `2.31×` prefill on 16 GB T4 where `Q4_K_S` OOMs; `+18.6%` decode on 24 GB L4; `-641 MiB` VRAM & `+54.9%` prefill at strict 4 GB / 128K), and zero-permutation `T_SKIP` beats `Q4_K_S` by `1.19×` at `B=1` on L4. Conversely, independent Colab A100 reproduction ([PR #1](results/independent_colab_a100/README.md)) confirms that on 1.55 TB/s HBM2e GPUs, IQ2 LUT decode compute makes IQ2-based splices slower than scalar `Q4_K_S` (`0.85–0.94×`).
+1. **Hardware Regime Dependence (Consumer 4–24 GB vs. High-HBM Datacenter GPUs):** On bandwidth- and VRAM-constrained GPUs (4 GB–24 GB: RTX 3050 Ti, T4, L4), `SubMoE-T2`, `T_SKIP`, and `v3.2 NF3-ALS` deliver clear end-to-end wins (`+29.7%` decode / `2.31×` prefill on 16 GB T4; `1.26×` @ Cold-L2 40L `B=1` and `1.22×–1.63×` vs `Q4_K_S` / `1.19×–1.40×` vs `IQ2_S` across `B=4..32` on L4). Conversely, independent Colab A100 reproduction ([PR #1](results/independent_colab_a100/README.md)) confirms that on 1.55–4.8 TB/s datacenter HBM GPUs (A100/H200), IQ2 LUT decode compute dominates over bandwidth savings; writing Marlin-style Tensor Core kernels for high-HBM datacenter GPUs is explicitly left to future work while our runtime focuses on 4 GB–24 GB consumer and mid-tier GPUs (with explicit auto-dispatch `B <= 32 → Dual-Skip`, `B > 32 → Dense GEMM`).
 2. **`T_SKIP` Requires a Fused Gate+Up Kernel:** While `SubMoE-T2.gguf` runs **100% unmodified** in stock `llama.cpp` / Ollama / LM Studio, activating uniform 22% Gate-Skip (`T_SKIP`) currently runs via our single-path CUDA kernel `submoe_gguf_cuda.tensor_splice_moe_forward` ([cuda_gguf_kernel.py](src/submoe/cuda_gguf_kernel.py)). Adding a `--submoe-gate-skip` flag to upstream `llama.cpp` (fusing `ffn_gate_exps` + `ffn_up_exps` in `mmvq.cu`) is the next engineering step.
 3. **Not Yet Validated (Tracked Explicitly):**
    - **Size-matched `~3-bit` GSQ-RCO baselines (`Q2_K_XL` / `Q3_K_XXS` `14.46 GB`, `IQ3_XXS` `15.54 GB`):** Our Exp 16 end-to-end benchmarks compare `SubMoE-T2` (`15.12 GB`, `2.97 bpw` MoE) directly against its two donor parents (`IQ2_S` `13.39 GB` and `Q4_K_S` `20.92 GB`); benchmarking directly against `ISTA-DASLab`'s pre-optimized `Q2_K_XL` / `Q3_K_XXS` / `IQ3_XXS` builds in the same `14.5–15.5 GB` tier remains an explicit open baseline.

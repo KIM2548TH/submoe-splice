@@ -392,6 +392,16 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertIn("blk.39.ffn_up_exps.weight", sel)
         self.assertNotIn("blk.20.ffn_up_exps.weight", sel)
 
+    def test_nf3_auto_dispatch_policy(self):
+        from submoe.cuda_gguf_kernel import DUALSKIP_MAX_BATCH, select_nf3_dispatch_mode
+        self.assertEqual(DUALSKIP_MAX_BATCH, 32)
+        self.assertEqual(select_nf3_dispatch_mode(1), "dualskip_splitn_high")
+        self.assertEqual(select_nf3_dispatch_mode(4), "dualskip_splitn_high")
+        self.assertEqual(select_nf3_dispatch_mode(8), "dualskip_splitn")
+        self.assertEqual(select_nf3_dispatch_mode(32), "dualskip_splitn")
+        self.assertEqual(select_nf3_dispatch_mode(33), "dense_gemm")
+        self.assertEqual(select_nf3_dispatch_mode(512), "dense_gemm")
+
 
 if __name__ == "__main__":
     unittest.main()
