@@ -4,6 +4,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Model: Qwen4-35B-A3B](https://img.shields.io/badge/Target-Qwen4--35B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 [![Tests: 14/14 Passing](https://img.shields.io/badge/tests-14%2F14%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 
 > **Headline End-to-End Result (`v2.6`, Exp 15 + Exp 16 — Real Unmodified `llama.cpp b13526` + Real-GGUF CUDA):**
 > Build a **100% standard drop-in `~3-bit` mixed-precision `.gguf`** (`Qwen4-35B-A3B-SubMoE-T2`: **`15.12 GB`** shard-1 / **`2.97 bpw`** MoE — comparable in size to `Q2_K_XL`/`Q3_K_XXS` `14.46 GB` and `IQ3_XXS` `15.54 GB`, `+1.73 GB` over `IQ2_S` `13.39 GB`, **`-5.80 GB` / `-27.7%` smaller than `Q4_K_S` `20.92 GB`**) directly from `GSQ-RCO-IQ2_S` + `GSQ-RCO-Q4_K_S` using **`submoe-splice-gguf`** ([gguf_tensor_splicer.py](src/submoe/gguf_tensor_splicer.py) + [qwen4_t2_25tensors.json](configs/qwen4_t2_25tensors.json)) with **zero training, zero requantization, and zero custom CUDA required for `T2`**:
@@ -325,7 +326,11 @@ All numbers in this section are **100% real measured end-to-end executions** (ze
 
 ### 10. `v3.0` Column-Major `W_down` Dual-Skip & 0-Training 3-bit `NF3-ALS` Engine ([Exp 17](experiments/17_v3_dualskip_cpu_gate.cpp), [Exp 18](experiments/18_v3_cocompensated_dualskip_quality_gate.py), [Exp 19 H200](experiments/19_v3_3bit_col_wdown_dualskip.py), [Exp 20A CPU](experiments/20_v3_nf3_dualskip_cpu_bench.cpp), [Exp 20B GPU](experiments/20_v3_nf3_dualskip_gpu_bench.py))
 
-Because GGUF stores `ffn_down_exps` row-major along `ne[0] = d_ff = 512` (two 256-element super-blocks), `T_SKIP` can skip `W_up` but must still read `W_down` dense. We ran a **four-stage evaluation (`Exp 17–20`)** covering ideal 2-bit speed (`Exp 17`), 2-bit vs. 3-bit post-hoc quality (`Exp 18–19`), and **real bit-packed 3-bit Group-32 `NF3-ALS` (`3.50 bpw`, 14 B/32 weights) Dual-Skip kernels on both CPU AVX2 and NVIDIA L4 CUDA (`Exp 20`)**:
+Because GGUF stores `ffn_down_exps` row-major along `ne[0] = d_ff = 512` (two 256-element super-blocks), `T_SKIP` can skip `W_up` but must still read `W_down` dense. We ran a **four-stage evaluation (`Exp 17–21`)** covering ideal 2-bit speed (`Exp 17`), 2-bit vs. 3-bit post-hoc quality (`Exp 18–19`), real bit-packed 3-bit Group-32 `NF3-ALS` (`3.50 bpw`, 14 B/32 weights) Dual-Skip kernels on both CPU AVX2 and NVIDIA L4 CUDA (`Exp 20`), and **TRUE single-path real-GGUF end-to-end execution across all 40 layers (`Exp 21`)**:
+
+<p align="center">
+  <img src="assets/dualskip_nf3_e2e.svg" width="95%" alt="SubMoE-Splice v3.1 Training-Free 3-bit NF3-ALS Column-Major Dual-Skip Quality and Single-Path Real-GGUF Speedup" />
+</p>
 
 #### A. Quality Gate: 2-bit Post-Hoc (`Exp 18`, NO-GO) vs. 3-bit Group-32 `NF3-ALS` (`Exp 19`, **0-Training Conditional GO!**)
 
