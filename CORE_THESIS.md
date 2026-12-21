@@ -69,11 +69,14 @@ Any speedups added after `v1.0` are modular **Phase-2 System Extensions** (`v2.0
 
 ---
 
-## 6. `v2.7–v2.8` Column-Major `W_down` Dual-Skip Gate (`Exp 17–19`)
+## 6. `v2.7–v3.0` Column-Major `W_down` Dual-Skip Gate & Real `NF3-ALS` Engine (`Exp 17–20`)
 
-- **Speed Gate (`Exp 17`, PASS):** Simultaneous `W_up + W_down` Column-Major Dual-Skip achieves **`1.29×–1.36×` vs `Q2_0` and `1.09×–1.15×` vs `Q4_0`** on real CPU DDR5 (Ryzen 5 6600H, `-23.3%` to `-30.0%` RAM reads vs Q2, `-57.4%` to `-61.1%` vs Q4) and **`1.60×–1.92×` vs `Q4`** on L4 GPU CUDA (`B=4..32`, Active-Index Compaction, `cos = 1.0000000`).
-- **2-bit Quality Gate (`Exp 18`, NO-GO):** Fast post-hoc 2-bit re-quantization of Column-Major `W_down` (`NF2-ALS` + Hot-128 Q4, with or without EN ridge co-compensation) degrades Thai PPL from `17.520` (`v2.6 T_SKIP`) to `20.89–25.36` (confirming 2-bit Column-Major requires gradient training).
+- **Ideal 2-bit Speed Ceiling (`Exp 17`, PASS):** Simultaneous `W_up + W_down` 2-bit Column-Major Dual-Skip reaches **`1.60×–1.92×` vs `Q4`** on L4 GPU CUDA (`B=4..32`, Active-Index Compaction, `cos = 1.0000000`).
+- **2-bit Quality Gate (`Exp 18`, NO-GO):** Fast post-hoc 2-bit re-quantization of Column-Major `W_down` degrades Thai PPL from `17.520` (`v2.6 T_SKIP`) to `20.89–25.36` (proving 2-bit Column-Major requires gradient training).
 - **3-bit `NF3-ALS` Quality Gate (`Exp 19`, 0-Training Conditional GO):** Stepping Column-Major `W_down` to 3-bit Group-32 Lloyd-Max `NF3-ALS` (`3.50 bpw`, 4.3s across all 40 layers, zero gradient training) eliminates Exp 18's Thai collapse and Vietnamese leakage completely:
   - **`V3-3B-IQ2` (`2.83` stored / `2.12 eff bpw` @ 35.4% Dual-Skip, `-15.2%` vs `IQ2_S`):** `EN 8.909 / Py 2.186 / Thai 18.713` (`0%→35.4%` Dual-Skip adds only `+0.032` Thai).
-  - **`V3-3B-T2` (`3.31` stored / `2.52 eff bpw` @ 35.2% Dual-Skip):** `EN 8.773` (beats `IQ2_S` `8.793`) / `Py 2.193` / `Thai 18.262`; at `22.2%` skip (`2.81 eff bpw`), Dual-Skip improves both EN (`8.697→8.677`) and Thai (`18.209→18.173`).
-  - **`V3-3B-Hot128` (`3.39` stored / `2.63 eff bpw` @ 34.2% Dual-Skip):** `Thai 17.915` (beats `IQ2_S` `18.108` with zero training!) and fluent native Thai/EN/Code generation.
+  - **`V3-3B-T2` (`3.31` stored / `2.52 eff bpw` @ 35.2% Dual-Skip):** `EN 8.773` (beats `IQ2_S` `8.793`) / `Py 2.193` / `Thai 18.262`.
+  - **`V3-3B-Hot128` (`3.39` stored / `2.63 eff bpw` @ 34.2% Dual-Skip):** `Thai 17.915` (beats `IQ2_S` `18.108` with zero training!).
+- **Real Bit-Packed 3-bit `NF3-ALS` Hardware Benchmarks (`Exp 20A CPU + Exp 20B GPU`):**
+  - **NVIDIA L4 GPU CUDA (`__shfl_sync` warp-register LUT, `cos = 0.9999999`):** Beats `Dense Q4` by **`1.25×–1.92×` (35% skip) / `1.40×–2.20×` (45% skip)**, `Dense Q2` by **`1.19×–1.47×` / `1.37×–1.67×`**, and `v2.6 W_up-Only` by **`1.05×–1.24×`** across **`B = 4..32`** (trailing at `B=1`, `61–71` vs `41.6 µs`, due to `atomicAdd`/zero overhead).
+  - **Ryzen 5 6600H DDR5-4800 CPU (`vpshufb` AVX2-only):** Cuts RAM traffic by **`-52.7%` vs `Q4_0`** (`268` vs `566 MB`) and **`-14.8%` vs `Q2_0`** (`315 MB`), but without AVX-512, 3-bit LUT unpack is ALU-bound at `~16.3 GB/s` (`16.0–16.4 ms`, tying `Q2_0` `15.98 ms` while vectorized `Q4_0` `vpmaddubsw` hits `38.9 GB/s` / `14.54 ms` and `v2.6 T_SKIP` hits `14.50 ms`). **Takeaway:** Use `v2.6 T_SKIP` for `B=1` single-stream latency; use `v3.0 NF3-ALS` Dual-Skip for training-free GPU batched (`B >= 4`) / MTP / low-bandwidth-bus (`<= 20 GB/s`) workloads.

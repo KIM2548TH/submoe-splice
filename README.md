@@ -323,22 +323,11 @@ All numbers in this section are **100% real measured end-to-end executions** (ze
 
 ---
 
-### 10. Column-Major `W_down` Dual-Skip Blueprint & 0-Training 3-bit `NF3-ALS` Breakthrough ([Exp 17 CPU](experiments/17_v3_dualskip_cpu_gate.cpp), [Exp 17 GPU](experiments/17_v3_dualskip_gpu_gate.py), [Exp 18 2-bit Gate](experiments/18_v3_cocompensated_dualskip_quality_gate.py), [Exp 19 3-bit NF3](experiments/19_v3_3bit_col_wdown_dualskip.py))
+### 10. `v3.0` Column-Major `W_down` Dual-Skip & 0-Training 3-bit `NF3-ALS` Engine ([Exp 17](experiments/17_v3_dualskip_cpu_gate.cpp), [Exp 18](experiments/18_v3_cocompensated_dualskip_quality_gate.py), [Exp 19 H200](experiments/19_v3_3bit_col_wdown_dualskip.py), [Exp 20A CPU](experiments/20_v3_nf3_dualskip_cpu_bench.cpp), [Exp 20B GPU](experiments/20_v3_nf3_dualskip_gpu_bench.py))
 
-Because GGUF stores `ffn_down_exps` row-major along `ne[0] = d_ff = 512` (two 256-element super-blocks), `T_SKIP` can skip `W_up` but must still read `W_down` dense. We ran a **three-stage gate (`Exp 17–19`)** testing whether storing `W_down` **Column-Major** (enabling simultaneous **`W_up + W_down` Dual-Skip**) works in both hardware speed and post-hoc quantization quality:
+Because GGUF stores `ffn_down_exps` row-major along `ne[0] = d_ff = 512` (two 256-element super-blocks), `T_SKIP` can skip `W_up` but must still read `W_down` dense. We ran a **four-stage evaluation (`Exp 17–20`)** covering ideal 2-bit speed (`Exp 17`), 2-bit vs. 3-bit post-hoc quality (`Exp 18–19`), and **real bit-packed 3-bit Group-32 `NF3-ALS` (`3.50 bpw`, 14 B/32 weights) Dual-Skip kernels on both CPU AVX2 and NVIDIA L4 CUDA (`Exp 20`)**:
 
-#### A. Speed Gate (`Exp 17`, PASS — Real AVX2+FMA CPU DDR5 + Real CUDA Active-Index Compaction on L4, `cos = 1.0000000`)
-
-| Target Hardware & Regime | `Dense Q4` | `Dense Q2` Row | `v2.6 W_up-Only (35%)` | **`v3.0 Dual-Skip Col-Major (35%)`** | **`v3.0 Dual-Skip (45%)`** | Speedup (`v3 35%` vs Q4 / Q2 / Wup) |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **CPU DDR5 (`B=1`, Ryzen 5 6600H, 40L × Top-8)** | `16.31 ms` (`566 MB`) | `19.26 ms` (`315 MB`) | `17.27 ms` (`278 MB`) | **`14.92 ms`** (**`241 MB`, `-23.3%` vs Q2**) | **`14.18 ms`** (`220 MB`, `-30%`) | **`1.09×` / `1.29×` / `1.16×`** |
-| **GPU CUDA L4 (`B=1`, 1L, 64-blk Split-N)** | `43.81 µs` | `43.64 µs` | **`41.50 µs`** | `51.57 µs` *(~8 µs `memset`)* | `47.73 µs` | `0.85×` / `0.85×` / `0.80×` |
-| **GPU CUDA L4 (`B=4`, MTP / Prefill / Serving)** | `227.27 µs` | `213.40 µs` | `188.90 µs` | **`142.14 µs`** | **`127.69 µs`** | **`1.60×` / `1.50×` / `1.33×`** |
-| **GPU CUDA L4 (`B=8`)** | `582.52 µs` | `534.70 µs` | `435.94 µs` | **`340.17 µs`** | **`299.59 µs`** | **`1.71×` / `1.57×` / `1.28×`** |
-| **GPU CUDA L4 (`B=16`)** | `1,268.28 µs` | `1,057.90 µs` | `960.02 µs` | **`709.54 µs`** | **`652.13 µs`** | **`1.79×` / `1.49×` / `1.35×`** |
-| **GPU CUDA L4 (`B=32`)** | `2,864.23 µs` | `2,017.11 µs` | `1,821.95 µs` | **`1,491.29 µs`** | **`1,353.92 µs`** | **`1.92×` / `1.35×` / `1.22×`** |
-
-#### B. Quality Gate: 2-bit Post-Hoc (`Exp 18`, NO-GO) vs. 3-bit Group-32 `NF3-ALS` (`Exp 19`, **0-Training Conditional GO!**)
+#### A. Quality Gate: 2-bit Post-Hoc (`Exp 18`, NO-GO) vs. 3-bit Group-32 `NF3-ALS` (`Exp 19`, **0-Training Conditional GO!**)
 
 Replacing Column-Major `W_down` with **2-bit** post-hoc quantization (`Exp 18`, 4 levels) caused severe Thai perplexity degradation (`17.52 → 20.89–25.36`). Stepping Column-Major `W_down` up by just 1 bit to **3-bit Group-32 Lloyd-Max `NF3-ALS`** (`8` levels, `3.50 bpw`, quantized across all 40 layers in **`4.3 seconds`** on H200 with **zero gradient training**, [`results/qwen4_exp19_3bit_col_wdown.json`](results/qwen4_exp19_3bit_col_wdown.json)) cuts quantization MSE by `~4×`, completely eliminates cross-lingual glitches, and breaks below `IQ2_S`'s `2.50 bpw` RAM-read floor via True Dual-Skip:
 
@@ -354,11 +343,23 @@ Replacing Column-Major `W_down` with **2-bit** post-hoc quantization (`Exp 18`, 
 | **🆕 Exp 19 `V3-3B-T2` (35.2%)** (`T2` Gate/Up + 3-bit `NF3` Col `W_down`) | `3.31 (2.52)` | **Yes (`35.2%`)** | **`8.773`** | `2.193` | `18.262` | **Matches `IQ2_S` RAM read (`2.52` vs `2.50`), beats `IQ2_S` EN**, Thai `+0.15` |
 | **🆕 Exp 19 `V3-3B-Hot128` (34.2%)** (`T2` + Hot128-Q4 / Cold384-`NF3`) | `3.39 (2.63)` | **Yes (`34.2%`)** | `8.841` | `2.193` | **`17.915`** | **Beats `IQ2_S` on Thai (`17.915` vs `18.108`) with 0 training!** Fluent Thai |
 
-> **Key Takeaway (`Exp 17–19`):**
-> 1. **2-bit Column-Major `W_down` requires gradient training (`Exp 18`), but 3-bit `NF3-ALS` Column-Major `W_down` works training-free in 4.3 seconds (`Exp 19`):** Stepping from 2-bit to 3-bit Group-32 `NF3-ALS` completely eliminates Exp 18's Thai collapse (`24.10 → 18.71` / `17.91`) and zero-shots fluent native Thai/EN/Code with zero Vietnamese leakage.
-> 2. **Clear Pareto Split:**
->    - **`v2.6 SubMoE-T2` / `SubMoE-T_SKIP`** remains the **highest-quality zero-requantize drop-in** (`EN 8.623 / Thai 17.520`, `2.74 eff bpw`) because it keeps ISTA-DASLab's 192-H200-hr GSQ-trained `W_down`.
->    - **`Exp 19 V3-3B-IQ2` (`2.83` stored / `2.12 eff bpw` @ 35.4% Dual-Skip)** breaks cleanly below `IQ2_S`'s `2.50 bpw` per-token RAM-read wall (`-15.2%` less RAM read, `~14.4 GB` file) with **zero gradient training**, motivating a dedicated real bit-packed 3-bit `NF3-ALS` Column-Major Dual-Skip CPU+CUDA kernel benchmark (`Exp 20`).
+#### B. Real Bit-Packed 3-bit `NF3-ALS` (`3.50 bpw`) Dual-Skip Hardware Benchmarks (`Exp 20A CPU + Exp 20B GPU`, [`qwen4_exp20_nf3_dualskip_bench.json`](results/qwen4_exp20_nf3_dualskip_bench.json))
+
+We packed `NF3-ALS` into exact **14 bytes / 32 weights (`3.500 bpw` = 2B FP16 scale + 8B `lo2` + 4B `hi1`)** and benchmarked both **NVIDIA L4 CUDA** (using single-cycle warp-register `__shfl_sync(0xffffffff, lut_reg, code, 8)` LUT decode to eliminate `__constant__` warp serialization, `cos = 0.9999999` vs FP32) and **Ryzen 5 6600H AVX2 DDR5** (`vpshufb` 32-wide LUT vs strengthened zero-inner-`hadd` vectorized `Q4_0`/`Q2_0` `maddubs`):
+
+| Hardware & Regime | `Dense Q4` (`4.50b`) | `Dense Q2` (`2.50b`) | `v2.6 W_up-Only` | **🆕 `NF3` Dual-Skip 35% (`2.13b`)** | **🆕 `NF3` Dual-Skip 45% (`1.93b`)** | Speedup (`35%` → `45%` vs Q4 / Q2 / Wup) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **GPU CUDA L4 (`B=1`, 1L, `__shfl_sync`)** | `46.13 µs` | `44.04 µs` | **`41.62 µs`** | `70.98 µs` | `61.10 µs` | `0.65× / 0.62× / 0.59×` *(B=1 atomic+zero overhead)* |
+| **GPU CUDA L4 (`B=4`, MTP / Prefill)** | `202.07 µs` | `228.17 µs` | `199.70 µs` | **`161.73 µs`** | **`144.71 µs`** | **`1.25× / 1.41× / 1.24×`** → **`1.40× / 1.58× / 1.38×`** |
+| **GPU CUDA L4 (`B=8`)** | `605.06 µs` | `572.88 µs` | `434.79 µs` | **`390.92 µs`** | **`342.10 µs`** | **`1.55× / 1.47× / 1.11×`** → **`1.77× / 1.67× / 1.27×`** |
+| **GPU CUDA L4 (`B=16`)** | `1,544.88 µs` | `1,262.50 µs` | `1,109.51 µs` | **`935.23 µs`** | **`786.19 µs`** | **`1.65× / 1.35× / 1.19×`** → **`1.97× / 1.61× / 1.41×`** |
+| **GPU CUDA L4 (`B=32`)** | `3,526.98 µs` | `2,190.54 µs` | `1,930.95 µs` | **`1,839.13 µs`** | **`1,604.34 µs`** | **`1.92× / 1.19× / 1.05×`** → **`2.20× / 1.37× / 1.20×`** |
+| **CPU DDR5-4800 (`B=1`, 40L, AVX2-only)** | `14.54 ms` (`566 MB`, `38.9 GB/s`) | `15.98 ms` (`315 MB`, `19.7 GB/s`) | **`14.50 ms`** (`340 MB`) | `16.41 ms` (**`268 MB`, `-52.7%` vs Q4**) | `16.00 ms` (**`243 MB`, `-22.7%` vs Q2**) | `0.89× / 0.97× / 0.88×` *(AVX2 LUT compute-bound)* |
+
+> **Honest Hardware Verdict (`Exp 17–20`):**
+> 1. **GPU CUDA (`B >= 4`, MTP / Prefill / Multi-User Serving) — CLEAR WIN (`v3.0`):** With warp-register `__shfl_sync` LUT decoding (`cos = 0.9999999`), even training-free 3-bit `NF3-ALS` Column-Major Dual-Skip cleanly beats **`Dense Q4` (`1.25×–2.20×`)**, **`Dense Q2` (`1.19×–1.67×`)**, and **`v2.6 W_up-Only` (`1.05×–1.41×`)** across every `B >= 4`, with zero gradient training!
+> 2. **Single-Stream `B = 1` Latency — `v2.6 SubMoE-T_SKIP` Still Wins:** On L4 `B = 1` (`41.62` vs `61–71 µs`) and on fast DDR5-4800 AVX2 CPUs (`14.50` vs `16.00–16.41 ms`, where `Q4_0` `vpmaddubsw` hits `38.9 GB/s` while 3-bit `NF3` LUT unpack caps at `~16.3 GB/s` without AVX-512), **`v2.6 SubMoE-T_SKIP` (`EN 8.623 / Thai 17.520`) remains the #1 single-user `B=1` champion**, while `V3-3B-IQ2`'s `-52.7%` / `-14.8%` memory-read reduction (`268 MB/tok`) pays off immediately on **GPU `B >= 4`** and **lower-bandwidth RAM/PCIe buses (`<= 20 GB/s`)**.
+> 3. **Future Direction (`Exp 17` 2-bit ceiling):** Training `GSQ-RCO`/`DartMoQP` natively with 2-bit Column-Major `W_down` combines `Exp 17`'s peak speed (`1.60×–1.92×` GPU, `14.18–14.92 ms` CPU) with `GSQ-RCO` quality.
 
 ---
 

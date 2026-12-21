@@ -1,0 +1,33 @@
+{
+  "experiment": "Exp 20: Real Bit-Packed 3-bit Group-32 NF3-ALS Column-Major W_down Dual-Skip (CPU AVX2 + GPU CUDA L4)",
+  "format": "BlockNF3 = 14 B / 32 weights = 3.500 bpw (2B FP16 scale + 8B lo2 + 4B hi1); V3-3B-IQ2 stored = 2.833 bpw, 35% Dual-Skip = 2.133 eff bpw (-14.8% vs Q2_0, -52.7% vs Q4_0), 45% Dual-Skip = 1.933 eff bpw",
+  "exp20a_cpu_ddr5": {
+    "cpu": "AMD Ryzen 5 6600H (AVX2+FMA+vpshufb, 8 OpenMP threads, DDR5-4800, 40L x Top-8, B=1, >1.3 GB working set)",
+    "correctness_vpshufb_vs_fp32_cos": 0.99999434,
+    "correctness_vpermps_vs_fp32_cos": 1.0,
+    "benchmarks_40layer_ms": {
+      "dense_q4_0_vec_maddubs": {"mb_per_tok": 566.2, "eff_bpw": 4.50, "ms": 14.54, "gb_s": 38.9},
+      "dense_q2_0_vec_maddubs": {"mb_per_tok": 314.6, "eff_bpw": 2.50, "ms": 15.98, "gb_s": 19.7},
+      "v26_submoe_t_skip_22_wup": {"mb_per_tok": 339.9, "eff_bpw": 2.70, "ms": 14.50, "gb_s": 23.4},
+      "v3_3b_iq2_nf3_0skip": {"mb_per_tok": 356.5, "eff_bpw": 2.83, "ms": 23.78, "gb_s": 15.0},
+      "v3_3b_iq2_nf3_22skip": {"mb_per_tok": 301.0, "eff_bpw": 2.39, "ms": 19.01, "gb_s": 15.8},
+      "v3_3b_iq2_nf3_35skip": {"mb_per_tok": 268.0, "eff_bpw": 2.13, "ms": 16.41, "gb_s": 16.3},
+      "v3_3b_iq2_nf3_45skip": {"mb_per_tok": 243.0, "eff_bpw": 1.93, "ms": 16.00, "gb_s": 15.2},
+      "v3_3b_t2_nf3_35skip": {"mb_per_tok": 313.0, "eff_bpw": 2.49, "ms": 16.76, "gb_s": 18.7}
+    },
+    "honest_finding": "V3-3B-IQ2 @ 35% Dual-Skip cuts RAM traffic by -52.7% vs Q4_0 (268.0 vs 566.2 MB) and -14.8% vs Q2_0 (314.6 MB). However, on fast DDR5-4800 (~40 GB/s) without AVX-512, vectorized Q4_0 vpmaddubsw reaches 38.9 GB/s (14.54 ms) while 3-bit NF3 LUT unpack is AVX2 ALU-bound at ~16.3 GB/s (16.0-16.4 ms, tying Q2_0 15.98 ms). Thus on fast AVX2 DDR5, v2.6 T_SKIP (14.50 ms) wins on wall-clock latency, whereas V3-3B-IQ2's -52.7% bandwidth win specifically favors slower memory/PCIe buses (<=20 GB/s) or AVX-512/NEON/GPU targets."
+  },
+  "exp20b_gpu_l4_cuda": {
+    "gpu": "NVIDIA L4 (Ada sm_89)",
+    "kernel": "Warp-register __shfl_sync(0xffffffff, lut_reg, code, 8) 3-bit NF3-ALS Col-Major Dual-Skip + Active-Index Compaction (128 threads/block, 64-block Split-N)",
+    "correctness_cos": 0.9999999,
+    "correctness_max_abs_err": 2.98e-08,
+    "batch_benchmarks_1layer_us": {
+      "B=1":  {"q4": 46.13,   "q2": 44.04,   "wup35": 41.62,   "nf3_0": 87.86,   "nf3_22": 78.69,   "nf3_35": 70.98,   "nf3_45": 61.10,   "sp35_vs_q4": 0.65, "sp35_vs_q2": 0.62, "sp35_vs_wup35": 0.59, "sp45_vs_q4": 0.75, "sp45_vs_q2": 0.72},
+      "B=4":  {"q4": 202.07,  "q2": 228.17,  "wup35": 199.70,  "nf3_0": 226.20,  "nf3_22": 184.35,  "nf3_35": 161.73,  "nf3_45": 144.71,  "sp35_vs_q4": 1.25, "sp35_vs_q2": 1.41, "sp35_vs_wup35": 1.24, "sp45_vs_q4": 1.40, "sp45_vs_q2": 1.58},
+      "B=8":  {"q4": 605.06,  "q2": 572.88,  "wup35": 434.79,  "nf3_0": 530.17,  "nf3_22": 457.95,  "nf3_35": 390.92,  "nf3_45": 342.10,  "sp35_vs_q4": 1.55, "sp35_vs_q2": 1.47, "sp35_vs_wup35": 1.11, "sp45_vs_q4": 1.77, "sp45_vs_q2": 1.67},
+      "B=16": {"q4": 1544.88, "q2": 1262.50, "wup35": 1109.51, "nf3_0": 1191.16, "nf3_22": 1031.33, "nf3_35": 935.23,  "nf3_45": 786.19,  "sp35_vs_q4": 1.65, "sp35_vs_q2": 1.35, "sp35_vs_wup35": 1.19, "sp45_vs_q4": 1.97, "sp45_vs_q2": 1.61},
+      "B=32": {"q4": 3526.98, "q2": 2190.54, "wup35": 1930.95, "nf3_0": 2419.97, "nf3_22": 2174.28, "nf3_35": 1839.13, "nf3_45": 1604.34, "sp35_vs_q4": 1.92, "sp35_vs_q2": 1.19, "sp35_vs_wup35": 1.05, "sp45_vs_q4": 2.20, "sp45_vs_q2": 1.37}
+    }
+  }
+}

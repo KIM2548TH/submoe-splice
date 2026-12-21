@@ -1,0 +1,71 @@
+{
+  "gpu": "NVIDIA L4",
+  "format": "V3-3B-IQ2: Q2 Gate/Up (2.50 bpw) + Bit-Packed 3-bit Group-32 NF3-ALS Col-Major W_down (3.50 bpw)",
+  "stored_bpw": 2.833,
+  "eff_bpw_35": 2.133,
+  "eff_bpw_45": 1.933,
+  "correctness_cos": 0.9999999,
+  "correctness_max_abs_err": 2.9802322387695312e-08,
+  "batch_benchmarks_1layer_us": {
+    "B=1": {
+      "dense_q4_us": 46.13,
+      "dense_q2_us": 44.04,
+      "wup_only_q2_35_us": 41.62,
+      "nf3_dualskip_0_us": 87.86,
+      "nf3_dualskip_22_us": 78.69,
+      "nf3_dualskip_35_us": 70.98,
+      "nf3_dualskip_45_us": 61.1,
+      "speedup_nf3_35_vs_q4": 0.65,
+      "speedup_nf3_35_vs_q2": 0.62,
+      "speedup_nf3_35_vs_wup35": 0.586
+    },
+    "B=4": {
+      "dense_q4_us": 202.07,
+      "dense_q2_us": 228.17,
+      "wup_only_q2_35_us": 199.7,
+      "nf3_dualskip_0_us": 226.2,
+      "nf3_dualskip_22_us": 184.35,
+      "nf3_dualskip_35_us": 161.73,
+      "nf3_dualskip_45_us": 144.71,
+      "speedup_nf3_35_vs_q4": 1.249,
+      "speedup_nf3_35_vs_q2": 1.411,
+      "speedup_nf3_35_vs_wup35": 1.235
+    },
+    "B=8": {
+      "dense_q4_us": 605.06,
+      "dense_q2_us": 572.88,
+      "wup_only_q2_35_us": 434.79,
+      "nf3_dualskip_0_us": 530.17,
+      "nf3_dualskip_22_us": 457.95,
+      "nf3_dualskip_35_us": 390.92,
+      "nf3_dualskip_45_us": 342.1,
+      "speedup_nf3_35_vs_q4": 1.548,
+      "speedup_nf3_35_vs_q2": 1.465,
+      "speedup_nf3_35_vs_wup35": 1.112
+    },
+    "B=16": {
+      "dense_q4_us": 1544.88,
+      "dense_q2_us": 1262.5,
+      "wup_only_q2_35_us": 1109.51,
+      "nf3_dualskip_0_us": 1191.16,
+      "nf3_dualskip_22_us": 1031.33,
+      "nf3_dualskip_35_us": 935.23,
+      "nf3_dualskip_45_us": 786.19,
+      "speedup_nf3_35_vs_q4": 1.652,
+      "speedup_nf3_35_vs_q2": 1.35,
+      "speedup_nf3_35_vs_wup35": 1.186
+    },
+    "B=32": {
+      "dense_q4_us": 3526.98,
+      "dense_q2_us": 2190.54,
+      "wup_only_q2_35_us": 1930.95,
+      "nf3_dualskip_0_us": 2419.97,
+      "nf3_dualskip_22_us": 2174.28,
+      "nf3_dualskip_35_us": 1839.13,
+      "nf3_dualskip_45_us": 1604.34,
+      "speedup_nf3_35_vs_q4": 1.918,
+      "speedup_nf3_35_vs_q2": 1.191,
+      "speedup_nf3_35_vs_wup35": 1.05
+    }
+  }
+}
