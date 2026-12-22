@@ -46,14 +46,14 @@ pipeline_tag: text-generation
 ### 1. 16 GB GPU (Tesla T4 / RTX 4060 Ti 16 GB / RTX 4080) — 100% VRAM, 0 CPU Spill
 ```bash
 llama-server \
-  -m Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 ```
 
 ### 2. 4 GB VRAM Laptop @ 128K Context (with Lossless MTP `n_max=1`!)
 ```bash
 llama-server \
-  -m Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -cmoe -lzm auto -fa on \
   -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
   --spec-draft-n-max 1 -c 131072 --port 8080
@@ -63,7 +63,7 @@ llama-server \
 ### 3. 24 GB GPU (RTX 3090 / 4090 / L4) — Full 128K in VRAM
 ```bash
 llama-server \
-  -m Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
 ```
 

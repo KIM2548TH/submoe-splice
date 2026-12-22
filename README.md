@@ -5,6 +5,8 @@
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 [![Tests: 15/15 Passing](https://img.shields.io/badge/tests-15%2F15%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
+[![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
+[![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
 > **Executive Summary (`v3.3`, arXiv-Ready — Two Complementary Training-Free Paths Validated Across 5 Hardware Tiers & 2 MoE Families):**
 > 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Live `llama.cpp` `SUBMOE_SKIP_TAU` Plugin):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% inside a 16 GB T4 (`53.18 tok/s`, `+29.7%` vs spilled `Q4_K_S`; `2.31×` prefill)**, running **`71.52 tok/s` (`+18.6%`) on 24 GB L4**, and booting **4 GB VRAM @ 128K in `2,411 MiB` (`-641 MiB` vs `Q4_K_S`)**. Pairing with our 60-line drop-in `libggml-cpu.so` plugin skips `21.8%` of real MoE rows on a physical **4 GB RTX 3050 Ti** with **lossless `llama-perplexity` (`7.0322` vs `7.0444`)** and `+10%–21%` prefill speedup.
@@ -483,6 +485,15 @@ submoe-bench --vram-gb 4 --ctx 131072
 ```bash
 submoe-serve --model /path/to/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --dry-run
 # Auto-detects 4GB/6GB/8GB/12GB/16GB+ VRAM and applies -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 (+34.8% Code!)
+```
+
+### 1-Command Run Directly from Hugging Face (`llama.cpp` — Zero Custom Code!)
+```bash
+# Qwen4-35B-A3B SubMoE-T2 (15.12 GB shard-1 + ngram shard-2, 100% VRAM on 16 GB T4 or 4 GB @ 128K w/ -cmoe):
+llama-server -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
+
+# Qwen3-30B-A3B SubMoE-T2 (12.1 GB single-file GGUF, closes 91.1% of UD-IQ2_XXS -> Q4_K_S gap):
+llama-server -hf kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 ```
 
 ### Build the Exact Verified Drop-In `SubMoE-T2.gguf` (Recommended for `llama.cpp` / Ollama / LM Studio — Zero Custom CUDA!)

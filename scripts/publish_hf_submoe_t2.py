@@ -21,8 +21,8 @@ import modal
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 app = modal.App("submoe-publish-hf-gguf")
-vol_qwen4 = modal.Volume.from_name("submoe-research-vol", create_if_missing=False)
-vol_qwen3 = modal.Volume.from_name("submoe-qwen3-vol", create_if_missing=False)
+vol_qwen4 = modal.Volume.from_name("submoe-research-vol", create_if_missing=True)
+vol_qwen3 = modal.Volume.from_name("submoe-qwen3-vol", create_if_missing=True)
 
 pub_image = (
     modal.Image.debian_slim(python_version="3.12")
@@ -115,8 +115,12 @@ def splice_and_upload_qwen3_t2(repo_id: str, hf_token: str):
 @app.local_entrypoint()
 def main(target: str = "qwen4", repo_id: str = "", include_shard2: bool = True):
     hf_token = os.environ.get("HF_TOKEN", "").strip()
+    if not hf_token:
+        tok_file = os.path.expanduser("~/.cache/huggingface/token")
+        if os.path.exists(tok_file):
+            hf_token = open(tok_file, "r", encoding="utf-8").read().strip()
     if not hf_token.startswith("hf_"):
-        raise RuntimeError("Set a valid write HF_TOKEN=hf_... environment variable before running.")
+        raise RuntimeError("Set a valid write HF_TOKEN=hf_... environment variable or ~/.cache/huggingface/token.")
     if not repo_id:
         raise RuntimeError("Provide --repo-id <HF_USER>/<REPO_NAME>")
     if target == "qwen4":

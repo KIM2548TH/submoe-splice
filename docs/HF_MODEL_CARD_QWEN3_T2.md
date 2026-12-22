@@ -44,10 +44,10 @@ pipeline_tag: text-generation
 
 ```bash
 # 16 GB GPU (100% VRAM resident):
-llama-server -m Qwen3-30B-A3B-SubMoE-T2.gguf -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
+llama-server -hf kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 
 # 4 GB VRAM Laptop (CPU MoE offload):
-llama-server -m Qwen3-30B-A3B-SubMoE-T2.gguf -ngl 99 -cmoe -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
+llama-server -hf kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF -ngl 99 -cmoe -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 ```
 
 ---
