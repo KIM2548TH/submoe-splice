@@ -1,0 +1,215 @@
+{
+  "gpu": "NVIDIA H200",
+  "model": "Qwen/Qwen4-35B-A3B",
+  "track_a1_expert_skip_ablation": [
+    {
+      "id": "Q4_0skip_ref",
+      "eff_bpw": 4.33,
+      "exp_skip_pct": 0.0,
+      "ppl_57k": {
+        "en_24k": 8.448,
+        "python_16k": 2.162,
+        "thai_wiki_16k": 17.433
+      }
+    },
+    {
+      "id": "Q4_TopP92_min5",
+      "eff_bpw": 4.133,
+      "exp_skip_pct": 4.6,
+      "ppl_57k": {
+        "en_24k": 8.581,
+        "python_16k": 2.166,
+        "thai_wiki_16k": 17.812
+      }
+    },
+    {
+      "id": "Q4_TopP88_min4",
+      "eff_bpw": 3.749,
+      "exp_skip_pct": 13.4,
+      "ppl_57k": {
+        "en_24k": 8.809,
+        "python_16k": 2.185,
+        "thai_wiki_16k": 18.346
+      }
+    },
+    {
+      "id": "Q4_TopP82_min4",
+      "eff_bpw": 3.469,
+      "exp_skip_pct": 19.9,
+      "ppl_57k": {
+        "en_24k": 9.16,
+        "python_16k": 2.216,
+        "thai_wiki_16k": 19.334
+      }
+    }
+  ],
+  "track_b_imatrix": [
+    {
+      "id": "V4_Pure_NF2_Skip22",
+      "wdown_bpw": 2.5,
+      "stored_bpw": 2.822,
+      "est_total_gb": 14.46,
+      "eff_bpw": 2.428,
+      "actual_skip_pct": 21.96,
+      "ppl_57k": {
+        "en_24k": 9.162,
+        "python_16k": 2.216,
+        "thai_wiki_16k": 24.843
+      }
+    },
+    {
+      "id": "V4_Pure_NF2_Skip35",
+      "wdown_bpw": 2.5,
+      "stored_bpw": 2.822,
+      "est_total_gb": 14.46,
+      "eff_bpw": 2.194,
+      "actual_skip_pct": 34.96,
+      "ppl_57k": {
+        "en_24k": 9.266,
+        "python_16k": 2.237,
+        "thai_wiki_16k": 25.137
+      }
+    },
+    {
+      "id": "V4_ImatHot35NF3_ColdNF2_Skip22",
+      "wdown_bpw": 2.85,
+      "stored_bpw": 2.938,
+      "est_total_gb": 14.93,
+      "eff_bpw": 2.52,
+      "actual_skip_pct": 21.88,
+      "ppl_57k": {
+        "en_24k": 8.844,
+        "python_16k": 2.181,
+        "thai_wiki_16k": 18.313
+      }
+    },
+    {
+      "id": "V4_ImatHot35NF3_ColdNF2_Skip35",
+      "wdown_bpw": 2.85,
+      "stored_bpw": 2.938,
+      "est_total_gb": 14.93,
+      "eff_bpw": 2.272,
+      "actual_skip_pct": 34.85,
+      "ppl_57k": {
+        "en_24k": 8.938,
+        "python_16k": 2.191,
+        "thai_wiki_16k": 18.395
+      }
+    },
+    {
+      "id": "V4_ImatHot50NF3_ColdNF2_Skip22",
+      "wdown_bpw": 3.0,
+      "stored_bpw": 2.988,
+      "est_total_gb": 15.13,
+      "eff_bpw": 2.559,
+      "actual_skip_pct": 21.87,
+      "ppl_57k": {
+        "en_24k": 8.795,
+        "python_16k": 2.175,
+        "thai_wiki_16k": 18.179
+      }
+    },
+    {
+      "id": "V4_ImatHot50NF3_ColdNF2_Skip35",
+      "wdown_bpw": 3.0,
+      "stored_bpw": 2.988,
+      "est_total_gb": 15.13,
+      "eff_bpw": 2.305,
+      "actual_skip_pct": 34.84,
+      "ppl_57k": {
+        "en_24k": 8.886,
+        "python_16k": 2.184,
+        "thai_wiki_16k": 18.288
+      }
+    },
+    {
+      "id": "V4_ImatHot25Q4_ColdNF2_Skip22",
+      "wdown_bpw": 3.0,
+      "stored_bpw": 2.988,
+      "est_total_gb": 15.13,
+      "eff_bpw": 2.559,
+      "actual_skip_pct": 21.87,
+      "ppl_57k": {
+        "en_24k": 8.856,
+        "python_16k": 2.167,
+        "thai_wiki_16k": 17.737
+      }
+    },
+    {
+      "id": "V4_ImatHot25Q4_ColdNF2_Skip35",
+      "wdown_bpw": 3.0,
+      "stored_bpw": 2.988,
+      "est_total_gb": 15.13,
+      "eff_bpw": 2.305,
+      "actual_skip_pct": 34.85,
+      "ppl_57k": {
+        "en_24k": 9.007,
+        "python_16k": 2.186,
+        "thai_wiki_16k": 17.833
+      }
+    },
+    {
+      "id": "V4_ImatHot35Q4_ColdNF2_Skip22",
+      "wdown_bpw": 3.2,
+      "stored_bpw": 3.055,
+      "est_total_gb": 15.4,
+      "eff_bpw": 2.612,
+      "actual_skip_pct": 21.86,
+      "ppl_57k": {
+        "en_24k": 8.785,
+        "python_16k": 2.172,
+        "thai_wiki_16k": 17.594
+      }
+    },
+    {
+      "id": "V4_ImatHot35Q4_ColdNF2_Skip35",
+      "wdown_bpw": 3.2,
+      "stored_bpw": 3.055,
+      "est_total_gb": 15.4,
+      "eff_bpw": 2.349,
+      "actual_skip_pct": 34.84,
+      "ppl_57k": {
+        "en_24k": 8.898,
+        "python_16k": 2.183,
+        "thai_wiki_16k": 17.718
+      }
+    },
+    {
+      "id": "V4_NF3_Ref_Skip22",
+      "wdown_bpw": 3.5,
+      "stored_bpw": 3.155,
+      "est_total_gb": 15.8,
+      "eff_bpw": 2.69,
+      "actual_skip_pct": 21.86,
+      "ppl_57k": {
+        "en_24k": 8.718,
+        "python_16k": 2.182,
+        "thai_wiki_16k": 18.185
+      }
+    },
+    {
+      "id": "V4_NF3_Ref_Skip35",
+      "wdown_bpw": 3.5,
+      "stored_bpw": 3.155,
+      "est_total_gb": 15.8,
+      "eff_bpw": 2.414,
+      "actual_skip_pct": 34.83,
+      "ppl_57k": {
+        "en_24k": 8.768,
+        "python_16k": 2.189,
+        "thai_wiki_16k": 18.201
+      }
+    }
+  ],
+  "niah_checks": {
+    "V4_ImatHot25Q4_ColdNF2_Skip35": {
+      "32K_pct": 100.0,
+      "64K_pct": 100.0,
+      "124K_pct": 100.0,
+      "overall_pct": 100.0,
+      "en_ok": 9,
+      "th_ok": 9
+    }
+  },
+  "elapsed_sec": 1646.4
+}

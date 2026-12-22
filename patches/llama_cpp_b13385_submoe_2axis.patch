@@ -1,0 +1,438 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 425aaf3..8832013 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -1597,6 +1597,40 @@ UseGgmlGemm2:;
+ 
+ #define MMID_MATRIX_ROW(row_id, i1) matrix_rows[(row_id)*ids->ne[0]*ids->ne[1] + (i1)]
+ 
++// ---------------------------------------------------------------------------
++// SubMoE-Splice Live SwiGLU Gate/Up Skip (SUBMOE_SKIP_TAU env var)
++// ---------------------------------------------------------------------------
++static float g_submoe_skip_tau = -1.0f;
++static int   g_submoe_skip_stats = 0;
++static const struct ggml_tensor * g_submoe_last_ref = NULL;
++static int   g_submoe_last_layer = -1;
++static int   g_submoe_last_is_gate = 0;
++static int   g_submoe_skip_active = 0;
++static atomic_llong g_submoe_rows_skipped = 0;
++static atomic_llong g_submoe_rows_total = 0;
++
++static void submoe_print_skip_stats(void) {
++    long long sk = atomic_load(&g_submoe_rows_skipped);
++    long long tot = atomic_load(&g_submoe_rows_total);
++    if (tot > 0) {
++        fprintf(stderr, "[SubMoE-Skip] tau=%.4f | skipped %lld / %lld MoE rows (%.2f%% actual skip)\n",
++                g_submoe_skip_tau, sk, tot, 100.0 * (double)sk / (double)tot);
++    }
++}
++
++static inline float submoe_get_skip_tau(void) {
++    if (g_submoe_skip_tau < 0.0f) {
++        const char * env = getenv("SUBMOE_SKIP_TAU");
++        g_submoe_skip_tau = (env && env[0]) ? strtof(env, NULL) : 0.0f;
++        const char * st = getenv("SUBMOE_SKIP_STATS");
++        g_submoe_skip_stats = (st && st[0] == '1') ? 1 : 0;
++        if (g_submoe_skip_stats) {
++            atexit(submoe_print_skip_stats);
++        }
++    }
++    return g_submoe_skip_tau;
++}
++
+ struct mmid_row_mapping {
+     int32_t i1;
+     int32_t i2;
+@@ -1616,7 +1650,10 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const struct mmid_row_mapping * matrix_rows,
+     const size_t row_size,
+     const bool src1_cont,
+-    const void * wdata) {
++    const void * wdata,
++    const struct ggml_tensor * skip_ref,
++    const float skip_tau,
++    const int skip_is_gate) {
+ 
+     GGML_TENSOR_BINARY_OP_LOCALS
+ 
+@@ -1631,6 +1668,8 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const int64_t blck_1 = 16;
+ 
+     float tmp[16];
++    long long local_skip = 0;
++    long long local_tot  = 0;
+ 
+     for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1) {
+         for (int64_t iir0 = ir0_start; iir0 < ir0_end; iir0 += blck_0) {
+@@ -1657,14 +1696,36 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+ 
+                 char * dst_col = (char *) dst->data + (i1*nb1 + i2*nb2);
+ 
+-                for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
+-                    vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                if (skip_ref != NULL) {
++                    const float * ref_col = (const float *)((const char *)skip_ref->data + (i1*skip_ref->nb[1] + i2*skip_ref->nb[2]));
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        float rv = ref_col[ir0];
++                        if (skip_is_gate) {
++                            rv = rv / (1.0f + expf(-rv));
++                        }
++                        if (fabsf(rv) < skip_tau) {
++                            tmp[ir0 - iir0] = 0.0f;
++                            ++local_skip;
++                            continue;
++                        }
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
++                    local_tot += (MIN(iir0 + blck_0, ir0_end) - iir0);
++                } else {
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
+                 }
+ 
+                 from_float_dst(tmp, dst_col + iir0*nb0, MIN(iir0 + blck_0, ir0_end) - iir0);
+             }
+         }
+     }
++
++    if (g_submoe_skip_stats && local_tot > 0) {
++        atomic_fetch_add_explicit(&g_submoe_rows_skipped, local_skip, memory_order_relaxed);
++        atomic_fetch_add_explicit(&g_submoe_rows_total,   local_tot,  memory_order_relaxed);
++    }
+ }
+ 
+ static void * incr_ptr_aligned(void ** p, size_t size, size_t align) {
+@@ -1858,8 +1919,40 @@ static void ggml_compute_forward_mul_mat_id(
+         *current_chunk_ctr = nth;
+     }
+ 
++    // SubMoE-Splice: detect paired ffn_moe_up-<il> / ffn_moe_gate-<il> for live row-skipping!
++    const float submoe_tau = submoe_get_skip_tau();
++    if (ith == 0) {
++        g_submoe_skip_active = 0;
++        if (submoe_tau > 0.0f && dst->type == GGML_TYPE_F32) {
++            if (strncmp(dst->name, "ffn_moe_up-", 11) == 0) {
++                int il = atoi(dst->name + 11);
++                if (g_submoe_last_ref != NULL && g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 0;
++                }
++            } else if (strncmp(dst->name, "ffn_moe_gate-", 13) == 0) {
++                int il = atoi(dst->name + 13);
++                if (g_submoe_last_ref != NULL && !g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 1;
++                }
++            }
++        }
++    }
++
+     ggml_barrier(params->threadpool);
+ 
++    const struct ggml_tensor * skip_ref = g_submoe_skip_active ? g_submoe_last_ref : NULL;
++    const int skip_is_gate = g_submoe_last_is_gate;
++
+     for (int cur_a = 0; cur_a < n_as; ++cur_a) {
+         const int64_t cne1 = matrix_row_counts[cur_a];
+ 
+@@ -1867,8 +1960,8 @@ static void ggml_compute_forward_mul_mat_id(
+             continue;
+         }
+ 
+-        // tiled takes over if profitable for this expert (see tiled.h)
+-        if (ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
++        // tiled takes over if profitable for this expert (bypass when live SubMoE skip is active)
++        if (skip_ref == NULL && ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
+             continue;
+         }
+ 
+@@ -1915,7 +2008,8 @@ static void ggml_compute_forward_mul_mat_id(
+             ggml_compute_forward_mul_mat_id_one_chunk(
+                 dst, src0, src1, ids, cur_a,
+                 ir0_start, ir0_end, ir1_start, ir1_end,
+-                src0_cur, matrix_rows, row_size, src1_cont, wdata
++                src0_cur, matrix_rows, row_size, src1_cont, wdata,
++                skip_ref, submoe_tau, skip_is_gate
+             );
+ 
+             if (nth >= nchunk0 * nchunk1) {
+diff --git a/ggml/src/ggml-cuda/topk-moe.cu b/ggml/src/ggml-cuda/topk-moe.cu
+index 79c3e59..aa60eb4 100644
+--- a/ggml/src/ggml-cuda/topk-moe.cu
++++ b/ggml/src/ggml-cuda/topk-moe.cu
+@@ -5,6 +5,7 @@
+ #include "topk-moe.cuh"
+ 
+ #include <cmath>
++#include <cstdlib>
+ #include <initializer_list>
+ 
+ // Kernel config struct - passed by value to CUDA kernel
+@@ -16,8 +17,24 @@ struct topk_moe_config {
+     int   n_groups;
+     int   n_group_used;
+     float norm_bias;
++    float submoe_exp_p;
++    int   submoe_exp_min_k;
+ };
+ 
++static inline void submoe_cuda_get_expert_cfg(float & exp_p, int & min_k) {
++    static float cached_p = -1.0f;
++    static int   cached_k = 4;
++    if (cached_p < 0.0f) {
++        const char * ep = std::getenv("SUBMOE_EXPERT_P");
++        cached_p = (ep && ep[0]) ? std::strtof(ep, nullptr) : 1.0f;
++        const char * mk = std::getenv("SUBMOE_EXPERT_MIN_K");
++        cached_k = (mk && mk[0]) ? std::atoi(mk) : 4;
++        if (cached_k < 1) cached_k = 1;
++    }
++    exp_p = cached_p;
++    min_k = cached_k;
++}
++
+ // Warp-local softmax used for both the pre-top-k logits and the post-top-k delayed path.
+ template <int experts_per_thread, bool use_limit>
+ __device__ void softmax_warp_inplace(float (&vals)[experts_per_thread], const int limit, const int lane) {
+@@ -349,6 +366,34 @@ __global__ void topk_moe_cuda(const float *         logits,
+         softmax_warp_inplace<experts_per_thread, true>(output_weights, n_expert_used, threadIdx.x);
+     }
+ 
++    // SubMoE-Splice v4.0: Fused Warp Top-p Dynamic Expert Skip (zero extra launches, 100% CUDA Graph compatible!)
++    // Lanes 0..n_expert_used-1 already hold descending top-k weights in output_weights[0].
++    if (config.submoe_exp_p > 0.0f && config.submoe_exp_p < 0.9999f && n_expert_used > 1 && n_expert_used <= warp_size) {
++        const float w_lane   = (threadIdx.x < n_expert_used) ? output_weights[0] : 0.0f;
++        const float orig_sum = warp_reduce_sum<warp_size>(w_lane);
++        float cdf = w_lane;
++#pragma unroll
++        for (int off = 1; off < warp_size; off <<= 1) {
++            const float prev = ggml_cuda_shfl_up(cdf, off, warp_size);
++            if ((int) threadIdx.x >= off) {
++                cdf += prev;
++            }
++        }
++        const float cdf_prev = cdf - w_lane;
++        const bool keep = ((int) threadIdx.x < n_expert_used) &&
++                          ((int) threadIdx.x < config.submoe_exp_min_k || cdf_prev < config.submoe_exp_p * orig_sum);
++        const float w_kept   = keep ? w_lane : 0.0f;
++        const float kept_sum = warp_reduce_sum<warp_size>(w_kept);
++        if ((int) threadIdx.x < n_expert_used) {
++            if (keep) {
++                output_weights[0] = (kept_sum > 1e-8f) ? (w_kept * (orig_sum / kept_sum)) : w_kept;
++            } else {
++                output_weights[0] = 0.0f;
++                ids[threadIdx.x]  = -1;
++            }
++        }
++    }
++
+ #pragma unroll
+     for (int i = 0; i < experts_per_thread; i++) {
+         const int idx = i * warp_size + threadIdx.x;
+@@ -482,6 +527,7 @@ void ggml_cuda_op_topk_moe(ggml_backend_cuda_context &     ctx,
+     config.n_groups          = args.n_groups;
+     config.n_group_used      = args.n_group_used;
+     config.norm_bias         = norm_bias;
++    submoe_cuda_get_expert_cfg(config.submoe_exp_p, config.submoe_exp_min_k);
+ 
+     if (bias) {
+         launch_topk_moe_cuda<true>(ctx, logits_d, weights_d, ids_d, bias_d, n_rows, n_experts, n_expert_used, clamp_val,
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index f074ae5..2dceecf 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -3470,7 +3470,10 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+         for (int64_t i1 = 0; i1 < ids->ne[1]; i1++) {
+             for (int64_t i0 = 0; i0 < ids->ne[0]; i0++) {
+                 const int32_t id = st.ids_data[i1*ids->nb[1]/sizeof(int32_t) + i0*ids->nb[0]/sizeof(int32_t)];
+-                GGML_ASSERT(id >= 0 && id < n_expert);
++                if (id < 0) {
++                    continue;
++                }
++                GGML_ASSERT(id < n_expert);
+                 st.used[id] = true;
+             }
+         }
+diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
+index a45f511..f8bc29a 100644
+--- a/src/llama-graph.cpp
++++ b/src/llama-graph.cpp
+@@ -2387,6 +2387,149 @@ ggml_tensor * llm_graph_context::build_ffn(
+     return cur;
+ }
+ 
++#include <atomic>
++#include <cstdlib>
++#include <cstdio>
++
++// ---------------------------------------------------------------------------
++// SubMoE-Splice v4.0: Dynamic Top-p Expert Skip for CPU / -cmoe MoE
++// Controlled by SUBMOE_EXPERT_P (0 < p < 1, e.g. 0.88), SUBMOE_EXPERT_MIN_K (default 4)
++// Sets tail expert IDs to -1 (natively skipped by mul_mat_id in W_gate/W_up/W_down)
++// and renormalizes kept expert weights.
++// ---------------------------------------------------------------------------
++static float g_submoe_exp_p = -1.0f;
++static int   g_submoe_exp_min_k = 4;
++static int   g_submoe_exp_stats = 0;
++static std::atomic<long long> g_submoe_exp_skipped{0};
++static std::atomic<long long> g_submoe_exp_total{0};
++
++static void submoe_print_exp_stats(void) {
++    long long sk  = g_submoe_exp_skipped.load(std::memory_order_relaxed);
++    long long tot = g_submoe_exp_total.load(std::memory_order_relaxed);
++    if (tot > 0) {
++        std::fprintf(stderr, "[SubMoE-ExpertSkip] p=%.3f min_k=%d | skipped %lld / %lld expert slots (%.2f%% actual expert skip)\n",
++                     g_submoe_exp_p, g_submoe_exp_min_k, sk, tot, 100.0 * (double) sk / (double) tot);
++    }
++}
++
++static inline float submoe_get_expert_p(void) {
++    if (g_submoe_exp_p < 0.0f) {
++        const char * ep = std::getenv("SUBMOE_EXPERT_P");
++        g_submoe_exp_p = (ep && ep[0]) ? std::strtof(ep, nullptr) : 1.0f;
++        const char * mk = std::getenv("SUBMOE_EXPERT_MIN_K");
++        g_submoe_exp_min_k = (mk && mk[0]) ? std::atoi(mk) : 4;
++        if (g_submoe_exp_min_k < 1) g_submoe_exp_min_k = 1;
++        const char * st = std::getenv("SUBMOE_SKIP_STATS");
++        g_submoe_exp_stats = (st && st[0] == '1') ? 1 : 0;
++        if (g_submoe_exp_stats) {
++            std::atexit(submoe_print_exp_stats);
++        }
++    }
++    return g_submoe_exp_p;
++}
++
++static void submoe_expert_topp_weights_cpu(
++        struct ggml_tensor * dst,
++        const struct ggml_tensor * a,
++        const struct ggml_tensor * b,
++        int ith, int nth, void * userdata) {
++    (void) b;
++    (void) userdata;
++    if (ith != 0) return;
++    (void) nth;
++
++    const float exp_p = submoe_get_expert_p();
++    const int   min_k = g_submoe_exp_min_k;
++
++    // a & dst: [1, n_expert_used, n_tokens] F32
++    const int64_t K = a->ne[1];
++    const int64_t N = a->ne[2];
++    const char * src_base = (const char *) a->data;
++    char *       dst_base = (char *) dst->data;
++
++    long long local_sk = 0;
++    long long local_tot = N * K;
++
++    int ord[64];
++    float wbuf[64];
++    bool keep[64];
++
++    for (int64_t t = 0; t < N; ++t) {
++        const char * st = src_base + t * a->nb[2];
++        char *       dt = dst_base + t * dst->nb[2];
++        if (K > 64) {
++            for (int64_t k = 0; k < K; ++k) {
++                *(float *)(dt + k * dst->nb[1]) = *(const float *)(st + k * a->nb[1]);
++            }
++            continue;
++        }
++        float orig_sum = 0.0f;
++        for (int64_t k = 0; k < K; ++k) {
++            wbuf[k] = *(const float *)(st + k * a->nb[1]);
++            ord[k]  = (int) k;
++            keep[k] = false;
++            orig_sum += wbuf[k];
++        }
++        // insertion sort descending by weight (K <= 16 typically)
++        for (int64_t i = 1; i < K; ++i) {
++            int key = ord[i];
++            float kv = wbuf[key];
++            int64_t j = i - 1;
++            while (j >= 0 && wbuf[ord[j]] < kv) {
++                ord[j + 1] = ord[j];
++                --j;
++            }
++            ord[j + 1] = key;
++        }
++        float cdf = 0.0f;
++        float kept_sum = 0.0f;
++        const float thresh = exp_p * orig_sum;
++        for (int64_t r = 0; r < K; ++r) {
++            int k = ord[r];
++            if (r < min_k || cdf < thresh) {
++                keep[k] = true;
++                kept_sum += wbuf[k];
++            } else {
++                ++local_sk;
++            }
++            cdf += wbuf[k];
++        }
++        const float renorm = (kept_sum > 1e-8f) ? (orig_sum / kept_sum) : 1.0f;
++        for (int64_t k = 0; k < K; ++k) {
++            *(float *)(dt + k * dst->nb[1]) = keep[k] ? (wbuf[k] * renorm) : 0.0f;
++        }
++    }
++    if (g_submoe_exp_stats && local_tot > 0) {
++        g_submoe_exp_skipped.fetch_add(local_sk, std::memory_order_relaxed);
++        g_submoe_exp_total.fetch_add(local_tot, std::memory_order_relaxed);
++    }
++}
++
++static void submoe_expert_topp_ids_cpu(
++        struct ggml_tensor * dst,
++        const struct ggml_tensor * a,
++        const struct ggml_tensor * b,
++        int ith, int nth, void * userdata) {
++    (void) userdata;
++    if (ith != 0) return;
++    (void) nth;
++
++    // a & dst: [n_expert_used, n_tokens] I32; b: [1, n_expert_used, n_tokens] F32 (masked weights)
++    const int64_t K = a->ne[0];
++    const int64_t N = a->ne[1];
++    const char * id_src = (const char *) a->data;
++    const char * w_src  = (const char *) b->data;
++    char *       id_dst = (char *) dst->data;
++
++    for (int64_t t = 0; t < N; ++t) {
++        for (int64_t k = 0; k < K; ++k) {
++            const float w = *(const float *)(w_src + t * b->nb[2] + k * b->nb[1]);
++            const int32_t id = *(const int32_t *)(id_src + t * a->nb[1] + k * a->nb[0]);
++            *(int32_t *)(id_dst + t * dst->nb[1] + k * dst->nb[0]) = (w > 0.0f) ? id : -1;
++        }
++    }
++}
++
+ ggml_tensor * llm_graph_context::build_moe_ffn(
+          ggml_tensor * cur,
+          ggml_tensor * gate_inp,
+@@ -2600,6 +2743,20 @@ ggml_tensor * llm_graph_context::build_moe_ffn(
+     //call early so that topk-moe can be used
+     ggml_build_forward_expand(gf, weights);
+ 
++    // SubMoE-Splice v4.0: Dynamic Top-p Expert Skip for CPU / -cmoe host-resident MoE layers
++    // (Pure CUDA -ngl 99 layers execute the exact same Top-p logic inside fused ggml-cuda/topk-moe.cu)
++    {
++        const float submoe_ep = submoe_get_expert_p();
++        if (submoe_ep > 0.0f && submoe_ep < 0.9999f &&
++            down_exps && down_exps->buffer && ggml_backend_buffer_is_host(down_exps->buffer) &&
++            !cparams.moe_random_routing && n_expert_used > 1 && n_expert_used <= 64) {
++            weights = ggml_map_custom2(ctx0, weights, selected_experts, submoe_expert_topp_weights_cpu, 1, nullptr);
++            cb(weights, "ffn_moe_weights_submoe", il);
++            selected_experts = ggml_map_custom2(ctx0, selected_experts, weights, submoe_expert_topp_ids_cpu, 1, nullptr);
++            cb(selected_experts, "ffn_moe_topk_submoe", il);
++        }
++    }
++
+     // benchmark only: the expert GEMMs use random ids, the router above is not changed
+     if (cparams.moe_random_routing && n_expert == hparams.n_expert && n_expert_used <= hparams.n_expert_used_max() && n_tokens <= ubatch.n_tokens) {
+         // fused top-k kernels write the router ids together with the weights, so keep the ids alive until here
