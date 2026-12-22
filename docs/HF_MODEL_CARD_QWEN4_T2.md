@@ -19,6 +19,12 @@ pipeline_tag: text-generation
 
 # Qwen4-35B-A3B-SubMoE-T2 (GGUF — Drop-In ~3-bit Mixed-Precision Splice)
 
+> **⚡ Two Ways to Run SubMoE-Splice (Important!):**
+> | Mode | Where to Get It | Key Highlights |
+> | :--- | :--- | :--- |
+> | **Option 1 — Drop-In Today (`v2.6 SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `15.12 GB` (`-27.7%` vs `Q4_K_S`) · Fits **100% on 16 GB T4 (`53.2 tok/s`, `+29.7%`)** · **4 GB @ 128K in `2,411 MiB`** · Closes `64%` Thai PPL gap |
+> | **Option 2 — Full Breakthrough Engine (`v3.2 NF3-ALS` Dual-Skip + `llama.cpp` Skip Patch)** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(CUDA kernel + 60-line `libggml-cpu.so` patch)* | **Beats `Q4_K_S` & `IQ2_S` from `B=1` (`1.26×`) to `B=32` (`1.63×`)** · **`2.42 eff bpw` (< `IQ2_S`!)** · **Rescues 124K Bilingual NIAH (`50% → 94.4%–100%`)** · **Matches `Q4_K_S` on 1,885Q `lm-eval` (`p=0.117`)** |
+
 **Zero-training, zero-requantize bit-exact GGUF whole-tensor splice** built with [**SubMoE-Splice**](https://github.com/KIM2548TH/submoe-splice) ([Paper PDF](https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready)) from two official [ISTA-DASLab GSQ-RCO GGUFs](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF):
 - **Base (55/80 MoE Gate/Up + all `W_down`):** `Qwen4-35B-A3B-GSQ-RCO-IQ2_S` (`2.50 bpw`)
 - **Upgraded (25/80 sensitivity-selected MoE Gate/Up tensors via [`configs/qwen4_t2_25tensors.json`](https://github.com/KIM2548TH/submoe-splice/blob/main/configs/qwen4_t2_25tensors.json)):** `Qwen4-35B-A3B-GSQ-RCO-Q4_K_S` (`4.33 bpw`)
