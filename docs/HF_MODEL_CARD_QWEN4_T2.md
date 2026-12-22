@@ -43,6 +43,11 @@ pipeline_tag: text-generation
 
 ## Quickstart Commands (`llama.cpp`)
 
+> **Recommended Runtime Settings Cheat-Sheet:**
+> - **Built-in MTP Speculative Decoding (4 GB VRAM CPU-offload `-cmoe`):** **ALWAYS lock `--spec-draft-n-max 1` with `-ctkd q4_0 -ctvd q4_0`!** Default `n_max=3` OOMs FP16 draft KV on 4 GB GPUs and slows decode by **`-24.5%` to `-36.5%`** due to unique CPU-expert blowup; `n_max=1` delivers up to **`+35%–66%` lossless Code speedup (`24.35 tok/s`)**. *(On 16 GB+ 100% GPU-resident setups, default MTP `n_max=3` is fine.)*
+> - **Optional Live SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU`):** Use **`SUBMOE_SKIP_TAU=0.10`** (**`~22%` row-skip**, statistically lossless `llama-perplexity` `7.0322` vs `7.0444`, `+10%–21%` prefill speedup). **Do not exceed `0.14`** on 2-bit layers to avoid Thai/multilingual drift. Requires applying our 60-line drop-in `libggml-cpu.so` patch (see below).
+> - **Want `v3.2 NF3-ALS` Column-Major Dual-Skip (`1.26×–1.63×` GPU `B=1..32`, `94.4%–100%` 124K NIAH)?** Stock `llama.cpp` does not read Column-Major `NF3` yet; run our single-path CUDA engine in [`KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice) (`src/submoe/cuda_gguf_kernel.py`).
+
 ### 1. 16 GB GPU (Tesla T4 / RTX 4060 Ti 16 GB / RTX 4080) — 100% VRAM, 0 CPU Spill
 ```bash
 llama-server \
@@ -50,7 +55,7 @@ llama-server \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 ```
 
-### 2. 4 GB VRAM Laptop @ 128K Context (with Lossless MTP `n_max=1`!)
+### 2. 4 GB VRAM Laptop @ 128K Context (**Recommended: MTP `n_max=1`!**)
 ```bash
 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
@@ -58,13 +63,27 @@ llama-server \
   -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
   --spec-draft-n-max 1 -c 131072 --port 8080
 ```
-*(Requires >=24–32 GB host RAM to avoid SSD swap; `-ctkd/-ctvd q4_0 --spec-draft-n-max 1` prevents 256 MiB FP16 draft KV OOM and boosts Code decode up to +35–66%!)*
+*(Requires >=24–32 GB host RAM to avoid SSD swap; uses `2,411–3,467 MiB` VRAM total.)*
 
 ### 3. 24 GB GPU (RTX 3090 / 4090 / L4) — Full 128K in VRAM
 ```bash
 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
+```
+
+### 4. Optional: Enable Live 22% Dynamic SwiGLU Gate-Skip in `llama.cpp` (`SUBMOE_SKIP_TAU=0.10`)
+```bash
+# Apply the 60-line drop-in CPU backend patch to llama.cpp and rebuild libggml-cpu:
+git apply /path/to/submoe-splice/patches/llama_cpp_b13385_submoe_skip.patch
+cmake --build build --target ggml-cpu -j$(nproc)
+
+# Run with lossless 22% dynamic row-skip (recommended tau = 0.10; safe range 0.06–0.10):
+SUBMOE_SKIP_TAU=0.10 llama-server \
+  -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
+  -ngl 99 -cmoe -lzm auto -fa on \
+  -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
+  --spec-draft-n-max 1 -c 131072 --port 8080
 ```
 
 ---

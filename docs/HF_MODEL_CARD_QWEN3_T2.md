@@ -42,11 +42,15 @@ pipeline_tag: text-generation
 
 ## Quickstart Commands (`llama.cpp`)
 
+> **Recommended Runtime Settings:**
+> - **MTP Speculative Decoding:** `Qwen3-30B-A3B` does **not** include a built-in MTP draft head (unlike `Qwen4-35B-A3B`), so no `--spec-draft-n-max` flag is needed.
+> - **Optional Live 22% SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU=0.10`):** Applying our 60-line `libggml-cpu.so` patch ([`llama_cpp_b13385_submoe_skip.patch`](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch)) with `SUBMOE_SKIP_TAU=0.10` activates ~22% uniform gate-skip (matching our `SubMoE-T_SKIP` operating point that closes **91.1%** of the `UD-IQ2_XXS -> Q4_K_S` EN PPL gap!).
+
 ```bash
-# 16 GB GPU (100% VRAM resident):
+# 16 GB GPU (100% VRAM resident, 12.1 GB file):
 llama-server -hf kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 
-# 4 GB VRAM Laptop (CPU MoE offload):
+# 4 GB VRAM Laptop (CPU MoE offload; optionally prefix with SUBMOE_SKIP_TAU=0.10 using our patched libggml-cpu.so):
 llama-server -hf kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF -ngl 99 -cmoe -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
 ```
 
