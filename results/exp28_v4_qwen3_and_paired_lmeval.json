@@ -1,0 +1,356 @@
+{
+  "exp28a_qwen4_v4_paired_lmeval": {
+    "gpu": "NVIDIA H200",
+    "model": "Qwen/Qwen4-35B-A3B (40L x 256E)",
+    "v4_models": [
+      {
+        "id": "M5_V4_HOT25Q4_NF2_22",
+        "label": "v4.0 Hot25-Q4/Cold75-NF2 (22% Dual-Skip)",
+        "stored_bpw": 2.99,
+        "eff_bpw": 2.56,
+        "actual_skip_lmeval_pct": 21.95,
+        "lmeval": {
+          "arc_challenge_500": 59.6,
+          "winogrande_500": 75.6,
+          "hellaswag_300": 69.33,
+          "mmlu_57subj_285": 81.05,
+          "boolq_300": 83.33,
+          "macro_avg_5bench": 73.78,
+          "micro_acc_1885": 72.41,
+          "n_items": 1885
+        },
+        "elapsed_sec": 639.6
+      },
+      {
+        "id": "M6_V4_HOT25Q4_NF2_35",
+        "label": "v4.0 Hot25-Q4/Cold75-NF2 (35% Dual-Skip)",
+        "stored_bpw": 2.99,
+        "eff_bpw": 2.31,
+        "actual_skip_lmeval_pct": 34.81,
+        "lmeval": {
+          "arc_challenge_500": 58.6,
+          "winogrande_500": 72.8,
+          "hellaswag_300": 69.0,
+          "mmlu_57subj_285": 82.46,
+          "boolq_300": 81.0,
+          "macro_avg_5bench": 72.77,
+          "micro_acc_1885": 71.19,
+          "n_items": 1885
+        },
+        "elapsed_sec": 592.2
+      }
+    ],
+    "paired_bootstrap_vs_exp23": {
+      "M5_V4_HOT25Q4_NF2_22_minus_M0_Q4_K_S": {
+        "n_common": 1885,
+        "b_only_correct": 99,
+        "a_only_correct": 118,
+        "macro_diff_pp": -1.5,
+        "macro_ci95": [
+          -2.98,
+          0.0
+        ],
+        "macro_boot_p": 0.0502,
+        "micro_diff_pp": -1.01,
+        "micro_ci95": [
+          -2.55,
+          0.53
+        ],
+        "micro_boot_p": 0.2056,
+        "mcnemar_p": 0.2217
+      },
+      "M5_V4_HOT25Q4_NF2_22_minus_M1_IQ2_S": {
+        "n_common": 1885,
+        "b_only_correct": 106,
+        "a_only_correct": 96,
+        "macro_diff_pp": 0.2,
+        "macro_ci95": [
+          -1.27,
+          1.63
+        ],
+        "macro_boot_p": 0.7934,
+        "micro_diff_pp": 0.53,
+        "micro_ci95": [
+          -0.95,
+          2.02
+        ],
+        "micro_boot_p": 0.5132,
+        "mcnemar_p": 0.5267
+      },
+      "M5_V4_HOT25Q4_NF2_22_minus_M2_V26_T_SKIP": {
+        "n_common": 1885,
+        "b_only_correct": 102,
+        "a_only_correct": 94,
+        "macro_diff_pp": 0.15,
+        "macro_ci95": [
+          -1.26,
+          1.55
+        ],
+        "macro_boot_p": 0.8416,
+        "micro_diff_pp": 0.42,
+        "micro_ci95": [
+          -1.01,
+          1.91
+        ],
+        "micro_boot_p": 0.5968,
+        "mcnemar_p": 0.6172
+      },
+      "M5_V4_HOT25Q4_NF2_22_minus_M3_V32_NF3_T2_22": {
+        "n_common": 1885,
+        "b_only_correct": 88,
+        "a_only_correct": 91,
+        "macro_diff_pp": -0.41,
+        "macro_ci95": [
+          -1.76,
+          0.93
+        ],
+        "macro_boot_p": 0.5552,
+        "micro_diff_pp": -0.16,
+        "micro_ci95": [
+          -1.54,
+          1.22
+        ],
+        "micro_boot_p": 0.858,
+        "mcnemar_p": 0.8812
+      },
+      "M5_V4_HOT25Q4_NF2_22_minus_M4_V32_NF3_T2_35": {
+        "n_common": 1885,
+        "b_only_correct": 98,
+        "a_only_correct": 95,
+        "macro_diff_pp": -0.09,
+        "macro_ci95": [
+          -1.52,
+          1.33
+        ],
+        "macro_boot_p": 0.8986,
+        "micro_diff_pp": 0.16,
+        "micro_ci95": [
+          -1.27,
+          1.59
+        ],
+        "micro_boot_p": 0.8362,
+        "mcnemar_p": 0.8856
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M0_Q4_K_S": {
+        "n_common": 1885,
+        "b_only_correct": 100,
+        "a_only_correct": 142,
+        "macro_diff_pp": -2.51,
+        "macro_ci95": [
+          -4.08,
+          -0.95
+        ],
+        "macro_boot_p": 0.001,
+        "micro_diff_pp": -2.23,
+        "micro_ci95": [
+          -3.82,
+          -0.58
+        ],
+        "micro_boot_p": 0.0088,
+        "mcnemar_p": 0.0083
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M1_IQ2_S": {
+        "n_common": 1885,
+        "b_only_correct": 107,
+        "a_only_correct": 120,
+        "macro_diff_pp": -0.81,
+        "macro_ci95": [
+          -2.33,
+          0.64
+        ],
+        "macro_boot_p": 0.2804,
+        "micro_diff_pp": -0.69,
+        "micro_ci95": [
+          -2.23,
+          0.9
+        ],
+        "micro_boot_p": 0.4008,
+        "mcnemar_p": 0.4258
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M2_V26_T_SKIP": {
+        "n_common": 1885,
+        "b_only_correct": 93,
+        "a_only_correct": 108,
+        "macro_diff_pp": -0.86,
+        "macro_ci95": [
+          -2.3,
+          0.54
+        ],
+        "macro_boot_p": 0.2278,
+        "micro_diff_pp": -0.8,
+        "micro_ci95": [
+          -2.28,
+          0.69
+        ],
+        "micro_boot_p": 0.3102,
+        "mcnemar_p": 0.3234
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M3_V32_NF3_T2_22": {
+        "n_common": 1885,
+        "b_only_correct": 86,
+        "a_only_correct": 112,
+        "macro_diff_pp": -1.42,
+        "macro_ci95": [
+          -2.85,
+          -0.04
+        ],
+        "macro_boot_p": 0.044,
+        "micro_diff_pp": -1.38,
+        "micro_ci95": [
+          -2.86,
+          0.05
+        ],
+        "micro_boot_p": 0.0748,
+        "mcnemar_p": 0.0754
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M4_V32_NF3_T2_35": {
+        "n_common": 1885,
+        "b_only_correct": 95,
+        "a_only_correct": 115,
+        "macro_diff_pp": -1.1,
+        "macro_ci95": [
+          -2.57,
+          0.37
+        ],
+        "macro_boot_p": 0.1372,
+        "micro_diff_pp": -1.06,
+        "micro_ci95": [
+          -2.55,
+          0.48
+        ],
+        "micro_boot_p": 0.1836,
+        "mcnemar_p": 0.1897
+      },
+      "M6_V4_HOT25Q4_NF2_35_minus_M5_V4_HOT25Q4_NF2_22": {
+        "n_common": 1885,
+        "b_only_correct": 57,
+        "a_only_correct": 80,
+        "macro_diff_pp": -1.01,
+        "macro_ci95": [
+          -2.19,
+          0.12
+        ],
+        "macro_boot_p": 0.0856,
+        "micro_diff_pp": -1.22,
+        "micro_ci95": [
+          -2.44,
+          0.0
+        ],
+        "micro_boot_p": 0.0568,
+        "mcnemar_p": 0.0598
+      }
+    },
+    "elapsed_sec": 1417.4
+  },
+  "exp28b_qwen3_30b_v4_generalization": {
+    "gpu": "NVIDIA H200",
+    "model": "Qwen/Qwen3-30B-A3B (48L x 128E)",
+    "gate_bpw_t2": 2.947,
+    "up_bpw_t2": 2.743,
+    "outlier_top8": [
+      1,
+      2,
+      3,
+      38,
+      41,
+      44,
+      46,
+      47
+    ],
+    "variants": [
+      {
+        "id": "V4_Pure48L_Hot25Q4_ColdNF2",
+        "protected_layers": [],
+        "wdown_bpw": 3.0,
+        "stored_moe_bpw": 2.897,
+        "ppl_0skip": {
+          "en_24k": 11.628,
+          "python_16k": 2.669,
+          "thai_wiki_16k": 4.102
+        }
+      },
+      {
+        "id": "V4_Unified_Top8Q4_40LHot25Q4NF2",
+        "protected_layers": [
+          1,
+          2,
+          3,
+          38,
+          41,
+          44,
+          46,
+          47
+        ],
+        "wdown_bpw": 3.25,
+        "stored_moe_bpw": 2.98,
+        "ppl_0skip": {
+          "en_24k": 11.312,
+          "python_16k": 2.618,
+          "thai_wiki_16k": 4.067
+        },
+        "dual_skip_22": {
+          "skip_pct": 22.05,
+          "eff_bpw": 2.54,
+          "ppl_57k": {
+            "en_24k": 10.999,
+            "python_16k": 2.593,
+            "thai_wiki_16k": 4.063
+          },
+          "generations": {
+            "en": " Mixture-of-Experts (MoE) models reduce compute per token by only activating a subset of the model's parameters for each input, rather than using the entire model for every token. This selective activation allows for mor",
+            "th": " 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. 2. 1. ",
+            "code": "def is_prime(n: int) -> bool:\n    if n <= 1:\n        return False\n    if n <= 3:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n    i = 5\n    while i *"
+          }
+        },
+        "dual_skip_35": {
+          "skip_pct": 34.88,
+          "eff_bpw": 2.283,
+          "ppl_57k": {
+            "en_24k": 11.008,
+            "python_16k": 2.612,
+            "thai_wiki_16k": 4.122
+          },
+          "generations": {
+            "en": " Mixture-of-Experts (MoE) models reduce compute per token by only activating a subset of the model's parameters for each input, rather than the entire model. This selective activation allows for more efficient computatio",
+            "th": " 1. ใช้ทรัพยากรที่มีอยู่อย่างมีประสิทธิภาพ 2. ลดการคำนวณที่ไม่จำเป็น\n\nMixture-of-Experts ช่วยประหยัดเวลาคำนวณเพราะ 1. ",
+            "code": "def is_prime(n: int) -> bool:\n    if n <= 1:\n        return False\n    if n <= 3:\n        return True\n    if n % 2 == 0 or n % 3 == 0:\n        return False\n    i = 5\n    while i *"
+          }
+        }
+      },
+      {
+        "id": "V4_Unified_Top8Q4_40LHot35Q4NF2",
+        "protected_layers": [
+          1,
+          2,
+          3,
+          38,
+          41,
+          44,
+          46,
+          47
+        ],
+        "wdown_bpw": 3.417,
+        "stored_moe_bpw": 3.036,
+        "dual_skip_22": {
+          "skip_pct": 22.07,
+          "eff_bpw": 2.582,
+          "ppl_57k": {
+            "en_24k": 10.926,
+            "python_16k": 2.59,
+            "thai_wiki_16k": 4.048
+          }
+        },
+        "dual_skip_35": {
+          "skip_pct": 34.91,
+          "eff_bpw": 2.319,
+          "ppl_57k": {
+            "en_24k": 10.957,
+            "python_16k": 2.602,
+            "thai_wiki_16k": 4.106
+          }
+        }
+      }
+    ],
+    "elapsed_sec": 342.6
+  }
+}

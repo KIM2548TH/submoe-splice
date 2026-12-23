@@ -1,0 +1,9 @@
+IQ2_S_base.scores {'arc_challenge': 60.0, 'winogrande': 72.6, 'hellaswag': 71.0, 'boolq': 85.67, 'mmlu': 81.4, 'macro': 74.13, 'micro': 72.41}
+K_base.scores {'arc_challenge': 58.8, 'winogrande': 73.0, 'hellaswag': 71.67, 'boolq': 86.67, 'mmlu': 83.51, 'macro': 74.73, 'micro': 72.79}
+K_skip22.scores {'arc_challenge': 61.0, 'winogrande': 75.8, 'hellaswag': 72.67, 'boolq': 85.0, 'mmlu': 82.81, 'macro': 75.46, 'micro': 73.9}
+K_skip35.scores {'arc_challenge': 61.0, 'winogrande': 73.4, 'hellaswag': 71.0, 'boolq': 84.67, 'mmlu': 83.86, 'macro': 74.79, 'micro': 73.1}
+KXXS_v40_skip22.scores {'arc_challenge': 60.2, 'winogrande': 72.2, 'hellaswag': 70.33, 'boolq': 86.67, 'mmlu': 82.11, 'macro': 74.3, 'micro': 72.52}
+KXXS_v40_skip35.scores {'arc_challenge': 59.0, 'winogrande': 71.2, 'hellaswag': 69.0, 'boolq': 85.67, 'mmlu': 82.11, 'macro': 73.4, 'micro': 71.56}
+Q4_K_S_base.scores {'arc_challenge': 60.0, 'winogrande': 73.2, 'hellaswag': 73.33, 'boolq': 84.0, 'mmlu': 84.91, 'macro': 75.09, 'micro': 73.21}
+T2_base.scores {'arc_challenge': 60.6, 'winogrande': 74.0, 'hellaswag': 71.33, 'boolq': 82.67, 'mmlu': 82.81, 'macro': 74.28, 'micro': 72.73}
+T2gu_v40_skip22.scores {'arc_challenge': 58.8, 'winogrande': 75.2, 'hellaswag': 71.0, 'boolq': 82.67, 'mmlu': 82.11, 'macro': 73.96, 'micro': 72.41}

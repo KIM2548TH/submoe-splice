@@ -1,0 +1,125 @@
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.68 ms |  41.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.88 ms |  40.8 GB/s | 0.99x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   8.97 ms |  35.1 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.70 ms |  31.3 GB/s | 1.41x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.99 ms |  27.6 GB/s | 1.24x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.63 ms |  31.1 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.75 ms |  27.9 GB/s | 1.27x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.66 ms |  26.8 GB/s | 1.42x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.65 ms |  41.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  14.98 ms |  37.8 GB/s | 0.91x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.27 ms |  33.9 GB/s | 1.47x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.56 ms |  31.8 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.72 ms |  28.3 GB/s | 1.27x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.51 ms |  31.5 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.74 ms |  27.9 GB/s | 1.27x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.41 ms |  27.5 GB/s | 1.45x vs best Q4
+ugrep: warning: /proc//smaps_rollup: No such file or directory
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.66 ms |  41.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.90 ms |  40.7 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.01 ms |  34.9 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.64 ms |  31.5 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  11.02 ms |  27.6 GB/s | 1.24x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.65 ms |  31.1 GB/s | 1.41x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.94 ms |  27.4 GB/s | 1.25x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.61 ms |  27.0 GB/s | 1.42x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  14.66 ms |  38.6 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  14.94 ms |  37.9 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |  10.08 ms |  31.2 GB/s | 1.45x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |  10.54 ms |  28.8 GB/s | 1.39x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  11.62 ms |  26.2 GB/s | 1.26x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.55 ms |  31.4 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.95 ms |  27.4 GB/s | 1.34x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.74 ms |  26.6 GB/s | 1.50x vs best Q4
+ugrep: warning: /proc//smaps_rollup: No such file or directory
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.67 ms |  41.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.90 ms |  40.7 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.02 ms |  34.9 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.71 ms |  31.3 GB/s | 1.41x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.99 ms |  27.7 GB/s | 1.24x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.59 ms |  31.3 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.93 ms |  27.4 GB/s | 1.25x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.76 ms |  26.5 GB/s | 1.40x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.68 ms |  41.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.95 ms |  40.6 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.48 ms |  33.2 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.53 ms |  31.9 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.92 ms |  27.8 GB/s | 1.25x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.56 ms |  31.4 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.91 ms |  27.5 GB/s | 1.25x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.63 ms |  26.9 GB/s | 1.42x vs best Q4
+ugrep: warning: /proc//smaps_rollup: No such file or directory
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.64 ms |  41.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.91 ms |  40.7 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.00 ms |  35.0 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.65 ms |  31.5 GB/s | 1.41x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  11.08 ms |  27.4 GB/s | 1.23x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.57 ms |  31.3 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.82 ms |  27.7 GB/s | 1.26x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.62 ms |  26.9 GB/s | 1.42x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.68 ms |  41.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.95 ms |  40.6 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.52 ms |  33.1 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.62 ms |  31.6 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.99 ms |  27.7 GB/s | 1.24x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.57 ms |  31.3 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.92 ms |  27.4 GB/s | 1.25x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.68 ms |  26.8 GB/s | 1.41x vs best Q4
+ugrep: warning: /proc//smaps_rollup: No such file or directory
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.63 ms |  41.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.90 ms |  40.7 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   8.95 ms |  35.2 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.61 ms |  31.6 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.95 ms |  27.7 GB/s | 1.24x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.61 ms |  31.2 GB/s | 1.42x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.85 ms |  27.6 GB/s | 1.26x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.77 ms |  26.5 GB/s | 1.40x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  13.71 ms |  41.3 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  13.93 ms |  40.6 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   9.48 ms |  33.2 GB/s | 1.45x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   9.56 ms |  31.8 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  10.96 ms |  27.7 GB/s | 1.25x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   9.53 ms |  31.5 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  10.88 ms |  27.5 GB/s | 1.26x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   9.58 ms |  27.1 GB/s | 1.43x vs best Q4
+ugrep: warning: /proc//smaps_rollup: No such file or directory
+SMALL

@@ -1,0 +1,444 @@
+{
+  "default_cpu": {
+    "label": "default_cpu",
+    "cpu_count": 17,
+    "affinity": 17,
+    "torch_threads": 1,
+    "python_3M_loop_ms": [
+      284.8,
+      284.7,
+      287.1
+    ],
+    "host_resident": {
+      "model.layers.1.ple.ple_embedding.ngram_embedding": {
+        "class": "Embedding",
+        "param": "weight",
+        "shape": [
+          160003584,
+          128
+        ],
+        "dtype": "torch.bfloat16"
+      }
+    },
+    "prompt_tokens": 16,
+    "prefill_ms": 223.4,
+    "decode_step_ms_median": 186.71,
+    "decode_step_ms_minmax": [
+      183.3,
+      195.4
+    ],
+    "python_issue_ms_median": 182.88,
+    "decode_tok_s": 5.36,
+    "generate_ms_per_token": 184.2,
+    "module_ms_per_token": {
+      " <Qwen4MoeForCausalLM>": [
+        261.722,
+        1
+      ],
+      "model <Qwen4MoeTextModel>": [
+        257.382,
+        1
+      ],
+      "model.layers.N <Qwen4MoeTextDecoderLayer>": [
+        253.934,
+        40
+      ],
+      "model.layers.N.linear_attn <Qwen4MoeTextGatedDeltaNet>": [
+        73.308,
+        30
+      ],
+      "model.layers.N.self_attn <Qwen4MoeTextAttention>": [
+        51.779,
+        10
+      ],
+      "model.layers.N.mlp <Qwen4MoeTextSparseMoeBlock>": [
+        45.926,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection <Qwen4MoeTextGatedResidual>": [
+        34.058,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection <Qwen4MoeTextGatedResidual>": [
+        33.831,
+        40
+      ],
+      "model.layers.N.self_attn.indexer <Qwen4MoeTextQSAIndexer>": [
+        29.548,
+        10
+      ],
+      "model.layers.N.mlp.shared_expert <Qwen4MoeTextMLP>": [
+        13.942,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.hc_norm <Qwen4MoeTextRMSNorm>": [
+        10.371,
+        40
+      ],
+      "model.layers.N.mlp.experts <Qwen4MoeTextExperts>": [
+        10.33,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.hc_norm <Qwen4MoeTextRMSNorm>": [
+        10.023,
+        40
+      ],
+      "model.layers.N.mlp.gate <Qwen4MoeTextTopKRouter>": [
+        9.627,
+        40
+      ],
+      "model.layers.N.linear_attn.norm <Qwen4MoeTextRMSNormGated>": [
+        8.963,
+        30
+      ],
+      "model.layers.N.linear_attn.in_proj_qkv <Linear>": [
+        6.141,
+        30
+      ],
+      "model.layers.N.linear_attn.out_proj <Linear>": [
+        4.131,
+        30
+      ],
+      "lm_head <Linear>": [
+        4.092,
+        1
+      ],
+      "model.layers.N.attn_hyper_connection.input_mix_weight_down <Linear>": [
+        3.764,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.input_mix_weight_down <Linear>": [
+        3.746,
+        40
+      ],
+      "model.layers.N.ple <Qwen4MoeTextPLELayer>": [
+        3.675,
+        1
+      ],
+      "model.layers.N.linear_attn.in_proj_z <Linear>": [
+        3.424,
+        30
+      ],
+      "model.layers.N.mlp.shared_expert_gate <Linear>": [
+        3.421,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.input_mix_weight_up <Linear>": [
+        3.169,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.input_mix_weight_up <Linear>": [
+        3.129,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.block_inject_weight <Linear>": [
+        3.096,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.block_inject_weight <Linear>": [
+        3.065,
+        40
+      ],
+      "model.layers.N.mlp.shared_expert.gate_proj <Linear>": [
+        2.836,
+        40
+      ],
+      "model.layers.N.self_attn.indexer.q_layernorm <Qwen4MoeTextRMSNorm>": [
+        2.318,
+        10
+      ],
+      "model.layers.N.mlp.shared_expert.up_proj <Linear>": [
+        2.292,
+        40
+      ],
+      "model.layers.N.self_attn.q_norm <Qwen4MoeTextRMSNorm>": [
+        2.282,
+        10
+      ],
+      "model.layers.N.self_attn.k_norm <Qwen4MoeTextRMSNorm>": [
+        2.188,
+        10
+      ],
+      "model.layers.N.self_attn.indexer.k_layernorm <Qwen4MoeTextRMSNorm>": [
+        2.098,
+        10
+      ],
+      "model.layers.N.mlp.shared_expert.down_proj <Linear>": [
+        2.097,
+        40
+      ],
+      "model.layers.N.self_attn.q_proj <Linear>": [
+        1.974,
+        10
+      ],
+      "model.layers.N.linear_attn.in_proj_b <Linear>": [
+        1.776,
+        30
+      ],
+      "model.layers.N.ple.ple_embedding <Qwen4MoeTextNGramEmbedding>": [
+        1.727,
+        1
+      ],
+      "model.layers.N.linear_attn.in_proj_a <Linear>": [
+        1.65,
+        30
+      ],
+      "model.layers.N.mlp.shared_expert.act_fn <SiLUActivation>": [
+        1.622,
+        40
+      ],
+      "model.layers.N.self_attn.o_proj <Linear>": [
+        1.384,
+        10
+      ],
+      "model.layers.N.self_attn.indexer.index_qk_proj <Linear>": [
+        0.916,
+        10
+      ],
+      "model.layers.N.self_attn.k_proj <Linear>": [
+        0.845,
+        10
+      ],
+      "model.layers.N.self_attn.v_proj <Linear>": [
+        0.8,
+        10
+      ],
+      "model.hyper_connection_mixer <Qwen4MoeTextGatedResidual>": [
+        0.67,
+        1
+      ],
+      "model.rotary_emb <Qwen4MoeTextRotaryEmbedding>": [
+        0.437,
+        1
+      ]
+    },
+    "cprofile_tottime_8steps": "         177655 function calls (153118 primitive calls) in 1.581 seconds\n\n   Ordered by: internal time\n   List reduced from 313 to 35 due to restriction <35>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n     5160    0.206    0.000    0.206    0.000 {built-in method torch._C._nn.linear}\n     3896    0.068    0.000    0.068    0.000 {method 'to' of 'torch._C.TensorBase' objects}\n      648    0.067    0.000    0.384    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1505(forward)\n     3352    0.063    0.000    0.063    0.000 {method 'float' of 'torch._C.TensorBase' objects}\n      240    0.057    0.000    0.164    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:384(torch_recurrent_gated_delta_rule)\n      992    0.047    0.000    0.108    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:85(_norm)\n  11040/8    0.046    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1780(_call_impl)\n     1960    0.041    0.000    0.041    0.000 {method 'mean' of 'torch._C.TensorBase' objects}\n      992    0.038    0.000    0.203    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:91(forward)\n     1584    0.038    0.000    0.038    0.000 {built-in method torch.cat}\n    24048    0.031    0.000    0.031    0.000 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1952(__getattr__)\n  11040/8    0.031    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1772(_wrapped_call_impl)\n      320    0.030    0.000    1.546    0.005 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1539(forward)\n       80    0.027    0.000    0.068    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1184(select_compression_indices)\n     1232    0.026    0.000    0.026    0.000 {method 'pow' of 'torch._C.TensorBase' objects}\n      240    0.026    0.000    0.469    0.002 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:507(forward)\n     1368    0.025    0.000    0.025    0.000 {method 'sum' of 'torch._C.TensorBase' objects}\n     3472    0.025    0.000    0.025    0.000 {method 'reshape' of 'torch._C.TensorBase' objects}\n      480    0.023    0.000    0.037    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:236(l2norm)\n     1616    0.022    0.000    0.022    0.000 {built-in method torch.sigmoid}\n     1712    0.021    0.000    0.021    0.000 {built-in method torch.rsqrt}\n      240    0.020    0.000    0.044    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1257(apply_rotary_pos_emb)\n      240    0.020    0.000    0.066    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:111(forward)\n     1216    0.020    0.000    0.020    0.000 {built-in method torch._C._nn.silu}\n      480    0.018    0.000    0.018    0.000 {method 'repeat_interleave' of 'torch._C.TensorBase' objects}\n      320    0.017    0.000    0.017    0.000 {built-in method submoe_gguf_cuda.dualskip_v4_hotq4_nf2_forward_ws}\n       80    0.017    0.000    0.040    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1117(prepare_compression_groups)\n      320    0.016    0.000    0.238    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:736(forward)\n     3520    0.016    0.000    0.016    0.000 {method 'unsqueeze' of 'torch._C.TensorBase' objects}\n      992    0.016    0.000    0.016    0.000 {method 'type_as' of 'torch._C.TensorBase' objects}\n      320    0.016    0.000    0.068    0.000 /root/27c_v4_real_imatrix_calib_and_profile.py:225(_fwd)\n      400    0.014    0.000    0.014    0.000 {method 'masked_fill' of 'torch._C.TensorBase' objects}\n    11040    0.014    0.000    0.014    0.000 {built-in method torch._C._get_tracing_state}\n     2336    0.013    0.000    0.013    0.000 {method 'transpose' of 'torch._C.TensorBase' objects}\n      320    0.013    0.000    0.013    0.000 {method 'softmax' of 'torch._C.TensorBase' objects}\n\n\n",
+    "cprofile_cumtime_8steps": "         177655 function calls (153118 primitive calls) in 1.581 seconds\n\n   Ordered by: cumulative time\n   List reduced from 313 to 35 due to restriction <35>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n      9/8    0.000    0.000    1.577    0.197 /usr/local/lib/python3.12/site-packages/torch/utils/_contextlib.py:120(decorate_context)\n        8    0.000    0.000    1.577    0.197 /root/27c_v4_real_imatrix_calib_and_profile.py:287(step)\n  11040/8    0.031    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1772(_wrapped_call_impl)\n  11040/8    0.046    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1780(_call_impl)\n        8    0.000    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/transformers/utils/generic.py:1075(wrapper)\n    760/8    0.010    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/transformers/utils/deprecation.py:126(wrapped_func)\n        8    0.000    0.000    1.576    0.197 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:2505(forward)\n        8    0.000    0.000    1.574    0.197 /usr/local/lib/python3.12/site-packages/transformers/utils/generic.py:1157(wrapper)\n        8    0.000    0.000    1.573    0.197 /usr/local/lib/python3.12/site-packages/transformers/utils/output_capturing.py:326(wrapper)\n      320    0.002    0.000    1.551    0.005 /usr/local/lib/python3.12/site-packages/transformers/modeling_layers.py:89(forward_with_checkpointing)\n      320    0.030    0.000    1.546    0.005 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1539(forward)\n        8    0.003    0.000    1.402    0.175 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1599(forward)\n      248    0.004    0.000    0.516    0.002 /usr/local/lib/python3.12/site-packages/kernels/_internals/layer/layer.py:601(new_forward)\n      248    0.002    0.000    0.501    0.002 /usr/local/lib/python3.12/site-packages/transformers/integrations/accelerate.py:999(wrapped)\n      240    0.026    0.000    0.469    0.002 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:507(forward)\n      648    0.067    0.000    0.384    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1505(forward)\n       80    0.008    0.000    0.354    0.004 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1430(forward)\n 1456/488    0.006    0.000    0.265    0.001 /usr/local/lib/python3.12/site-packages/kernels/_internals/layer/layer.py:844(forward)\n      320    0.016    0.000    0.238    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:736(forward)\n      488    0.008    0.000    0.229    0.000 /usr/local/lib/python3.12/site-packages/transformers/integrations/hub_kernels.py:637(wrapped)\n       80    0.011    0.000    0.219    0.003 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1314(forward)\n     4840    0.008    0.000    0.213    0.000 /usr/local/lib/python3.12/site-packages/torch/nn/modules/linear.py:130(forward)\n     5160    0.206    0.000    0.206    0.000 {built-in method torch._C._nn.linear}\n      992    0.038    0.000    0.203    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:91(forward)\n      240    0.057    0.000    0.164    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:384(torch_recurrent_gated_delta_rule)\n      992    0.047    0.000    0.108    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:85(_norm)\n      240    0.002    0.000    0.079    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:180(causal_conv1d_forward)\n       80    0.027    0.000    0.068    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1184(select_compression_indices)\n     3896    0.068    0.000    0.068    0.000 {method 'to' of 'torch._C.TensorBase' objects}\n      320    0.016    0.000    0.068    0.000 /root/27c_v4_real_imatrix_calib_and_profile.py:225(_fwd)\n      240    0.020    0.000    0.066    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:111(forward)\n     3352    0.063    0.000    0.063    0.000 {method 'float' of 'torch._C.TensorBase' objects}\n      320    0.009    0.000    0.060    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:716(forward)\n      240    0.011    0.000    0.053    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:135(causal_conv1d_update)\n      320    0.008    0.000    0.052    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:662(forward)\n\n\n",
+    "torch_ops_per_token": 22877,
+    "gpu_busy_ms_per_token": 65.47,
+    "torch_top_cpu_4steps": "-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                       cudaLaunchKernel        25.48%     219.243ms        25.78%     221.882ms       8.767us     338.944us         0.25%     339.936us       0.013us         25308  \n                                               aten::mm         9.43%      81.140ms        13.29%     114.405ms      44.343us      82.510ms        60.89%      82.510ms      31.981us          2580  \n                                              aten::mul         6.58%      56.616ms        10.65%      91.614ms      21.012us       9.044ms         6.67%       9.044ms       2.074us          4360  \n                                            aten::copy_         5.35%      46.016ms        11.29%      97.137ms      19.350us       9.669ms         7.14%       9.669ms       1.926us          5020  \n                                              aten::add         3.85%      33.139ms         6.08%      52.323ms      21.514us       3.496ms         2.58%       3.496ms       1.438us          2432  \n                                         aten::_to_copy         2.78%      23.917ms        14.10%     121.317ms      30.421us       0.000us         0.00%       7.797ms       1.955us          3988  \n                                    aten::empty_strided         2.77%      23.797ms         2.77%      23.797ms       6.552us       0.000us         0.00%       0.000us       0.000us          3632  \n                                             aten::mean         2.25%      19.357ms         3.25%      28.007ms      28.578us       3.316ms         2.45%       3.316ms       3.384us           980  \n                                             aten::view         2.05%      17.626ms         2.05%      17.626ms       3.058us       0.000us         0.00%       0.000us       0.000us          5764  \n                                           aten::matmul         1.84%      15.827ms        16.73%     144.015ms      54.968us       0.000us         0.00%      82.596ms      31.525us          2620  \n                                       aten::as_strided         1.74%      14.975ms         1.74%      14.975ms       1.180us       0.000us         0.00%       0.000us       0.000us         12694  \n                                              aten::cat         1.68%      14.441ms         2.87%      24.729ms      31.067us       1.532ms         1.13%       1.532ms       1.925us           796  \n                                          aten::sigmoid         1.66%      14.268ms         2.72%      23.394ms      21.502us       1.681ms         1.24%       1.681ms       1.545us          1088  \n                                            aten::empty         1.65%      14.182ms         1.65%      14.182ms       5.850us       0.000us         0.00%       0.000us       0.000us          2424  \n                                              aten::div         1.61%      13.889ms         2.45%      21.045ms      26.045us     986.201us         0.73%     986.201us       1.221us           808  \n                                              aten::sum         1.54%      13.253ms         2.23%      19.151ms      27.998us       2.362ms         1.74%       2.362ms       3.453us           684  \n                                              aten::pow         1.54%      13.229ms         2.25%      19.378ms      31.458us     753.797us         0.56%     753.797us       1.224us           616  \n                                        cudaMemcpyAsync         1.54%      13.218ms         1.54%      13.218ms      17.960us       0.000us         0.00%       0.000us       0.000us           736  \n                                            aten::slice         1.43%      12.301ms         1.79%      15.385ms       5.660us       0.000us         0.00%       0.000us       0.000us          2718  \n                                        aten::transpose         1.35%      11.618ms         1.95%      16.803ms       4.300us       0.000us         0.00%       0.000us       0.000us          3908  \n                                        aten::unsqueeze         1.21%      10.423ms         1.56%      13.415ms       4.969us       0.000us         0.00%       0.000us       0.000us          2700  \n                                           aten::linear         1.09%       9.397ms        19.58%     168.542ms      65.326us       0.000us         0.00%      82.510ms      31.981us          2580  \n                                                aten::t         1.04%       8.958ms         2.22%      19.118ms       7.410us       0.000us         0.00%       0.000us       0.000us          2580  \n                                            aten::rsqrt         1.04%       8.916ms         1.77%      15.249ms      17.815us       1.103ms         0.81%       1.103ms       1.289us           856  \n                                             aten::silu         1.01%       8.662ms         1.61%      13.883ms      22.834us       1.090ms         0.80%       1.090ms       1.793us           608  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \nSelf CPU time total: 860.614ms\nSelf CUDA time total: 135.513ms\n",
+    "torch_top_gpu_4steps": "-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                               aten::mm         9.43%      81.140ms        13.29%     114.405ms      44.343us      82.510ms        60.89%      82.510ms      31.981us          2580  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us      58.867ms        43.44%      58.867ms     130.236us           452  \n                                            aten::copy_         5.35%      46.016ms        11.29%      97.137ms      19.350us       9.669ms         7.14%       9.669ms       1.926us          5020  \n                                              aten::mul         6.58%      56.616ms        10.65%      91.614ms      21.012us       9.044ms         6.67%       9.044ms       2.074us          4360  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       8.052ms         5.94%       8.052ms       8.052us          1000  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       6.644ms         4.90%       6.644ms      20.505us           324  \nvoid cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_...         0.00%       0.000us         0.00%       0.000us       0.000us       6.124ms         4.52%       6.124ms      18.901us           324  \nvoid at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       5.686ms         4.20%       5.686ms       2.300us          2472  \nsubmoe_wdown_col_compact_v4_hotq4_nf2_kernel(int con...         0.00%       0.000us         0.00%       0.000us       0.000us       4.729ms         3.49%       4.729ms      29.554us           160  \nvoid at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       4.572ms         3.37%       4.572ms       2.894us          1580  \nsubmoe_dualskip_gguf_gate_up_kernel(block_q8_1 const...         0.00%       0.000us         0.00%       0.000us       0.000us       4.537ms         3.35%       4.537ms      28.355us           160  \n                                              aten::add         3.85%      33.139ms         6.08%      52.323ms      21.514us       3.496ms         2.58%       3.496ms       1.438us          2432  \n                                             aten::mean         2.25%      19.357ms         3.25%      28.007ms      28.578us       3.316ms         2.45%       3.316ms       3.384us           980  \n                                              aten::sum         1.54%      13.253ms         2.23%      19.151ms      27.998us       2.362ms         1.74%       2.362ms       3.453us           684  \n                                             aten::topk         0.65%       5.564ms         1.32%      11.324ms      56.620us       2.039ms         1.50%       2.039ms      10.195us           200  \nvoid at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.938ms         1.43%       1.938ms       3.145us           616  \nvoid at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.790ms         1.32%       1.790ms       2.121us           844  \n                                          aten::sigmoid         1.66%      14.268ms         2.72%      23.394ms      21.502us       1.681ms         1.24%       1.681ms       1.545us          1088  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.605ms         1.18%       1.605ms       1.187us          1352  \n                                              aten::cat         1.68%      14.441ms         2.87%      24.729ms      31.067us       1.532ms         1.13%       1.532ms       1.925us           796  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.497ms         1.10%       1.497ms       1.546us           968  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.467ms         1.08%       1.467ms       1.198us          1224  \nvoid at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.317ms         0.97%       1.317ms       4.702us           280  \nvoid at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.220ms         0.90%       1.220ms       3.765us           324  \nvoid cublasLt::splitKreduce_kernel<32, 16, int, floa...         0.00%       0.000us         0.00%       0.000us       0.000us       1.210ms         0.89%       1.210ms       2.501us           484  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \nSelf CPU time total: 860.614ms\nSelf CUDA time total: 135.513ms\n",
+    "elapsed_sec": 258.5
+  },
+  "cpu8": {
+    "label": "cpu8",
+    "cpu_count": 24,
+    "affinity": 24,
+    "torch_threads": 8,
+    "python_3M_loop_ms": [
+      280.4,
+      282.7,
+      280.3
+    ],
+    "host_resident": {
+      "model.layers.1.ple.ple_embedding.ngram_embedding": {
+        "class": "Embedding",
+        "param": "weight",
+        "shape": [
+          160003584,
+          128
+        ],
+        "dtype": "torch.bfloat16"
+      }
+    },
+    "prompt_tokens": 16,
+    "prefill_ms": 231.8,
+    "decode_step_ms_median": 202.08,
+    "decode_step_ms_minmax": [
+      192.9,
+      222.4
+    ],
+    "python_issue_ms_median": 198.24,
+    "decode_tok_s": 4.95,
+    "generate_ms_per_token": 199.3,
+    "module_ms_per_token": {
+      " <Qwen4MoeForCausalLM>": [
+        283.492,
+        1
+      ],
+      "model <Qwen4MoeTextModel>": [
+        279.117,
+        1
+      ],
+      "model.layers.N <Qwen4MoeTextDecoderLayer>": [
+        275.446,
+        40
+      ],
+      "model.layers.N.linear_attn <Qwen4MoeTextGatedDeltaNet>": [
+        78.227,
+        30
+      ],
+      "model.layers.N.self_attn <Qwen4MoeTextAttention>": [
+        55.372,
+        10
+      ],
+      "model.layers.N.mlp <Qwen4MoeTextSparseMoeBlock>": [
+        49.398,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection <Qwen4MoeTextGatedResidual>": [
+        36.262,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection <Qwen4MoeTextGatedResidual>": [
+        36.219,
+        40
+      ],
+      "model.layers.N.self_attn.indexer <Qwen4MoeTextQSAIndexer>": [
+        31.82,
+        10
+      ],
+      "model.layers.N.mlp.shared_expert <Qwen4MoeTextMLP>": [
+        14.973,
+        40
+      ],
+      "model.layers.N.mlp.experts <Qwen4MoeTextExperts>": [
+        11.212,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.hc_norm <Qwen4MoeTextRMSNorm>": [
+        11.041,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.hc_norm <Qwen4MoeTextRMSNorm>": [
+        10.653,
+        40
+      ],
+      "model.layers.N.mlp.gate <Qwen4MoeTextTopKRouter>": [
+        10.062,
+        40
+      ],
+      "model.layers.N.linear_attn.norm <Qwen4MoeTextRMSNormGated>": [
+        9.465,
+        30
+      ],
+      "model.layers.N.ple <Qwen4MoeTextPLELayer>": [
+        7.94,
+        1
+      ],
+      "model.layers.N.linear_attn.in_proj_qkv <Linear>": [
+        6.19,
+        30
+      ],
+      "model.layers.N.ple.ple_embedding <Qwen4MoeTextNGramEmbedding>": [
+        5.846,
+        1
+      ],
+      "model.layers.N.ple.ple_embedding.ngram_embedding <Embedding>": [
+        4.356,
+        1
+      ],
+      "model.layers.N.linear_attn.out_proj <Linear>": [
+        4.145,
+        30
+      ],
+      "lm_head <Linear>": [
+        4.084,
+        1
+      ],
+      "model.layers.N.attn_hyper_connection.input_mix_weight_down <Linear>": [
+        3.88,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.input_mix_weight_down <Linear>": [
+        3.85,
+        40
+      ],
+      "model.layers.N.linear_attn.in_proj_z <Linear>": [
+        3.514,
+        30
+      ],
+      "model.layers.N.mlp.shared_expert_gate <Linear>": [
+        3.459,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.block_inject_weight <Linear>": [
+        3.337,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.input_mix_weight_up <Linear>": [
+        3.32,
+        40
+      ],
+      "model.layers.N.attn_hyper_connection.input_mix_weight_up <Linear>": [
+        3.317,
+        40
+      ],
+      "model.layers.N.mlp_hyper_connection.block_inject_weight <Linear>": [
+        3.312,
+        40
+      ],
+      "model.layers.N.mlp.shared_expert.gate_proj <Linear>": [
+        2.923,
+        40
+      ],
+      "model.layers.N.mlp.shared_expert.up_proj <Linear>": [
+        2.486,
+        40
+      ],
+      "model.layers.N.self_attn.q_norm <Qwen4MoeTextRMSNorm>": [
+        2.435,
+        10
+      ],
+      "model.layers.N.self_attn.indexer.q_layernorm <Qwen4MoeTextRMSNorm>": [
+        2.402,
+        10
+      ],
+      "model.layers.N.mlp.shared_expert.down_proj <Linear>": [
+        2.317,
+        40
+      ],
+      "model.layers.N.self_attn.k_norm <Qwen4MoeTextRMSNorm>": [
+        2.278,
+        10
+      ],
+      "model.layers.N.self_attn.indexer.k_layernorm <Qwen4MoeTextRMSNorm>": [
+        2.189,
+        10
+      ],
+      "model.layers.N.self_attn.q_proj <Linear>": [
+        1.995,
+        10
+      ],
+      "model.layers.N.linear_attn.in_proj_b <Linear>": [
+        1.903,
+        30
+      ],
+      "model.layers.N.linear_attn.in_proj_a <Linear>": [
+        1.805,
+        30
+      ],
+      "model.layers.N.mlp.shared_expert.act_fn <SiLUActivation>": [
+        1.717,
+        40
+      ],
+      "model.layers.N.self_attn.o_proj <Linear>": [
+        1.38,
+        10
+      ],
+      "model.layers.N.self_attn.indexer.index_qk_proj <Linear>": [
+        0.942,
+        10
+      ],
+      "model.layers.N.self_attn.k_proj <Linear>": [
+        0.868,
+        10
+      ],
+      "model.layers.N.self_attn.v_proj <Linear>": [
+        0.809,
+        10
+      ],
+      "model.hyper_connection_mixer <Qwen4MoeTextGatedResidual>": [
+        0.708,
+        1
+      ]
+    },
+    "cprofile_tottime_8steps": "         177662 function calls (153125 primitive calls) in 1.749 seconds\n\n   Ordered by: internal time\n   List reduced from 320 to 35 due to restriction <35>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n     5160    0.226    0.000    0.226    0.000 {built-in method torch._C._nn.linear}\n      648    0.074    0.000    0.416    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1505(forward)\n     3896    0.074    0.000    0.074    0.000 {method 'to' of 'torch._C.TensorBase' objects}\n     3352    0.067    0.000    0.067    0.000 {method 'float' of 'torch._C.TensorBase' objects}\n      240    0.062    0.000    0.180    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:384(torch_recurrent_gated_delta_rule)\n  11040/8    0.051    0.000    1.743    0.218 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1780(_call_impl)\n      992    0.051    0.000    0.118    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:85(_norm)\n     1960    0.045    0.000    0.045    0.000 {method 'mean' of 'torch._C.TensorBase' objects}\n     1584    0.041    0.000    0.041    0.000 {built-in method torch.cat}\n      992    0.040    0.000    0.220    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:91(forward)\n    24048    0.032    0.000    0.032    0.000 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1952(__getattr__)\n      320    0.032    0.000    1.710    0.005 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1539(forward)\n  11040/8    0.031    0.000    1.743    0.218 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1772(_wrapped_call_impl)\n       80    0.030    0.000    0.076    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1184(select_compression_indices)\n       16    0.029    0.002    0.029    0.002 {built-in method torch.embedding}\n     1368    0.029    0.000    0.029    0.000 {method 'sum' of 'torch._C.TensorBase' objects}\n     1232    0.028    0.000    0.028    0.000 {method 'pow' of 'torch._C.TensorBase' objects}\n     3472    0.027    0.000    0.027    0.000 {method 'reshape' of 'torch._C.TensorBase' objects}\n      240    0.027    0.000    0.504    0.002 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:507(forward)\n      480    0.025    0.000    0.040    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:236(l2norm)\n     1616    0.024    0.000    0.024    0.000 {built-in method torch.sigmoid}\n     1712    0.024    0.000    0.024    0.000 {built-in method torch.rsqrt}\n      240    0.022    0.000    0.047    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1257(apply_rotary_pos_emb)\n      240    0.022    0.000    0.071    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:111(forward)\n     1216    0.021    0.000    0.021    0.000 {built-in method torch._C._nn.silu}\n      320    0.021    0.000    0.021    0.000 {built-in method submoe_gguf_cuda.dualskip_v4_hotq4_nf2_forward_ws}\n       80    0.020    0.000    0.046    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1117(prepare_compression_groups)\n      480    0.019    0.000    0.019    0.000 {method 'repeat_interleave' of 'torch._C.TensorBase' objects}\n     3520    0.018    0.000    0.018    0.000 {method 'unsqueeze' of 'torch._C.TensorBase' objects}\n      320    0.018    0.000    0.260    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:736(forward)\n      992    0.018    0.000    0.018    0.000 {method 'type_as' of 'torch._C.TensorBase' objects}\n      320    0.017    0.000    0.075    0.000 /root/27c_v4_real_imatrix_calib_and_profile.py:225(_fwd)\n      400    0.016    0.000    0.016    0.000 {method 'masked_fill' of 'torch._C.TensorBase' objects}\n    11040    0.015    0.000    0.015    0.000 {built-in method torch._C._get_tracing_state}\n      320    0.014    0.000    0.014    0.000 {method 'softmax' of 'torch._C.TensorBase' objects}\n\n\n",
+    "cprofile_cumtime_8steps": "         177662 function calls (153125 primitive calls) in 1.749 seconds\n\n   Ordered by: cumulative time\n   List reduced from 320 to 35 due to restriction <35>\n\n   ncalls  tottime  percall  cumtime  percall filename:lineno(function)\n      9/8    0.000    0.000    1.744    0.218 /usr/local/lib/python3.12/site-packages/torch/utils/_contextlib.py:120(decorate_context)\n        8    0.000    0.000    1.744    0.218 /root/27c_v4_real_imatrix_calib_and_profile.py:287(step)\n  11040/8    0.031    0.000    1.743    0.218 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1772(_wrapped_call_impl)\n  11040/8    0.051    0.000    1.743    0.218 /usr/local/lib/python3.12/site-packages/torch/nn/modules/module.py:1780(_call_impl)\n        8    0.000    0.000    1.743    0.218 /usr/local/lib/python3.12/site-packages/transformers/utils/generic.py:1075(wrapper)\n    760/8    0.010    0.000    1.742    0.218 /usr/local/lib/python3.12/site-packages/transformers/utils/deprecation.py:126(wrapped_func)\n        8    0.000    0.000    1.742    0.218 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:2505(forward)\n        8    0.000    0.000    1.740    0.217 /usr/local/lib/python3.12/site-packages/transformers/utils/generic.py:1157(wrapper)\n        8    0.000    0.000    1.739    0.217 /usr/local/lib/python3.12/site-packages/transformers/utils/output_capturing.py:326(wrapper)\n        8    0.003    0.000    1.717    0.215 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1599(forward)\n      320    0.002    0.000    1.715    0.005 /usr/local/lib/python3.12/site-packages/transformers/modeling_layers.py:89(forward_with_checkpointing)\n      320    0.032    0.000    1.710    0.005 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1539(forward)\n      248    0.005    0.000    0.583    0.002 /usr/local/lib/python3.12/site-packages/kernels/_internals/layer/layer.py:601(new_forward)\n      248    0.002    0.000    0.567    0.002 /usr/local/lib/python3.12/site-packages/transformers/integrations/accelerate.py:999(wrapped)\n      240    0.027    0.000    0.504    0.002 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:507(forward)\n      648    0.074    0.000    0.416    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1505(forward)\n       80    0.008    0.000    0.392    0.005 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1430(forward)\n 1456/488    0.006    0.000    0.287    0.001 /usr/local/lib/python3.12/site-packages/kernels/_internals/layer/layer.py:844(forward)\n      320    0.018    0.000    0.260    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:736(forward)\n      488    0.009    0.000    0.250    0.001 /usr/local/lib/python3.12/site-packages/transformers/integrations/hub_kernels.py:637(wrapped)\n       80    0.012    0.000    0.242    0.003 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1314(forward)\n     4840    0.008    0.000    0.232    0.000 /usr/local/lib/python3.12/site-packages/torch/nn/modules/linear.py:130(forward)\n     5160    0.226    0.000    0.226    0.000 {built-in method torch._C._nn.linear}\n      992    0.040    0.000    0.220    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:91(forward)\n      240    0.062    0.000    0.180    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:384(torch_recurrent_gated_delta_rule)\n      992    0.051    0.000    0.118    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:85(_norm)\n      240    0.003    0.000    0.084    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:180(causal_conv1d_forward)\n       80    0.030    0.000    0.076    0.001 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:1184(select_compression_indices)\n      320    0.017    0.000    0.075    0.000 /root/27c_v4_real_imatrix_calib_and_profile.py:225(_fwd)\n     3896    0.074    0.000    0.074    0.000 {method 'to' of 'torch._C.TensorBase' objects}\n      240    0.022    0.000    0.071    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:111(forward)\n     3352    0.067    0.000    0.067    0.000 {method 'float' of 'torch._C.TensorBase' objects}\n      320    0.010    0.000    0.066    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:716(forward)\n      240    0.011    0.000    0.058    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:135(causal_conv1d_update)\n      320    0.009    0.000    0.056    0.000 /usr/local/lib/python3.12/site-packages/transformers/models/qwen4_moe/modeling_qwen4_moe.py:662(forward)\n\n\n",
+    "torch_ops_per_token": 22877,
+    "gpu_busy_ms_per_token": 65.74,
+    "torch_top_cpu_4steps": "-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                       cudaLaunchKernel        25.11%     218.359ms        25.42%     221.112ms       8.737us     339.714us         0.25%     340.770us       0.013us         25308  \n                                               aten::mm         9.20%      79.992ms        12.99%     112.978ms      43.790us      82.556ms        60.71%      82.556ms      31.999us          2580  \n                                              aten::mul         6.61%      57.491ms        10.58%      92.000ms      21.101us       9.131ms         6.72%       9.131ms       2.094us          4360  \n                                            aten::copy_         5.17%      44.921ms        10.92%      94.995ms      18.923us       9.796ms         7.20%       9.796ms       1.951us          5020  \n                                              aten::add         3.77%      32.815ms         5.95%      51.748ms      21.278us       3.556ms         2.62%       3.556ms       1.462us          2432  \n                                    aten::empty_strided         2.83%      24.612ms         2.83%      24.612ms       6.776us       0.000us         0.00%       0.000us       0.000us          3632  \n                                         aten::_to_copy         2.78%      24.148ms        13.95%     121.302ms      30.417us       0.000us         0.00%       7.901ms       1.981us          3988  \n                                             aten::mean         2.20%      19.121ms         3.22%      27.974ms      28.545us       3.349ms         2.46%       3.349ms       3.417us           980  \n                                             aten::view         2.10%      18.277ms         2.10%      18.277ms       3.171us       0.000us         0.00%       0.000us       0.000us          5764  \n                                           aten::matmul         1.82%      15.792ms        16.41%     142.699ms      54.465us       0.000us         0.00%      82.643ms      31.543us          2620  \n                                       aten::as_strided         1.78%      15.481ms         1.78%      15.481ms       1.220us       0.000us         0.00%       0.000us       0.000us         12694  \n                                            aten::empty         1.70%      14.780ms         1.70%      14.780ms       6.097us       0.000us         0.00%       0.000us       0.000us          2424  \n                                          aten::sigmoid         1.66%      14.399ms         2.70%      23.466ms      21.568us       1.692ms         1.24%       1.692ms       1.555us          1088  \n                                              aten::cat         1.63%      14.168ms         2.81%      24.416ms      30.673us       1.557ms         1.14%       1.557ms       1.955us           796  \n                                              aten::div         1.62%      14.100ms         2.42%      21.070ms      26.077us       1.016ms         0.75%       1.016ms       1.258us           808  \n                                              aten::sum         1.52%      13.262ms         2.27%      19.737ms      28.855us       2.366ms         1.74%       2.366ms       3.459us           684  \n                                              aten::pow         1.50%      13.076ms         2.21%      19.253ms      31.256us     763.220us         0.56%     763.220us       1.239us           616  \n                                            aten::slice         1.41%      12.256ms         1.77%      15.413ms       5.671us       0.000us         0.00%       0.000us       0.000us          2718  \n                                        cudaMemcpyAsync         1.40%      12.191ms         1.40%      12.191ms      16.563us       0.000us         0.00%       0.000us       0.000us           736  \n                                     aten::index_select         1.37%      11.939ms         1.74%      15.113ms       1.889ms       9.888us         0.01%      12.608us       1.576us             8  \n                                        aten::transpose         1.36%      11.788ms         1.98%      17.201ms       4.401us       0.000us         0.00%       0.000us       0.000us          3908  \n                                        aten::unsqueeze         1.21%      10.551ms         1.54%      13.399ms       4.963us       0.000us         0.00%       0.000us       0.000us          2700  \n                                           aten::linear         1.09%       9.453ms        19.29%     167.768ms      65.026us       0.000us         0.00%      82.556ms      31.999us          2580  \n                                            aten::rsqrt         1.04%       9.020ms         1.78%      15.463ms      18.064us       1.140ms         0.84%       1.140ms       1.331us           856  \n                                                aten::t         1.03%       8.937ms         2.25%      19.556ms       7.580us       0.000us         0.00%       0.000us       0.000us          2580  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \nSelf CPU time total: 869.680ms\nSelf CUDA time total: 135.982ms\n",
+    "torch_top_gpu_4steps": "-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                                   Name    Self CPU %      Self CPU   CPU total %     CPU total  CPU time avg     Self CUDA   Self CUDA %    CUDA total  CUDA time avg    # of Calls  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \n                                               aten::mm         9.20%      79.992ms        12.99%     112.978ms      43.790us      82.556ms        60.71%      82.556ms      31.999us          2580  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us      58.874ms        43.30%      58.874ms     130.252us           452  \n                                            aten::copy_         5.17%      44.921ms        10.92%      94.995ms      18.923us       9.796ms         7.20%       9.796ms       1.951us          5020  \n                                              aten::mul         6.61%      57.491ms        10.58%      92.000ms      21.101us       9.131ms         6.72%       9.131ms       2.094us          4360  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       8.069ms         5.93%       8.069ms       8.069us          1000  \nstd::enable_if<!(false), void>::type internal::gemvx...         0.00%       0.000us         0.00%       0.000us       0.000us       6.636ms         4.88%       6.636ms      20.481us           324  \nvoid cutlass::Kernel2<cutlass_80_wmma_tensorop_bf16_...         0.00%       0.000us         0.00%       0.000us       0.000us       6.125ms         4.50%       6.125ms      18.906us           324  \nvoid at::native::unrolled_elementwise_kernel<at::nat...         0.00%       0.000us         0.00%       0.000us       0.000us       5.745ms         4.22%       5.745ms       2.324us          2472  \nvoid at::native::elementwise_kernel<128, 2, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       4.598ms         3.38%       4.598ms       2.910us          1580  \nsubmoe_wdown_col_compact_v4_hotq4_nf2_kernel(int con...         0.00%       0.000us         0.00%       0.000us       0.000us       4.586ms         3.37%       4.586ms      28.663us           160  \nsubmoe_dualskip_gguf_gate_up_kernel(block_q8_1 const...         0.00%       0.000us         0.00%       0.000us       0.000us       4.524ms         3.33%       4.524ms      28.272us           160  \n                                              aten::add         3.77%      32.815ms         5.95%      51.748ms      21.278us       3.556ms         2.62%       3.556ms       1.462us          2432  \n                                             aten::mean         2.20%      19.121ms         3.22%      27.974ms      28.545us       3.349ms         2.46%       3.349ms       3.417us           980  \n                                              aten::sum         1.52%      13.262ms         2.27%      19.737ms      28.855us       2.366ms         1.74%       2.366ms       3.459us           684  \n                                             aten::topk         0.62%       5.385ms         1.27%      11.064ms      55.318us       2.020ms         1.49%       2.020ms      10.098us           200  \nvoid at::native::reduce_kernel<512, 1, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.976ms         1.45%       1.976ms       3.207us           616  \nvoid at::native::elementwise_kernel<128, 4, at::nati...         0.00%       0.000us         0.00%       0.000us       0.000us       1.809ms         1.33%       1.809ms       2.144us           844  \n                                          aten::sigmoid         1.66%      14.399ms         2.70%      23.466ms      21.568us       1.692ms         1.24%       1.692ms       1.555us          1088  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.650ms         1.21%       1.650ms       1.220us          1352  \n                                              aten::cat         1.63%      14.168ms         2.81%      24.416ms      30.673us       1.557ms         1.14%       1.557ms       1.955us           796  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.505ms         1.11%       1.505ms       1.555us           968  \nvoid at::native::vectorized_elementwise_kernel<4, at...         0.00%       0.000us         0.00%       0.000us       0.000us       1.502ms         1.10%       1.502ms       1.227us          1224  \nvoid at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.298ms         0.95%       1.298ms       4.637us           280  \nvoid cublasLt::splitKreduce_kernel<32, 16, int, floa...         0.00%       0.000us         0.00%       0.000us       0.000us       1.223ms         0.90%       1.223ms       2.527us           484  \nvoid at::native::reduce_kernel<128, 4, at::native::R...         0.00%       0.000us         0.00%       0.000us       0.000us       1.213ms         0.89%       1.213ms       3.742us           324  \n-------------------------------------------------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  ------------  \nSelf CPU time total: 869.680ms\nSelf CUDA time total: 135.982ms\n",
+    "elapsed_sec": 209.5
+  }
+}

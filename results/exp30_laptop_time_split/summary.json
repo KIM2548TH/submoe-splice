@@ -1,0 +1,58 @@
+{
+ "what": "Real llama.cpp b13385 decode on the laptop (RTX 3050 Ti 4 GB Vulkan1, Ryzen 5 6600H), UD-IQ2_XXS, -cmoe, 200 generated tokens, no MTP; CPU MoE = gate+up+down mul_mat_id timed inside ggml-cpu (timer.patch)",
+ "note": "warm runs; at -c 131072 the context is allocated, not filled",
+ "runs": [
+  {
+   "ctx": 131072,
+   "cache_mib": 0,
+   "ms_per_token": [
+    47.72,
+    47.12
+   ],
+   "cpu_moe_ms": [
+    16.6,
+    16.2
+   ]
+  },
+  {
+   "ctx": 131072,
+   "cache_mib": 600,
+   "ms_per_token": [
+    65.17,
+    65.54
+   ],
+   "cpu_moe_ms": [
+    0.7,
+    0.9
+   ],
+   "hit_pct": 58.42,
+   "uploaded_mib_200tok": 22978.98
+  },
+  {
+   "ctx": 131072,
+   "cache_mib": 600,
+   "cpu_share": 1,
+   "ms_per_token": [
+    54.64
+   ],
+   "cpu_moe_ms": [
+    14.2
+   ],
+   "hit_pct": 22.33
+  },
+  {
+   "ctx": 8192,
+   "cache_mib": 1500,
+   "ms_per_token": [
+    48.46,
+    48.74
+   ],
+   "cpu_moe_ms": [
+    0,
+    0
+   ],
+   "hit_pct": 80.03,
+   "uploaded_mib_200tok": 10935.88
+  }
+ ]
+}

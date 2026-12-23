@@ -1,0 +1,26 @@
+2212-
+2213-
+2214:extern "C" { __attribute__((visibility("default"))) float submoe_tau[64] = {0}; }
+2215-
+2216-ggml_tensor * llm_graph_context::build_ffn(
+2217-         ggml_tensor * cur,
+2218-         ggml_tensor * up,
+2219-         ggml_tensor * up_b,
+2220-         ggml_tensor * gate,
+2221-         ggml_tensor * gate_b,
+2222-         ggml_tensor * down,
+--
+2702-                }
+2703-
+2704:                if (has_gate && il >= 0 && il < 64 && submoe_tau[il] > 0.0f) {
+2705-                    // z_j is zeroed where |silu(gate_j)| < tau: same result as not reading W_up row j and W_down column j
+2706-                    ggml_tensor * act  = ggml_silu(ctx0, cur);
+2707:                    ggml_tensor * keep = ggml_step(ctx0, ggml_scale_bias(ctx0, ggml_abs(ctx0, act), 1.0f, -submoe_tau[il]));
+2708-                    cur = ggml_mul(ctx0, ggml_mul(ctx0, act, keep), up);
+2709-                    cb(cur, "ffn_moe_swiglu", il);
+2710-                } else if (has_gate) {
+2711-                    cur = ggml_swiglu_split(ctx0, cur, up);
+2712-                    cb(cur, "ffn_moe_swiglu", il);
+2713-                } else {
+2714-                    cur = ggml_silu(ctx0, cur);
+2715-                    cb(cur, "ffn_moe_silu", il);

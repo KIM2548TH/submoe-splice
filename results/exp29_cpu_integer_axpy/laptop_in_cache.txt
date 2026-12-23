@@ -1,0 +1,9 @@
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=6 (data in cache; GB/s is not memory speed)
+Q4 dense, Exp 27 kernel      |  566.2 MB |   9.73 ms |  58.2 GB/s | 0.86x vs best Q4
+Q4 dense, fast               |  566.2 MB |   8.34 ms |  67.9 GB/s | 1.00x vs best Q4
+Q2 dense, fast               |  314.6 MB |   8.12 ms |  38.7 GB/s | 1.03x vs best Q4
+v4.0 T2, fast, skip 12/43    |  303.9 MB |   6.51 ms |  46.7 GB/s | 1.28x vs best Q4
+v4.0 T2, fast, skip 35/35    |  299.8 MB |   5.87 ms |  51.1 GB/s | 1.42x vs best Q4
+v4.0 2-bit GU, fast, 12/43   |  259.1 MB |   5.61 ms |  46.1 GB/s | 1.49x vs best Q4

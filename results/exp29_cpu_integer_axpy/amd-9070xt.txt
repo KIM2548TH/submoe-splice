@@ -1,0 +1,121 @@
+[always] madvise never
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.39 ms |  54.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.60 ms |  53.4 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.98 ms |  52.6 GB/s | 1.74x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.94 ms |  43.8 GB/s | 1.50x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.22 ms |  42.1 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.87 ms |  43.6 GB/s | 1.51x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   7.16 ms |  41.9 GB/s | 1.45x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.35 ms |  40.8 GB/s | 1.64x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.39 ms |  54.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.57 ms |  53.6 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.78 ms |  54.4 GB/s | 1.80x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.78 ms |  44.8 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.00 ms |  43.4 GB/s | 1.48x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.71 ms |  44.7 GB/s | 1.55x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.87 ms |  43.6 GB/s | 1.51x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.10 ms |  42.5 GB/s | 1.70x vs best Q4
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.39 ms |  54.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.62 ms |  53.3 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.97 ms |  52.7 GB/s | 1.74x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.95 ms |  43.7 GB/s | 1.49x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.24 ms |  42.0 GB/s | 1.43x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.87 ms |  43.6 GB/s | 1.51x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   7.16 ms |  41.9 GB/s | 1.45x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.34 ms |  40.8 GB/s | 1.64x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.41 ms |  54.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.62 ms |  53.3 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.98 ms |  52.6 GB/s | 1.74x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.88 ms |  44.2 GB/s | 1.51x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   6.97 ms |  43.6 GB/s | 1.49x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.68 ms |  44.8 GB/s | 1.56x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.86 ms |  43.7 GB/s | 1.52x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.12 ms |  42.3 GB/s | 1.70x vs best Q4
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.41 ms |  54.4 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.58 ms |  53.5 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.92 ms |  53.2 GB/s | 1.76x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.83 ms |  44.5 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.05 ms |  43.1 GB/s | 1.48x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.74 ms |  44.5 GB/s | 1.54x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   7.07 ms |  42.4 GB/s | 1.47x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.30 ms |  41.1 GB/s | 1.65x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.38 ms |  54.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.57 ms |  53.6 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.83 ms |  54.0 GB/s | 1.78x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.80 ms |  44.7 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   6.99 ms |  43.5 GB/s | 1.49x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.77 ms |  44.3 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.88 ms |  43.6 GB/s | 1.51x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.08 ms |  42.6 GB/s | 1.71x vs best Q4
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.27 ms |  55.1 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.48 ms |  54.0 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.64 ms |  55.8 GB/s | 1.82x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.80 ms |  44.7 GB/s | 1.51x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   6.96 ms |  43.7 GB/s | 1.48x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.73 ms |  44.6 GB/s | 1.53x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.88 ms |  43.6 GB/s | 1.49x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.07 ms |  42.6 GB/s | 1.69x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.37 ms |  54.6 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.59 ms |  53.4 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.87 ms |  53.6 GB/s | 1.77x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.82 ms |  44.5 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.05 ms |  43.1 GB/s | 1.47x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.74 ms |  44.5 GB/s | 1.54x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.88 ms |  43.5 GB/s | 1.51x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.09 ms |  42.5 GB/s | 1.70x vs best Q4
+SMALL
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.43 ms |  54.3 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.59 ms |  53.5 GB/s | 0.99x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.98 ms |  52.6 GB/s | 1.75x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.95 ms |  43.7 GB/s | 1.50x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   7.23 ms |  42.0 GB/s | 1.44x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.87 ms |  43.7 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   7.18 ms |  41.8 GB/s | 1.45x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.35 ms |  40.8 GB/s | 1.64x vs best Q4
+HUGE
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  10.39 ms |  54.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  10.59 ms |  53.5 GB/s | 0.98x vs best Q4
+Q2 dense, fast                  |  314.6 MB |   5.82 ms |  54.1 GB/s | 1.79x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |   6.83 ms |  44.5 GB/s | 1.52x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |   6.99 ms |  43.5 GB/s | 1.49x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |   6.71 ms |  44.7 GB/s | 1.55x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |   6.89 ms |  43.5 GB/s | 1.51x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |   6.06 ms |  42.7 GB/s | 1.71x vs best Q4
+SMALL

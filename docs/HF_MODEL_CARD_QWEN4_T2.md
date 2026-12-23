@@ -22,8 +22,8 @@ pipeline_tag: text-generation
 > **⚡ Two Ways to Run SubMoE-Splice (Important!):**
 > | Mode | Where to Get It | Key Highlights |
 > | :--- | :--- | :--- |
-> | **Option 1 — Drop-In Today (`v2.6 SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `15.12 GB` (`-27.7%` vs `Q4_K_S`) · Fits **100% on 16 GB T4 (`53.2 tok/s`, `+29.7%`)** · **4 GB @ 128K in `2,411 MiB`** · Closes `64%` Thai PPL gap |
-> | **Option 2 — Full Breakthrough Engine (`v3.2 NF3-ALS` Dual-Skip + `llama.cpp` Skip Patch)** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(CUDA kernel + 60-line `libggml-cpu.so` patch)* | **Beats `Q4_K_S` & `IQ2_S` from `B=1` (`1.26×`) to `B=32` (`1.63×`)** · **`2.42 eff bpw` (< `IQ2_S`!)** · **Rescues 124K Bilingual NIAH (`50% → 94.4%–100%`)** · **Matches `Q4_K_S` on 1,885Q `lm-eval` (`p=0.117`)** |
+> | **Option 1 — Drop-In Today (`v2.6 SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `15.12 GB` (`-27.7%` vs `Q4_K_S`) · **16 GB RX 9070 XT @ 123K: `138.0 tok/s` (`2.10×` vs Q4) / `3,038 tok/s` prefill (`3.59×`) / `+10.5%` vs `Q3_K_XXS`** · **16 GB T4: `53.2 tok/s` (`+29.7%`)** · **4 GB NVIDIA CUDA @ 128K: `35.5 tok/s` w/ MTP `n_max=1` + skip** |
+> | **Option 2 — Full Dual-Skip Engine (`v3.2 NF3-ALS` & `v4.0 Hot-ColQ4/Cold-NF2`)** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(CUDA kernel + `libggml-cpu.so` skip patch)* | **`v4.0` fits 16 GB T4 100% VRAM (`14.4 / 15.36 GiB`)**, **`1.44×–1.71×` CPU Integer AXPY AVX2 vs Q4**, **`100%` (18/18) 124K bilingual NIAH** · **`v3.2` beats `Q4_K_S` & `IQ2_S` from `B=1` (`1.26×`) to `B=32` (`1.63×`)** |
 
 **Zero-training, zero-requantize bit-exact GGUF whole-tensor splice** built with [**SubMoE-Splice**](https://github.com/KIM2548TH/submoe-splice) ([Paper PDF](https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready)) from two official [ISTA-DASLab GSQ-RCO GGUFs](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF):
 - **Base (55/80 MoE Gate/Up + all `W_down`):** `Qwen4-35B-A3B-GSQ-RCO-IQ2_S` (`2.50 bpw`)
@@ -33,52 +33,85 @@ pipeline_tag: text-generation
 
 ---
 
-## Verified End-to-End Benchmarks (Official Unmodified `llama.cpp b13526`)
+## Verified End-to-End Benchmarks (Unmodified `llama.cpp`)
+
+### 1. Multi-Tier 4 / 6 / 8 / 16 GB VRAM @ 123K Context (`RX 9070 XT 16 GB + Ryzen 9950X`, `llama.cpp b13385` Vulkan, 122,880-token prompt)
+
+| VRAM Cap | `GSQ-RCO-Q4_K_S` (`20.92 GB`) | `GSQ-RCO-Q3_K_XXS` (`14.46 GB`) | **`SubMoE-T2.gguf` (`15.12 GB`, THIS REPO)** |
+| :--- | :---: | :---: | :---: |
+| **4 GB** *(123K decode)* | `38.7` (`35.4`) tok/s · `0/40` GPU | `45.8` (`41.1`) tok/s · `0/40` GPU | **`46.8` (`41.9`) tok/s · `2/40` GPU (`3,925 MiB`, `+21%` vs Q4)** |
+| **6 GB** *(123K decode)* | `41.9` (`38.3`) tok/s · `5/40` GPU | `51.0` (`45.5`) tok/s · `8/40` GPU | **`51.4` (`45.4`) tok/s · `8/40` GPU (`5,996 MiB`, `+23%` vs Q4)** |
+| **8 GB** *(123K decode)* | `44.4` (`40.2`) tok/s · `10/40` GPU | `54.8` (`48.3`) tok/s · `16/40` GPU (`7,965 MiB`) | **`55.2` (`48.9`) tok/s · `15/40` GPU (`8,223 MiB`, `+24%` vs Q4)** |
+| **★ 16 GB** *(decode / 123K prefill / 123K decode)* | `65.6` / `846.7` (`145s`) / `55.7` tok/s · `30/40` GPU (`16,027 MiB`) | `124.9` / `3,094.1` (`39.7s`) / `105.2` tok/s · `40/40` GPU (`13,866 MiB`) | **`138.0` (`2.10×` Q4!) / `3,038.2` (`3.59×`, `40.4s`) / `116.2` tok/s · `40/40` GPU (`14,497 MiB`, `+10.5%` vs `Q3_K_XXS`)** |
+
+*(Also measured in the same `Exp 32` 57K PPL harness: `SubMoE-T2` achieves **EN `8.596` / Py `2.166` / Thai `17.716`**, outperforming both `Q3_K_XXS` (`8.691 / 2.165 / 18.452`) and `IQ2_S` (`8.704 / 2.172 / 18.269`) while being `+10.5%` faster than `Q3_K_XXS` on 16 GB!)*
+
+### 2. Cloud GPU & Real 4 GB Laptop (`RTX 3050 Ti 4 GB` CUDA vs Vulkan @ 128K Context)
 
 | Hardware Tier | `GSQ-RCO-IQ2_S` (`13.39 GB`) | **`SubMoE-T2.gguf` (`15.12 GB`, THIS REPO)** | `GSQ-RCO-Q4_K_S` (`20.92 GB`) |
 | :--- | :---: | :---: | :---: |
-| **16 GB Tesla T4 (`tg128` / `pp512`)** | Fits (`11.8 GiB`) | **100% VRAM (`13,504 / 15,360 MiB`) · `53.18` / `904.0 tok/s` (`+29.7%` / `2.31×`)** | ❌ OOM (`18,510 MiB`) → `41.00` / `390.8` (`-ncmoe 14`) |
-| **24 GB NVIDIA L4 (`tg128` / `pp512`)** | `73.05` / `1,966.7 tok/s` | **`71.52` (`+18.6%` vs Q4) / `2,222.6 tok/s` (`+13.0%` vs IQ2)** | `60.28` / `2,265.1 tok/s` |
+| **16 GB Tesla T4 (`tg128` / `pp512`, `b13526`)** | Fits (`11.8 GiB`) | **100% VRAM (`13,504 / 15,360 MiB`) · `53.18` / `904.0 tok/s` (`+29.7%` / `2.31×`)** | ❌ OOM (`18,510 MiB`) → `41.00` / `390.8` (`-ncmoe 14`) |
+| **24 GB NVIDIA L4 (`tg128` / `pp512`, `b13526`)** | `73.05` / `1,966.7 tok/s` | **`71.52` (`+18.6%` vs Q4) / `2,222.6 tok/s` (`+13.0%` vs IQ2)** | `60.28` / `2,265.1 tok/s` |
 | **4 GB VRAM @ 128K (`-ncmoe 40 -ctk q4_0 -ctv q4_0`)** | `2,411 MiB` | **`2,411 MiB` (`-641 MiB` vs Q4) · `315.8 tok/s` prefill (`+54.9%`) · `24.5–25.5 tok/s`** | `3,053 MiB` · `203.9 tok/s` prefill |
 | **Official `llama-perplexity` (WikiText-2, 48 chunks) ↓** | `7.3904` | **`7.3203`** | `7.0955` |
-| **57K Held-Out PPL (EN / Py / Thai) ↓** | `8.793 / 2.167 / 18.108` | **`8.708 / 2.164 / 17.567`** *(closes `+64%` Thai gap!)* | `8.538 / 2.157 / 17.267` |
+| **57K Held-Out PPL (EN / Py / Thai, `Exp 16/23`) ↓** | `8.793 / 2.167 / 18.108` | **`8.708 / 2.164 / 17.567`** *(closes `+64%` Thai gap!)* | `8.538 / 2.157 / 17.267` |
 
-*(Optional: enable uniform 22% live SwiGLU Gate-Skip with our 60-line drop-in [`llama.cpp` `libggml-cpu.so` patch](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch) (`SUBMOE_SKIP_TAU=0.10`) or single-path CUDA `v3.2 NF3-ALS` engine for `1.26×–1.63×` speedup across `B=1..32` and `94.4%–100.0%` 124K bilingual NIAH!)*
+**Real 4 GB NVIDIA Laptop Speedup (`RTX 3050 Ti 4 GB + Ryzen 5 6600H`, `UD-IQ2_XXS`, `-c 131072`):**
+
+| Runtime Stack | VRAM | Code (`tok/s`) | Thai (`tok/s`) | vs Vulkan Stock |
+| :--- | :---: | :---: | :---: | :---: |
+| Vulkan1 Stock (`MTP=0`) | `2,947 MiB` | `19.1 – 22.2` | `19.2 – 22.0` | `1.00×` |
+| **CUDA0 Stock (`MTP=0`, CUDA Graphs)** | `3,230 MiB` | **`31.1`** | **`30.3 – 31.6`** | **`+42% – +51%`** |
+| CUDA0 + `SUBMOE_SKIP_TAU=0.10` (`MTP=0`) | `3,230 MiB` | `32.8` | `31.0 – 32.1` | `+48% – +58%` |
+| **★ CUDA0 + `SUBMOE_SKIP_TAU=0.10` + `MTP n_max=1`** | **`3,444 MiB`** | **`35.0 – 35.5`** *(`85.3%` accept)* | **`31.9 – 34.3`** *(`75–77%` accept)* | **`+60% – +70%`** |
+
+*(Even with `--spec-draft-p-min 0.90`, `n_max=3` only reaches `34.3 / 29.1 tok/s` on CPU-offloaded MoE — `n_max=1` remains the undisputed sweet spot on 4–8 GB GPUs!)*
 
 ---
 
 ## Quickstart Commands (`llama.cpp`)
 
-> **Recommended Runtime Settings Cheat-Sheet:**
-> - **Built-in MTP Speculative Decoding (4 GB VRAM CPU-offload `-cmoe`):** **ALWAYS lock `--spec-draft-n-max 1` with `-ctkd q4_0 -ctvd q4_0`!** Default `n_max=3` OOMs FP16 draft KV on 4 GB GPUs and slows decode by **`-24.5%` to `-36.5%`** due to unique CPU-expert blowup; `n_max=1` delivers up to **`+35%–66%` lossless Code speedup (`24.35 tok/s`)**. *(On 16 GB+ 100% GPU-resident setups, default MTP `n_max=3` is fine.)*
-> - **Optional Live SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU`):** Use **`SUBMOE_SKIP_TAU=0.10`** (**`~22%` row-skip**, statistically lossless `llama-perplexity` `7.0322` vs `7.0444`, `+10%–21%` prefill speedup). **Do not exceed `0.14`** on 2-bit layers to avoid Thai/multilingual drift. Requires applying our 60-line drop-in `libggml-cpu.so` patch (see below).
-> - **Want `v3.2 NF3-ALS` Column-Major Dual-Skip (`1.26×–1.63×` GPU `B=1..32`, `94.4%–100%` 124K NIAH)?** Stock `llama.cpp` does not read Column-Major `NF3` yet; run our single-path CUDA engine in [`KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice) (`src/submoe/cuda_gguf_kernel.py`).
+> **⚠️ Critical Runtime Tips (Read First!):**
+> - **NVIDIA GPUs — ALWAYS use an official `llama.cpp` CUDA build, NEVER Vulkan!** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`20.6–22.2 → 31.1–31.6 tok/s`, cutting non-MoE step overhead from `~30.7 ms` to `~15.5 ms`).
+> - **Built-in MTP Speculative Decoding (4–8 GB CPU-offload `-cmoe`):** **ALWAYS lock `--spec-draft-n-max 1` with `-ctkd q4_0 -ctvd q4_0`!** Default `n_max=3` slows down CPU-offloaded MoE due to unique-expert blowup across DDR5, even when `--spec-draft-p-min 0.90` is set (`29.1` vs `34.3 tok/s` Thai). On **16 GB+ 100% GPU-resident** setups, default `n_max=3` is fine.
+> - **1-Command Auto-Tuner:** Use [`submoe-serve`](https://github.com/KIM2548TH/submoe-splice/blob/main/src/submoe/serve_cli.py) (`submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF`) to auto-detect VRAM and apply the optimal flags.
+> - **Optional Live SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU=0.10`):** ~22% lossless row-skip (`llama-perplexity` `7.0322` vs `7.0444`, `+10%–21%` prefill and `+5.5%` CUDA decode on 4 GB) via our 60-line [`libggml-cpu.so` patch](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch). **Do not exceed `0.14`** on 2-bit layers.
 
-### 1. 16 GB GPU (Tesla T4 / RTX 4060 Ti 16 GB / RTX 4080) — 100% VRAM, 0 CPU Spill
+### 1. 16 GB GPU (RX 9070 XT / RTX 4060 Ti 16 GB / T4) — 100% VRAM @ Full 128K (`138 tok/s`!)
 ```bash
 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
-  -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 32768 --port 8080
+  -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
+```
+*(Fits 100% inside `14,497 MiB` VRAM with zero CPU offload — `2.10×` faster than spilled `Q4_K_S` and `3.59×` faster 123K prefill!)*
+
+### 2. 8 GB GPU (RTX 3070 / 4060 / 4070 Laptop) — 15/40 MoE Layers on GPU
+```bash
+llama-server \
+  -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
+  -ngl 99 -ncmoe 25 -lzm auto -fa on \
+  -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
+  --spec-type draft-mtp --spec-draft-n-max 1 -c 131072 --port 8080
 ```
 
-### 2. 4 GB VRAM Laptop @ 128K Context (**Recommended: MTP `n_max=1`!**)
+### 3. 4 GB NVIDIA Laptop @ 128K Context (**Use CUDA build + MTP `n_max=1`!**)
 ```bash
 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -cmoe -lzm auto -fa on \
   -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
-  --spec-draft-n-max 1 -c 131072 --port 8080
+  --spec-type draft-mtp --spec-draft-n-max 1 -c 131072 --port 8080
 ```
-*(Requires >=24–32 GB host RAM to avoid SSD swap; uses `2,411–3,467 MiB` VRAM total.)*
+*(Requires >=24–32 GB host RAM to avoid SSD swap; uses `3,230–3,444 MiB` VRAM total on CUDA.)*
 
-### 3. 24 GB GPU (RTX 3090 / 4090 / L4) — Full 128K in VRAM
+### 4. 24 GB GPU (RTX 3090 / 4090 / L4) — Full 128K in VRAM
 ```bash
 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
 ```
 
-### 4. Optional: Enable Live 22% Dynamic SwiGLU Gate-Skip in `llama.cpp` (`SUBMOE_SKIP_TAU=0.10`)
+### 5. Optional: Enable Live 22% Dynamic SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU=0.10`)
 ```bash
 # Apply the 60-line drop-in CPU backend patch to llama.cpp and rebuild libggml-cpu:
 git apply /path/to/submoe-splice/patches/llama_cpp_b13385_submoe_skip.patch
@@ -89,7 +122,7 @@ SUBMOE_SKIP_TAU=0.10 llama-server \
   -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   -ngl 99 -cmoe -lzm auto -fa on \
   -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
-  --spec-draft-n-max 1 -c 131072 --port 8080
+  --spec-type draft-mtp --spec-draft-n-max 1 -c 131072 --port 8080
 ```
 
 ---

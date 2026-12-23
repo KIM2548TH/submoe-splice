@@ -72,6 +72,14 @@ void launch_wdown_col_direct_nf3(
     const int16_t * act_idx, const float * act_z, const int32_t * act_cnt,
     float * out, int T, int top_k, int d_model, int d_ff
 );
+void launch_wdown_col_compact_v4_hotq4_nf2(
+    const int32_t * topk_idx, const float * topk_w,
+    const uint8_t * wd_hot_q4, const void * sd_hot,
+    const uint8_t * wd_cold_nf2, const void * sd_cold,
+    const int16_t * col_slot,
+    const int16_t * act_idx, const float * act_z, const int32_t * act_cnt,
+    float * out, int T, int top_k, int d_model, int d_ff, int n_hot, int n_cold, int split_n
+);
 }
 
 torch::Tensor quantize_q8_1(torch::Tensor x) {
@@ -466,6 +474,63 @@ void dualskip_nf3_stage_profile_ws(
     }
 }
 
+void dualskip_v4_hotq4_nf2_forward_ws(
+    torch::Tensor x_fp32,
+    torch::Tensor topk_idx,
+    torch::Tensor topk_w,
+    torch::Tensor wg,
+    torch::Tensor wu,
+    torch::Tensor wd_hot_q4,
+    torch::Tensor sd_hot,
+    torch::Tensor wd_cold_nf2,
+    torch::Tensor sd_cold,
+    torch::Tensor col_slot,
+    torch::Tensor x_q,
+    torch::Tensor act_idx,
+    torch::Tensor act_z,
+    torch::Tensor act_cnt,
+    torch::Tensor out,
+    int64_t gate_type,
+    int64_t up_type,
+    double tau,
+    c10::optional<torch::Tensor> skip_cnt_opt,
+    int64_t split_override
+) {
+    const int T = (int)x_fp32.size(0);
+    const int d_model = (int)x_fp32.size(1);
+    const int top_k = (int)topk_idx.size(1);
+    const int d_ff = (int)wg.size(1);
+    const int gate_rb = (int)wg.size(2);
+    const int up_rb = (int)wu.size(2);
+    const int n_hot = (int)wd_hot_q4.size(1);
+    const int n_cold = (int)wd_cold_nf2.size(1);
+    const int num_blocks = (int)(x_fp32.numel() / 32);
+    int64_t * skip_ptr = skip_cnt_opt.has_value() ? skip_cnt_opt.value().data_ptr<int64_t>() : nullptr;
+
+    const int split_n = (split_override > 0) ? (int)split_override
+                      : ((T <= 4) ? 8 : ((T <= 32) ? 2 : 1));
+    launch_quantize_q8_1_and_zero(
+        x_fp32.data_ptr<float>(), x_q.data_ptr<uint8_t>(), num_blocks,
+        act_cnt.data_ptr<int32_t>(), T * top_k,
+        out.data_ptr<float>(), T * d_model
+    );
+    launch_dualskip_gguf_gate_up(
+        x_q.data_ptr<uint8_t>(), topk_idx.data_ptr<int32_t>(),
+        wg.data_ptr<uint8_t>(), wu.data_ptr<uint8_t>(),
+        act_idx.data_ptr<int16_t>(), act_z.data_ptr<float>(), act_cnt.data_ptr<int32_t>(), skip_ptr,
+        (int)gate_type, (int)up_type, gate_rb, up_rb,
+        T, d_model, d_ff, top_k, (float)tau
+    );
+    launch_wdown_col_compact_v4_hotq4_nf2(
+        topk_idx.data_ptr<int32_t>(), topk_w.data_ptr<float>(),
+        wd_hot_q4.data_ptr<uint8_t>(), sd_hot.data_ptr(),
+        wd_cold_nf2.data_ptr<uint8_t>(), sd_cold.data_ptr(),
+        col_slot.data_ptr<int16_t>(),
+        act_idx.data_ptr<int16_t>(), act_z.data_ptr<float>(), act_cnt.data_ptr<int32_t>(),
+        out.data_ptr<float>(), T, top_k, d_model, d_ff, n_hot, n_cold, split_n
+    );
+}
+
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("quantize_q8_1", &quantize_q8_1, "Quantize FP32 to GGML block_q8_1");
     m.def("spliced_moe_forward", &spliced_moe_forward, "1-Launch Fused Spliced GGML MoE Forward (real bytes + Cold-Only Gate-Skip + z_unperm)");
@@ -476,6 +541,7 @@ PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
     m.def("dualskip_nf3_gguf_forward", &dualskip_nf3_gguf_forward, "v3.2 Single-Path Real GGUF Gate/Up + Bit-Packed 3-bit NF3-ALS Col-Major Dual-Skip (auto direct-write / Split-N)");
     m.def("dualskip_nf3_gguf_forward_ws", &dualskip_nf3_gguf_forward_ws, "v3.2 Zero-Alloc Zero-Memset Dynamic-SplitN NF3-ALS Dual-Skip Forward");
     m.def("dualskip_nf3_stage_profile_ws", &dualskip_nf3_stage_profile_ws, "Profile individual NF3 Dual-Skip stages (0=quant+zero, 1=gate_up, 2=wdown)");
+    m.def("dualskip_v4_hotq4_nf2_forward_ws", &dualskip_v4_hotq4_nf2_forward_ws, "v4.0 Zero-Alloc Zero-Memset imatrix Hot-ColQ4_0 / Cold-ColNF2 Dual-Skip Forward (fits 16GB T4!)");
 }
 """
 
@@ -972,6 +1038,88 @@ __global__ void submoe_wdown_col_direct_nf3_kernel(
     }
 }
 
+// ---------------------------------------------------------------------------
+// v4.0 Zero-Divergence imatrix Hot-ColQ4_0 / Cold-ColNF2 Column-Major W_down
+// - Hot columns (slot >= 0):  16B/32 weights (4-bit Q4_0 nibbles, 0 LUT!) + 2B fp16 scale
+// - Cold columns (slot < 0):   8B/32 weights (2-bit NF2 codes, 0 hi1 plane!) + 2B fp16 scale
+// - Every thread in block processes same neuron n -> 0% warp divergence, 2 global loads/neuron!
+// ---------------------------------------------------------------------------
+__constant__ float c_submoe_nf2_lut[4] = {
+    -1.0f, -0.29978f, 0.29978f, 1.0f
+};
+
+__global__ void submoe_wdown_col_compact_v4_hotq4_nf2_kernel(
+    const int32_t * __restrict__ topk_idx,
+    const float   * __restrict__ topk_w,
+    const uint8_t * __restrict__ wd_hot_q4,
+    const half    * __restrict__ sd_hot,
+    const uint8_t * __restrict__ wd_cold_nf2,
+    const half    * __restrict__ sd_cold,
+    const int16_t * __restrict__ col_slot,
+    const int16_t * __restrict__ act_idx,
+    const float   * __restrict__ act_z,
+    const int32_t * __restrict__ act_cnt,
+    float         * __restrict__ out,
+    int top_k, int d_model, int d_ff, int n_hot, int n_cold, int split_n
+) {
+    const int byte_m = blockIdx.x * blockDim.x + threadIdx.x;
+    const int dm4  = d_model >> 2;  // 512 (4 weights per thread)
+    const int dm32 = d_model >> 5;  // 64
+    if (byte_m >= dm4) return;
+    const int grp32 = byte_m >> 3;
+
+    const float nf2_reg = c_submoe_nf2_lut[threadIdx.x & 3];
+    const uint16_t * wd_hot_u16 = reinterpret_cast<const uint16_t *>(wd_hot_q4);
+
+    const int blk_y = blockIdx.y;
+    const int split_id = blk_y % split_n;
+    const int pair = blk_y / split_n;
+    const int tok = pair / top_k;
+
+    const int e = topk_idx[pair];
+    const float rw = topk_w[pair];
+    const int cnt = act_cnt[pair];
+    const int i_start = (cnt * split_id) / split_n;
+    const int i_end   = (cnt * (split_id + 1)) / split_n;
+    if (i_start >= i_end) return;
+
+    const int16_t * idx_p  = act_idx + (int64_t)pair * d_ff;
+    const float   * z_p    = act_z + (int64_t)pair * d_ff;
+    const int16_t * slot_e = col_slot + (int64_t)e * d_ff;
+
+    const int64_t e_base_hq = (int64_t)e * n_hot  * dm4  + byte_m;
+    const int64_t e_base_sh = (int64_t)e * n_hot  * dm32 + grp32;
+    const int64_t e_base_cn = (int64_t)e * n_cold * dm4  + byte_m;
+    const int64_t e_base_sc = (int64_t)e * n_cold * dm32 + grp32;
+
+    float a0 = 0.0f, a1 = 0.0f, a2 = 0.0f, a3 = 0.0f;
+    #pragma unroll 4
+    for (int i = i_start; i < i_end; ++i) {
+        const int n = (int)__ldg(&idx_p[i]);
+        const int slot = (int)__ldg(&slot_e[n]);
+        const float z_raw = rw * __ldg(&z_p[i]);
+        if (slot >= 0) {
+            const float zv = z_raw * __half2float(__ldg(&sd_hot[e_base_sh + (int64_t)slot * dm32]));
+            const uint32_t p16 = (uint32_t)__ldg(&wd_hot_u16[e_base_hq + (int64_t)slot * dm4]);
+            a0 += zv * ((float)( p16        & 15u) - 8.0f);
+            a1 += zv * ((float)((p16 >>  4) & 15u) - 8.0f);
+            a2 += zv * ((float)((p16 >>  8) & 15u) - 8.0f);
+            a3 += zv * ((float)((p16 >> 12) & 15u) - 8.0f);
+        } else {
+            const int c = ~slot;
+            const float zv = z_raw * __half2float(__ldg(&sd_cold[e_base_sc + (int64_t)c * dm32]));
+            const uint32_t p = (uint32_t)__ldg(&wd_cold_nf2[e_base_cn + (int64_t)c * dm4]);
+            a0 += zv * __shfl_sync(0xffffffff, nf2_reg, (int)( p       & 3u), 4);
+            a1 += zv * __shfl_sync(0xffffffff, nf2_reg, (int)((p >> 2) & 3u), 4);
+            a2 += zv * __shfl_sync(0xffffffff, nf2_reg, (int)((p >> 4) & 3u), 4);
+            a3 += zv * __shfl_sync(0xffffffff, nf2_reg, (int)((p >> 6) & 3u), 4);
+        }
+    }
+
+    float * o = out + (int64_t)tok * d_model + (byte_m << 2);
+    atomicAdd(&o[0], a0); atomicAdd(&o[1], a1); atomicAdd(&o[2], a2); atomicAdd(&o[3], a3);
+}
+
 extern "C" {
 void launch_quantize_q8_1(const float * x, uint8_t * y, int num_blocks) {
     dim3 block(32, 4);
@@ -1099,6 +1247,23 @@ void launch_wdown_col_direct_nf3(
         act_idx, act_z, act_cnt, out, top_k, d_model, d_ff
     );
 }
+
+void launch_wdown_col_compact_v4_hotq4_nf2(
+    const int32_t * topk_idx, const float * topk_w,
+    const uint8_t * wd_hot_q4, const void * sd_hot,
+    const uint8_t * wd_cold_nf2, const void * sd_cold,
+    const int16_t * col_slot,
+    const int16_t * act_idx, const float * act_z, const int32_t * act_cnt,
+    float * out, int T, int top_k, int d_model, int d_ff, int n_hot, int n_cold, int split_n
+) {
+    dim3 blk(128);
+    dim3 grd(((d_model >> 2) + 127) / 128, T * top_k * split_n);
+    submoe_wdown_col_compact_v4_hotq4_nf2_kernel<<<grd, blk>>>(
+        topk_idx, topk_w, wd_hot_q4, (const half *)sd_hot,
+        wd_cold_nf2, (const half *)sd_cold, col_slot,
+        act_idx, act_z, act_cnt, out, top_k, d_model, d_ff, n_hot, n_cold, split_n
+    );
+}
 }
 """
 
@@ -1157,6 +1322,8 @@ def build_cuda_gguf_extension(llama_cpp_root: str, build_dir: Optional[str] = No
     for d in inc_dirs:
         if not os.path.isdir(d):
             raise FileNotFoundError(f"Missing llama.cpp header dir: {d}")
+    if build_dir:
+        os.makedirs(build_dir, exist_ok=True)
 
     return load_inline(
         name="submoe_gguf_cuda",

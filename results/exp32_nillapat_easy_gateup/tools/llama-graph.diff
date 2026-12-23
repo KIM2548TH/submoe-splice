@@ -1,0 +1,197 @@
+--- /home/kimbiaw/local_llm/tmp/llama_b13385_src/src/llama-graph.cpp	2026-12-23 00:31:55.394875015 +0700
++++ /tmp/claude-1000/s/312597530183/scratchpad/q/src/src/llama-graph.cpp	2026-12-23 15:04:47.762462479 +0700
+@@ -2211,6 +2211,8 @@
+ }
+ 
+ 
++extern "C" { __attribute__((visibility("default"))) float submoe_tau[64] = {0}; }
++
+ ggml_tensor * llm_graph_context::build_ffn(
+          ggml_tensor * cur,
+          ggml_tensor * up,
+@@ -2387,149 +2389,6 @@
+     return cur;
+ }
+ 
+-#include <atomic>
+-#include <cstdlib>
+-#include <cstdio>
+-
+-// ---------------------------------------------------------------------------
+-// SubMoE-Splice v4.0: Dynamic Top-p Expert Skip for CPU / -cmoe MoE
+-// Controlled by SUBMOE_EXPERT_P (0 < p < 1, e.g. 0.88), SUBMOE_EXPERT_MIN_K (default 4)
+-// Sets tail expert IDs to -1 (natively skipped by mul_mat_id in W_gate/W_up/W_down)
+-// and renormalizes kept expert weights.
+-// ---------------------------------------------------------------------------
+-static float g_submoe_exp_p = -1.0f;
+-static int   g_submoe_exp_min_k = 4;
+-static int   g_submoe_exp_stats = 0;
+-static std::atomic<long long> g_submoe_exp_skipped{0};
+-static std::atomic<long long> g_submoe_exp_total{0};
+-
+-static void submoe_print_exp_stats(void) {
+-    long long sk  = g_submoe_exp_skipped.load(std::memory_order_relaxed);
+-    long long tot = g_submoe_exp_total.load(std::memory_order_relaxed);
+-    if (tot > 0) {
+-        std::fprintf(stderr, "[SubMoE-ExpertSkip] p=%.3f min_k=%d | skipped %lld / %lld expert slots (%.2f%% actual expert skip)\n",
+-                     g_submoe_exp_p, g_submoe_exp_min_k, sk, tot, 100.0 * (double) sk / (double) tot);
+-    }
+-}
+-
+-static inline float submoe_get_expert_p(void) {
+-    if (g_submoe_exp_p < 0.0f) {
+-        const char * ep = std::getenv("SUBMOE_EXPERT_P");
+-        g_submoe_exp_p = (ep && ep[0]) ? std::strtof(ep, nullptr) : 1.0f;
+-        const char * mk = std::getenv("SUBMOE_EXPERT_MIN_K");
+-        g_submoe_exp_min_k = (mk && mk[0]) ? std::atoi(mk) : 4;
+-        if (g_submoe_exp_min_k < 1) g_submoe_exp_min_k = 1;
+-        const char * st = std::getenv("SUBMOE_SKIP_STATS");
+-        g_submoe_exp_stats = (st && st[0] == '1') ? 1 : 0;
+-        if (g_submoe_exp_stats) {
+-            std::atexit(submoe_print_exp_stats);
+-        }
+-    }
+-    return g_submoe_exp_p;
+-}
+-
+-static void submoe_expert_topp_weights_cpu(
+-        struct ggml_tensor * dst,
+-        const struct ggml_tensor * a,
+-        const struct ggml_tensor * b,
+-        int ith, int nth, void * userdata) {
+-    (void) b;
+-    (void) userdata;
+-    if (ith != 0) return;
+-    (void) nth;
+-
+-    const float exp_p = submoe_get_expert_p();
+-    const int   min_k = g_submoe_exp_min_k;
+-
+-    // a & dst: [1, n_expert_used, n_tokens] F32
+-    const int64_t K = a->ne[1];
+-    const int64_t N = a->ne[2];
+-    const char * src_base = (const char *) a->data;
+-    char *       dst_base = (char *) dst->data;
+-
+-    long long local_sk = 0;
+-    long long local_tot = N * K;
+-
+-    int ord[64];
+-    float wbuf[64];
+-    bool keep[64];
+-
+-    for (int64_t t = 0; t < N; ++t) {
+-        const char * st = src_base + t * a->nb[2];
+-        char *       dt = dst_base + t * dst->nb[2];
+-        if (K > 64) {
+-            for (int64_t k = 0; k < K; ++k) {
+-                *(float *)(dt + k * dst->nb[1]) = *(const float *)(st + k * a->nb[1]);
+-            }
+-            continue;
+-        }
+-        float orig_sum = 0.0f;
+-        for (int64_t k = 0; k < K; ++k) {
+-            wbuf[k] = *(const float *)(st + k * a->nb[1]);
+-            ord[k]  = (int) k;
+-            keep[k] = false;
+-            orig_sum += wbuf[k];
+-        }
+-        // insertion sort descending by weight (K <= 16 typically)
+-        for (int64_t i = 1; i < K; ++i) {
+-            int key = ord[i];
+-            float kv = wbuf[key];
+-            int64_t j = i - 1;
+-            while (j >= 0 && wbuf[ord[j]] < kv) {
+-                ord[j + 1] = ord[j];
+-                --j;
+-            }
+-            ord[j + 1] = key;
+-        }
+-        float cdf = 0.0f;
+-        float kept_sum = 0.0f;
+-        const float thresh = exp_p * orig_sum;
+-        for (int64_t r = 0; r < K; ++r) {
+-            int k = ord[r];
+-            if (r < min_k || cdf < thresh) {
+-                keep[k] = true;
+-                kept_sum += wbuf[k];
+-            } else {
+-                ++local_sk;
+-            }
+-            cdf += wbuf[k];
+-        }
+-        const float renorm = (kept_sum > 1e-8f) ? (orig_sum / kept_sum) : 1.0f;
+-        for (int64_t k = 0; k < K; ++k) {
+-            *(float *)(dt + k * dst->nb[1]) = keep[k] ? (wbuf[k] * renorm) : 0.0f;
+-        }
+-    }
+-    if (g_submoe_exp_stats && local_tot > 0) {
+-        g_submoe_exp_skipped.fetch_add(local_sk, std::memory_order_relaxed);
+-        g_submoe_exp_total.fetch_add(local_tot, std::memory_order_relaxed);
+-    }
+-}
+-
+-static void submoe_expert_topp_ids_cpu(
+-        struct ggml_tensor * dst,
+-        const struct ggml_tensor * a,
+-        const struct ggml_tensor * b,
+-        int ith, int nth, void * userdata) {
+-    (void) userdata;
+-    if (ith != 0) return;
+-    (void) nth;
+-
+-    // a & dst: [n_expert_used, n_tokens] I32; b: [1, n_expert_used, n_tokens] F32 (masked weights)
+-    const int64_t K = a->ne[0];
+-    const int64_t N = a->ne[1];
+-    const char * id_src = (const char *) a->data;
+-    const char * w_src  = (const char *) b->data;
+-    char *       id_dst = (char *) dst->data;
+-
+-    for (int64_t t = 0; t < N; ++t) {
+-        for (int64_t k = 0; k < K; ++k) {
+-            const float w = *(const float *)(w_src + t * b->nb[2] + k * b->nb[1]);
+-            const int32_t id = *(const int32_t *)(id_src + t * a->nb[1] + k * a->nb[0]);
+-            *(int32_t *)(id_dst + t * dst->nb[1] + k * dst->nb[0]) = (w > 0.0f) ? id : -1;
+-        }
+-    }
+-}
+-
+ ggml_tensor * llm_graph_context::build_moe_ffn(
+          ggml_tensor * cur,
+          ggml_tensor * gate_inp,
+@@ -2743,20 +2602,6 @@
+     //call early so that topk-moe can be used
+     ggml_build_forward_expand(gf, weights);
+ 
+-    // SubMoE-Splice v4.0: Dynamic Top-p Expert Skip for CPU / -cmoe host-resident MoE layers
+-    // (Pure CUDA -ngl 99 layers execute the exact same Top-p logic inside fused ggml-cuda/topk-moe.cu)
+-    {
+-        const float submoe_ep = submoe_get_expert_p();
+-        if (submoe_ep > 0.0f && submoe_ep < 0.9999f &&
+-            down_exps && down_exps->buffer && ggml_backend_buffer_is_host(down_exps->buffer) &&
+-            !cparams.moe_random_routing && n_expert_used > 1 && n_expert_used <= 64) {
+-            weights = ggml_map_custom2(ctx0, weights, selected_experts, submoe_expert_topp_weights_cpu, 1, nullptr);
+-            cb(weights, "ffn_moe_weights_submoe", il);
+-            selected_experts = ggml_map_custom2(ctx0, selected_experts, weights, submoe_expert_topp_ids_cpu, 1, nullptr);
+-            cb(selected_experts, "ffn_moe_topk_submoe", il);
+-        }
+-    }
+-
+     // benchmark only: the expert GEMMs use random ids, the router above is not changed
+     if (cparams.moe_random_routing && n_expert == hparams.n_expert && n_expert_used <= hparams.n_expert_used_max() && n_tokens <= ubatch.n_tokens) {
+         // fused top-k kernels write the router ids together with the weights, so keep the ids alive until here
+@@ -2856,7 +2701,13 @@
+                     }
+                 }
+ 
+-                if (has_gate) {
++                if (has_gate && il >= 0 && il < 64 && submoe_tau[il] > 0.0f) {
++                    // z_j is zeroed where |silu(gate_j)| < tau: same result as not reading W_up row j and W_down column j
++                    ggml_tensor * act  = ggml_silu(ctx0, cur);
++                    ggml_tensor * keep = ggml_step(ctx0, ggml_scale_bias(ctx0, ggml_abs(ctx0, act), 1.0f, -submoe_tau[il]));
++                    cur = ggml_mul(ctx0, ggml_mul(ctx0, act, keep), up);
++                    cb(cur, "ffn_moe_swiglu", il);
++                } else if (has_gate) {
+                     cur = ggml_swiglu_split(ctx0, cur, up);
+                     cb(cur, "ffn_moe_swiglu", il);
+                 } else {

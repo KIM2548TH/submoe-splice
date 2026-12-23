@@ -23,7 +23,7 @@ pipeline_tag: text-generation
 > | Mode | Where to Get It | Key Highlights |
 > | :--- | :--- | :--- |
 > | **Option 1 — Drop-In Today (`SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `12.1 GB` single file (`3.03 bpw` MoE) · Fits **100% on 16 GB GPU** · Beats both `Q2_K` & `UD-IQ2_XXS` across EN / Python / Thai |
-> | **Option 2 — Full Dynamic Gate-Skip & `v3.2` Dual-Skip Engine** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(60-line `llama.cpp` patch + `v3.2` CUDA/Hybrid `Col-Q4_0/NF3`)* | `SubMoE-T_SKIP` (`SUBMOE_SKIP_TAU=0.10`, 22% skip) closes **91.1%** of the `UD-IQ2_XXS → Q4_K_S` EN PPL gap (`10.648` vs `10.571`) · Outlier-Protected Hybrid `Col-Q4_0 + NF3` reads **`2.36 eff bpw`** (`-8.6%` less RAM than `UD-IQ2_XXS`!) while beating it by `-0.62` EN PPL |
+> | **Option 2 — Full Dynamic Gate-Skip & `v3.2` / `v4.0` Dual-Skip Engine** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(60-line `llama.cpp` patch + `v3.2`/`v4.0` CUDA/Hybrid `Col-Q4_0`)* | `SubMoE-T_SKIP` (`SUBMOE_SKIP_TAU=0.10`, 22% skip) closes **91.1%** of the `UD-IQ2_XXS → Q4_K_S` EN PPL gap (`10.648` vs `10.571`) · `v4.0` (`Exp 28b`) avoids outlier collapse even unprotected (`EN 11.63`), hitting **`10.999 / 2.593 / 4.063` at `2.54 eff bpw`** with Top-8 `Col-Q4_0` outlier guard |
 
 **Zero-training, zero-requantize bit-exact GGUF whole-tensor splice** built with [**SubMoE-Splice**](https://github.com/KIM2548TH/submoe-splice) ([Paper PDF](https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready)) from two official [Unsloth Qwen3-30B-A3B GGUFs](https://huggingface.co/unsloth/Qwen3-30B-A3B-GGUF):
 - **Base:** `Qwen3-30B-A3B-UD-IQ2_XXS.gguf` (`2.58 bpw` MoE)
@@ -49,6 +49,7 @@ pipeline_tag: text-generation
 ## Quickstart Commands (`llama.cpp`)
 
 > **Recommended Runtime Settings:**
+> - **NVIDIA GPUs — Use CUDA, NOT Vulkan!** On NVIDIA GPUs, switching from Vulkan to an official `llama.cpp` CUDA build cuts non-MoE step overhead nearly in half (`+42%–51%` faster decode in our 4 GB laptop tests).
 > - **MTP Speculative Decoding:** `Qwen3-30B-A3B` does **not** include a built-in MTP draft head (unlike `Qwen4-35B-A3B`), so no `--spec-draft-n-max` flag is needed.
 > - **Optional Live 22% SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU=0.10`):** Applying our 60-line `libggml-cpu.so` patch ([`llama_cpp_b13385_submoe_skip.patch`](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch)) with `SUBMOE_SKIP_TAU=0.10` activates ~22% uniform gate-skip (matching our `SubMoE-T_SKIP` operating point that closes **91.1%** of the `UD-IQ2_XXS -> Q4_K_S` EN PPL gap!).
 

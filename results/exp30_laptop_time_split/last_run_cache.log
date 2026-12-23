@@ -1,0 +1,7 @@
+0.14.324.897 I llama_moe_cache: ubatch <= 8: hits = 14220, misses = 49468 (49206 on the CPU), hit rate = 22.33%, uploaded = 251.64 MiB
+0.14.324.899 I llama_moe_cache: ubatch  > 8: hits = 0, misses = 1790 (1239 on the CPU), hit rate = 0.00%, uploaded = 443.38 MiB
+TIMER gate us=883107 n=8000
+TIMER up us=953352 n=8000
+TIMER down us=1001150 n=8000
+TIMER other_cpu us=55815 n=16385
+TIMER graphs us=0 n=8200

@@ -1,0 +1,36 @@
+--- /dev/fd/63	2026-12-23 14:49:46.687487985 +0700
++++ /tmp/claude-1000/s/312597530183/scratchpad/ltime/src/ggml/src/ggml-cpu/ggml-cpu.c	2026-12-23 14:43:44.004957349 +0700
+@@ -3296,6 +3296,11 @@
+     return 0;
+ }
+ 
++static int64_t tm_us[5]; static int64_t tm_n[5];
++static void tm_print(void) {
++    static const char * nm[5] = {"gate", "up", "down", "other_cpu", "graphs"};
++    for (int i = 0; i < 5; ++i) fprintf(stderr, "TIMER %s us=%lld n=%lld\n", nm[i], (long long) tm_us[i], (long long) tm_n[i]);
++}
+ static thread_ret_t ggml_graph_compute_thread(void * data) {
+     struct ggml_compute_state * state = (struct ggml_compute_state *) data;
+     struct ggml_threadpool    * tp    = state->threadpool;
+@@ -3336,6 +3341,8 @@
+             continue;
+         }
+ 
++        const int64_t tm0 = state->ith == 0 ? ggml_time_us() : 0;
++        const int tm_k = strncmp(node->name, "ffn_moe_gate-", 13) == 0 ? 0 : strncmp(node->name, "ffn_moe_up-", 11) == 0 ? 1 : strncmp(node->name, "ffn_moe_down-", 13) == 0 ? 2 : 3;
+         // TODO: move fused-op detection into ggml_graph_plan so fusion decisions are made once at planning time
+         // Try fused ops, fall back to normal compute
+         const int n_fused = ggml_cpu_try_fuse_ops(cgraph, node_n, &params, cplan);
+@@ -3354,7 +3361,12 @@
+         if (node_n + 1 < cgraph->n_nodes) {
+             ggml_barrier(state->threadpool);
+         }
++        if (state->ith == 0) {
++            if (tm_n[3] + tm_n[0] == 0) atexit(tm_print);
++            tm_us[tm_k] += ggml_time_us() - tm0; tm_n[tm_k]++;
++        }
+     }
++    if (state->ith == 0) tm_n[4]++;
+ 
+ #ifdef GGML_USE_OPENMP
+     GGML_PRINT_DEBUG("thread #%d compute-done cplan %p\n", state->ith, (const void *)cplan);

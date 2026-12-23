@@ -1,0 +1,109 @@
+{
+  "l4_24gb": {
+    "gpu": "NVIDIA L4",
+    "correctness_cos": 0.999971,
+    "pack_40l_sec": 96.36,
+    "moe_vram_mib": 11548.8,
+    "total_vram_mib": 16889.8,
+    "l10_batch_sweep": {
+      "B=1": {
+        "q4_k_s_us": 38.09,
+        "iq2_s_us": 38.3,
+        "v32_nf3_us": 36.73,
+        "v40_hotq4_nf2_us": 49.29,
+        "v4_vs_q4": 0.773,
+        "v4_vs_iq2": 0.777,
+        "v4_vs_v32": 0.745
+      },
+      "B=4": {
+        "q4_k_s_us": 124.43,
+        "iq2_s_us": 117.42,
+        "v32_nf3_us": 101.02,
+        "v40_hotq4_nf2_us": 119.94,
+        "v4_vs_q4": 1.037,
+        "v4_vs_iq2": 0.979,
+        "v4_vs_v32": 0.842
+      },
+      "B=8": {
+        "q4_k_s_us": 430.98,
+        "iq2_s_us": 346.37,
+        "v32_nf3_us": 304.03,
+        "v40_hotq4_nf2_us": 292.18,
+        "v4_vs_q4": 1.475,
+        "v4_vs_iq2": 1.185,
+        "v4_vs_v32": 1.041
+      },
+      "B=16": {
+        "q4_k_s_us": 835.17,
+        "iq2_s_us": 768.75,
+        "v32_nf3_us": 619.09,
+        "v40_hotq4_nf2_us": 637.75,
+        "v4_vs_q4": 1.31,
+        "v4_vs_iq2": 1.205,
+        "v4_vs_v32": 0.971
+      },
+      "B=32": {
+        "q4_k_s_us": 1689.82,
+        "iq2_s_us": 1528.47,
+        "v32_nf3_us": 1226.58,
+        "v40_hotq4_nf2_us": 1157.1,
+        "v4_vs_q4": 1.46,
+        "v4_vs_iq2": 1.321,
+        "v4_vs_v32": 1.06
+      }
+    },
+    "cold_l2_40l_b1": {
+      "v4_t2_sp8_ms": 2.491,
+      "v4_t2_sp16_ms": 2.38
+    },
+    "e2e_generation": {
+      "en": {
+        "tokens": 64,
+        "sec": 13.42,
+        "tok_s": 4.77,
+        "actual_skip_pct": 20.79,
+        "text": "Mixture-of-Experts (MoE) reduces inference cost by activating only a subset of expert networks per token rather than processing the entire model. This selective activation significantly lowers computational requirements during inference compared to dense models of similar total parameter counts. Consequently, MoE enables high-capacity models to operate with substantially reduced per"
+      },
+      "th": {
+        "tokens": 64,
+        "sec": 13.265,
+        "tok_s": 4.82,
+        "actual_skip_pct": 20.1,
+        "text": "การคำนวณแบบขนาน, การทำงานเฉพาะเจาะจงของผู้เชี่ยวชาญ, การ稀疏化\n\n- **ทำงานเฉพาะเจาะจง**: โมเดล Mixture-of-Experts (MoE) จะส่งเฉพาะอินพุตไปยังผู้เชี่ยวชาญ (专家) เพียงไม่กี่คนจากทั้งหมด而不是激活所有专家，从而减少不必要的计算。\n\n-"
+      },
+      "code": {
+        "tokens": 64,
+        "sec": 13.146,
+        "tok_s": 4.87,
+        "actual_skip_pct": 20.06,
+        "text": "def binary_search(arr, target):\n    \"\"\"\n    Search for target in sorted array using binary search.\n    Returns index if found, -1 otherwise.\n    \"\"\"\n    # Your implementation here\n```\n\nThe binary search algorithm requires the input array to be sorted. The implementation uses a two-pointer approach"
+      }
+    },
+    "elapsed_sec": 265.0
+  },
+  "t4_16gb": {
+    "gpu": "Tesla T4",
+    "fits_16gb_t4_100pct_vram": true,
+    "moe_vram_mib": 11486.0,
+    "total_vram_mib": 14212.0,
+    "peak_vram_after_gen_mib": 14415.2,
+    "t4_40l_cold_l2_b1_ms": 3.858,
+    "e2e_generation": {
+      "en": {
+        "tokens": 48,
+        "sec": 8.787,
+        "tok_s": 5.46,
+        "actual_skip_pct": 20.74,
+        "text": "Mixture-of-Experts (MoE) reduces inference cost by activating only a subset of expert networks per token rather than processing the entire model. This selective activation significantly lowers the computational load during inference compared to dense models of similar total parameter"
+      },
+      "th": {
+        "tokens": 48,
+        "sec": 8.97,
+        "tok_s": 5.35,
+        "actual_skip_pct": 20.46,
+        "text": "1. MoE divides the input space among specialized sub-networks (experts) so that only a small subset of experts is activated for each token.\n2. This selective activation means the model performs computation only on the chosen experts"
+      }
+    },
+    "elapsed_sec": 189.1
+  }
+}

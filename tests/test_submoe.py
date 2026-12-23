@@ -402,6 +402,34 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertEqual(select_nf3_dispatch_mode(33), "dense_gemm")
         self.assertEqual(select_nf3_dispatch_mode(512), "dense_gemm")
 
+    def test_serve_cli_hf_dry_run_and_skip_tau(self):
+        import io
+        import sys
+        from contextlib import redirect_stdout
+        from unittest.mock import patch
+        from submoe.serve_cli import build_llama_command, main as serve_main
+
+        cmd, prof, _ = build_llama_command(vram_mib=16384, hf_repo="kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", ctx=131072)
+        self.assertIn("-hf", cmd)
+        self.assertIn("kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", cmd)
+        self.assertNotIn("-m", cmd)
+        self.assertEqual(prof["mtp_n_max"], 3)
+
+        buf = io.StringIO()
+        with patch.object(sys, "argv", [
+            "submoe-serve",
+            "--hf", "kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF",
+            "--vram-gb", "4",
+            "--skip-tau", "0.10",
+            "--dry-run",
+        ]), patch("submoe.serve_cli.detect_nvidia_smi", return_value=("NVIDIA GeForce RTX 3050 Ti", 4096.0)), redirect_stdout(buf):
+            serve_main()
+        out = buf.getvalue()
+        self.assertIn("-hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", out)
+        self.assertIn("SUBMOE_SKIP_TAU=0.10", out)
+        self.assertIn("CUDA", out)
+        self.assertIn("--spec-draft-n-max 1", out)
+
 
 if __name__ == "__main__":
     unittest.main()

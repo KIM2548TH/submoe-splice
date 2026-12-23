@@ -1,0 +1,62 @@
+Model name:                              Intel(R) Xeon(R) Silver 4210 CPU @ 2.20GHz
+g++ (Debian 16.2.0-9) 16.2.0
+RUN 1
+=== EXP 27A: CPU DDR5 v4.0 HOT-25% COL-Q4_0 + COLD-75% COL-NF2 DUAL-SKIP (8 threads, AVX2) ===
+Correctness (v4.0 Col-Q4_0 + Col-NF2 AVX2 vs FP32 Ref): cos=1.00000001
+1. Dense Q4_0 Row-Major (vec maddubs)          |  566.2 MB | 4.50 bpw |  14.08 ms |  40.2 GB/s | chk=-23979.5
+2. Dense Q2_0 Row-Major (vec maddubs)          |  314.6 MB | 2.50 bpw |  14.75 ms |  21.3 GB/s | chk=6146.3
+3. v3.2 NF3-ALS 35% Dual-Skip (IQ2 GU)         |  268.0 MB | 2.13 bpw |  14.02 ms |  19.1 GB/s | chk=-17683.6
+4. v4.0 Hot25Q4+ColdNF2 35% Dual-Skip (IQ2)    |  259.2 MB | 2.06 bpw |  14.70 ms |  17.6 GB/s | chk=-68658.9
+5. v4.0 T2 + Hot25Q4+ColdNF2 35% Dual-Skip     |  304.1 MB | 2.42 bpw |  14.28 ms |  21.3 GB/s | chk=-10722.6
+
+=== SUMMARY SPEEDUPS (40L x 8E Cold DDR5, Ryzen 5 6600H) ===
+v4.0 (IQ2 GU) vs Dense Q4_0: 0.958x | vs Dense Q2_0: 1.003x | vs v3.2 NF3: 0.954x
+v4.0 (T2  GU) vs Dense Q4_0: 0.986x | vs Dense Q2_0: 1.032x | vs v3.2 NF3: 0.982x
+RUN 2
+=== EXP 27A: CPU DDR5 v4.0 HOT-25% COL-Q4_0 + COLD-75% COL-NF2 DUAL-SKIP (8 threads, AVX2) ===
+Correctness (v4.0 Col-Q4_0 + Col-NF2 AVX2 vs FP32 Ref): cos=1.00000001
+1. Dense Q4_0 Row-Major (vec maddubs)          |  566.2 MB | 4.50 bpw |  14.05 ms |  40.3 GB/s | chk=-23979.5
+2. Dense Q2_0 Row-Major (vec maddubs)          |  314.6 MB | 2.50 bpw |  14.78 ms |  21.3 GB/s | chk=6146.3
+3. v3.2 NF3-ALS 35% Dual-Skip (IQ2 GU)         |  268.0 MB | 2.13 bpw |  13.97 ms |  19.2 GB/s | chk=-17683.6
+4. v4.0 Hot25Q4+ColdNF2 35% Dual-Skip (IQ2)    |  259.2 MB | 2.06 bpw |  14.77 ms |  17.6 GB/s | chk=-68658.9
+5. v4.0 T2 + Hot25Q4+ColdNF2 35% Dual-Skip     |  304.1 MB | 2.42 bpw |  14.27 ms |  21.3 GB/s | chk=-10722.6
+
+=== SUMMARY SPEEDUPS (40L x 8E Cold DDR5, Ryzen 5 6600H) ===
+v4.0 (IQ2 GU) vs Dense Q4_0: 0.952x | vs Dense Q2_0: 1.001x | vs v3.2 NF3: 0.946x
+v4.0 (T2  GU) vs Dense Q4_0: 0.985x | vs Dense Q2_0: 1.036x | vs v3.2 NF3: 0.979x
+RUN 3
+=== EXP 27A: CPU DDR5 v4.0 HOT-25% COL-Q4_0 + COLD-75% COL-NF2 DUAL-SKIP (8 threads, AVX2) ===
+Correctness (v4.0 Col-Q4_0 + Col-NF2 AVX2 vs FP32 Ref): cos=1.00000001
+1. Dense Q4_0 Row-Major (vec maddubs)          |  566.2 MB | 4.50 bpw |  14.02 ms |  40.4 GB/s | chk=-23979.5
+2. Dense Q2_0 Row-Major (vec maddubs)          |  314.6 MB | 2.50 bpw |  14.77 ms |  21.3 GB/s | chk=6146.3
+3. v3.2 NF3-ALS 35% Dual-Skip (IQ2 GU)         |  268.0 MB | 2.13 bpw |  14.11 ms |  19.0 GB/s | chk=-17683.6
+4. v4.0 Hot25Q4+ColdNF2 35% Dual-Skip (IQ2)    |  259.2 MB | 2.06 bpw |  14.81 ms |  17.5 GB/s | chk=-68658.9
+5. v4.0 T2 + Hot25Q4+ColdNF2 35% Dual-Skip     |  304.1 MB | 2.42 bpw |  14.26 ms |  21.3 GB/s | chk=-10722.6
+
+=== SUMMARY SPEEDUPS (40L x 8E Cold DDR5, Ryzen 5 6600H) ===
+v4.0 (IQ2 GU) vs Dense Q4_0: 0.947x | vs Dense Q2_0: 0.997x | vs v3.2 NF3: 0.953x
+v4.0 (T2  GU) vs Dense Q4_0: 0.983x | vs Dense Q2_0: 1.036x | vs v3.2 NF3: 0.990x
+RUN 4
+=== EXP 27A: CPU DDR5 v4.0 HOT-25% COL-Q4_0 + COLD-75% COL-NF2 DUAL-SKIP (8 threads, AVX2) ===
+Correctness (v4.0 Col-Q4_0 + Col-NF2 AVX2 vs FP32 Ref): cos=1.00000001
+1. Dense Q4_0 Row-Major (vec maddubs)          |  566.2 MB | 4.50 bpw |  14.04 ms |  40.3 GB/s | chk=-23979.5
+2. Dense Q2_0 Row-Major (vec maddubs)          |  314.6 MB | 2.50 bpw |  14.74 ms |  21.3 GB/s | chk=6146.3
+3. v3.2 NF3-ALS 35% Dual-Skip (IQ2 GU)         |  268.0 MB | 2.13 bpw |  13.97 ms |  19.2 GB/s | chk=-17683.6
+4. v4.0 Hot25Q4+ColdNF2 35% Dual-Skip (IQ2)    |  259.2 MB | 2.06 bpw |  14.76 ms |  17.6 GB/s | chk=-68658.9
+5. v4.0 T2 + Hot25Q4+ColdNF2 35% Dual-Skip     |  304.1 MB | 2.42 bpw |  14.29 ms |  21.3 GB/s | chk=-10722.6
+
+=== SUMMARY SPEEDUPS (40L x 8E Cold DDR5, Ryzen 5 6600H) ===
+v4.0 (IQ2 GU) vs Dense Q4_0: 0.952x | vs Dense Q2_0: 0.999x | vs v3.2 NF3: 0.947x
+v4.0 (T2  GU) vs Dense Q4_0: 0.983x | vs Dense Q2_0: 1.031x | vs v3.2 NF3: 0.977x
+RUN 5
+=== EXP 27A: CPU DDR5 v4.0 HOT-25% COL-Q4_0 + COLD-75% COL-NF2 DUAL-SKIP (8 threads, AVX2) ===
+Correctness (v4.0 Col-Q4_0 + Col-NF2 AVX2 vs FP32 Ref): cos=1.00000001
+1. Dense Q4_0 Row-Major (vec maddubs)          |  566.2 MB | 4.50 bpw |  14.09 ms |  40.2 GB/s | chk=-23979.5
+2. Dense Q2_0 Row-Major (vec maddubs)          |  314.6 MB | 2.50 bpw |  14.78 ms |  21.3 GB/s | chk=6146.3
+3. v3.2 NF3-ALS 35% Dual-Skip (IQ2 GU)         |  268.0 MB | 2.13 bpw |  13.91 ms |  19.3 GB/s | chk=-17683.6
+4. v4.0 Hot25Q4+ColdNF2 35% Dual-Skip (IQ2)    |  259.2 MB | 2.06 bpw |  14.75 ms |  17.6 GB/s | chk=-68658.9
+5. v4.0 T2 + Hot25Q4+ColdNF2 35% Dual-Skip     |  304.1 MB | 2.42 bpw |  14.25 ms |  21.3 GB/s | chk=-10722.6
+
+=== SUMMARY SPEEDUPS (40L x 8E Cold DDR5, Ryzen 5 6600H) ===
+v4.0 (IQ2 GU) vs Dense Q4_0: 0.955x | vs Dense Q2_0: 1.002x | vs v3.2 NF3: 0.943x
+v4.0 (T2  GU) vs Dense Q4_0: 0.989x | vs Dense Q2_0: 1.038x | vs v3.2 NF3: 0.976x

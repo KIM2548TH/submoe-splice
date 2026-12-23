@@ -1,0 +1,10 @@
+{"model": "Q4_K_S", "probe": "all experts on CPU", "threads": 8, "vram_mib": 3689, "tok_s": 37.3}
+{"model": "Q4_K_S", "probe": "all experts on CPU", "threads": 16, "vram_mib": 3689, "tok_s": 38.34}
+{"model": "Q3_K_XXS", "probe": "all experts on CPU", "threads": 8, "vram_mib": 3599, "tok_s": 43.69}
+{"model": "Q3_K_XXS", "probe": "all experts on CPU", "threads": 16, "vram_mib": 3599, "tok_s": 45.07}
+{"model": "Q4_K_S", "tier_mib": 4096, "expert_layers_on_gpu": 0, "threads": 16, "code_tok_s": [38.53, 38.64, 38.67], "thai_tok_s": [38.69, 38.85, 38.74], "long_prompt_tokens": 122880, "prefill_tok_s": 406.6, "prefill_s": 302.2, "long_decode_tok_s": 35.38, "vram_mib": 3942}
+{"model": "Q3_K_XXS", "tier_mib": 4096, "expert_layers_on_gpu": 0, "threads": 16, "code_tok_s": [45.55, 45.77, 45.63], "thai_tok_s": [45.17, 46.01, 46.11], "long_prompt_tokens": 122880, "prefill_tok_s": 495.1, "prefill_s": 248.2, "long_decode_tok_s": 41.05, "vram_mib": 3852}
+{"model": "Q4_K_S", "tier_mib": 6144, "expert_layers_on_gpu": 5, "threads": 16, "code_tok_s": [40.13, 41.85, 41.85], "thai_tok_s": [41.83, 42.12, 41.89], "long_prompt_tokens": 122880, "prefill_tok_s": 446.2, "prefill_s": 275.4, "long_decode_tok_s": 38.3, "vram_mib": 6014}
+{"model": "Q3_K_XXS", "tier_mib": 6144, "expert_layers_on_gpu": 8, "threads": 16, "code_tok_s": [50.39, 51.05, 50.95], "thai_tok_s": [50.76, 51.32, 51.19], "long_prompt_tokens": 122880, "prefill_tok_s": 569.2, "prefill_s": 215.9, "long_decode_tok_s": 45.5, "vram_mib": 5959}
+{"model": "Q4_K_S", "tier_mib": 8192, "expert_layers_on_gpu": 10, "threads": 16, "code_tok_s": [44.37, 44.34, 44.14], "thai_tok_s": [44.12, 44.61, 44.52], "long_prompt_tokens": 122880, "prefill_tok_s": 496.6, "prefill_s": 247.4, "long_decode_tok_s": 40.17, "vram_mib": 8071}
+{"model": "Q3_K_XXS", "tier_mib": 8192, "expert_layers_on_gpu": 17, "threads": 16, "code_tok_s": [55.4, 56.19, 56.4], "thai_tok_s": [55.97, 55.76, 56.3], "long_prompt_tokens": 122880, "prefill_tok_s": 700.2, "prefill_s": 175.5, "long_decode_tok_s": 48.99, "vram_mib": 8219}

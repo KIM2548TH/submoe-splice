@@ -87,14 +87,47 @@ def find_llama_server(explicit: Optional[str] = None) -> Optional[str]:
     return None
 
 
+def build_llama_command(
+    vram_mib: float,
+    model: Optional[str] = None,
+    hf_repo: Optional[str] = None,
+    llama_server: Optional[str] = None,
+    ctx: int = 131072,
+    threads: Optional[int] = None,
+    dev: Optional[str] = None,
+    host: str = "127.0.0.1",
+    port: int = 8080,
+    enable_mtp: bool = True,
+) -> Tuple[List[str], Dict[str, object], str]:
+    """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
+    if bool(model) == bool(hf_repo):
+        raise ValueError("Provide exactly one of `model` or `hf_repo`.")
+    prof = select_llama_profile(vram_mib, ctx=ctx, enable_mtp=enable_mtp)
+    bin_path = find_llama_server(llama_server) or "llama-server"
+    n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
+    cmd: List[str] = [bin_path]
+    if hf_repo:
+        cmd.extend(["-hf", hf_repo])
+    else:
+        cmd.extend(["-m", str(model)])
+    if dev:
+        cmd.extend(["-dev", dev])
+    cmd.extend(prof["flags"])
+    cmd.extend(["-t", str(n_threads), "--host", host, "--port", str(port), "--alias", "qwen4-35b-a3b"])
+    return cmd, prof, bin_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Auto-tuned 128K llama-server launcher for Qwen4-35B-A3B")
-    parser.add_argument("--model", "-m", required=True, help="Path to Qwen4-35B-A3B GGUF (shard 1 of 2)")
+    src = parser.add_mutually_exclusive_group(required=True)
+    src.add_argument("--model", "-m", default=None, help="Path to Qwen4-35B-A3B GGUF (shard 1 of 2)")
+    src.add_argument("--hf", default=None, help="Hugging Face repo (e.g. kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)")
     parser.add_argument("--llama-server", default=None, help="Path to llama-server binary (auto-detected)")
     parser.add_argument("--vram-gb", type=float, default=None, help="Override GPU VRAM in GB")
     parser.add_argument("--ctx", type=int, default=131072, help="Context length (default: 131072 = 128K)")
     parser.add_argument("--threads", "-t", type=int, default=max(4, min(8, (os.cpu_count() or 6) // 2)), help="Physical CPU threads (default: physical cores, capped 4-8)")
     parser.add_argument("--dev", default=None, help="Optional llama.cpp device flag (e.g. Vulkan1, CUDA0)")
+    parser.add_argument("--skip-tau", type=float, default=0.0, help="Optional SUBMOE_SKIP_TAU for patched libggml-cpu.so (recommended: 0.10)")
     parser.add_argument("--port", type=int, default=8080, help="HTTP server port")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host")
     parser.add_argument("--no-mtp", action="store_true", help="Disable built-in MTP speculative decoding")
@@ -103,17 +136,25 @@ def main() -> None:
 
     smi_name, smi_mib = detect_nvidia_smi()
     vram_mib = (args.vram_gb * 1024.0) if args.vram_gb is not None else (smi_mib or 4096.0)
-    prof = select_llama_profile(vram_mib, ctx=args.ctx, enable_mtp=not args.no_mtp)
-
-    bin_path = find_llama_server(args.llama_server) or "llama-server"
-    cmd: List[str] = [bin_path, "-m", args.model]
-    if args.dev:
-        cmd.extend(["-dev", args.dev])
-    cmd.extend(prof["flags"])
-    cmd.extend(["-t", str(args.threads), "--host", args.host, "--port", str(args.port), "--alias", "qwen4-35b-a3b"])
+    cmd, prof, bin_path = build_llama_command(
+        vram_mib=vram_mib,
+        model=args.model,
+        hf_repo=args.hf,
+        llama_server=args.llama_server,
+        ctx=args.ctx,
+        threads=args.threads,
+        dev=args.dev,
+        host=args.host,
+        port=args.port,
+        enable_mtp=not args.no_mtp,
+    )
 
     print(f"GPU Detected : {smi_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")
     print(f"Profile      : {prof['tier']}")
+    if smi_name and ("nvidia" in smi_name.lower() or "rtx" in smi_name.lower() or "gtx" in smi_name.lower()):
+        print("Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!")
+    if args.skip_tau > 0:
+        print(f"Skip Env     : SUBMOE_SKIP_TAU={args.skip_tau:.2f} (requires patched libggml-cpu.so)")
     print(f"Command      : {' '.join(cmd)}")
     if args.dry_run:
         return
@@ -124,6 +165,8 @@ def main() -> None:
     env = dict(os.environ)
     bin_dir = os.path.dirname(os.path.abspath(bin_path))
     env["LD_LIBRARY_PATH"] = f"{bin_dir}:{env.get('LD_LIBRARY_PATH', '')}"
+    if args.skip_tau > 0:
+        env["SUBMOE_SKIP_TAU"] = str(args.skip_tau)
     subprocess.run(cmd, env=env, check=True)
 
 
