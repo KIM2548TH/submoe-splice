@@ -1,0 +1,3 @@
+{"model": "T2_IQ4NL", "probe": "all experts on CPU", "threads": 8, "vram_mib": 2971, "tok_s": 42.37}
+{"model": "T2_IQ4NL", "probe": "all experts on CPU", "threads": 16, "vram_mib": 2971, "tok_s": 45.36}
+{"model": "T2_IQ4NL", "tier_mib": 16200, "expert_layers_on_gpu": 40, "threads": 16, "code_tok_s": [128.47, 137.59, 138.0], "thai_tok_s": [136.74, 137.77, 137.91], "long_prompt_tokens": 122880, "prefill_tok_s": 3051.2, "prefill_s": 40.3, "long_decode_tok_s": 116.31, "vram_mib": 14497}

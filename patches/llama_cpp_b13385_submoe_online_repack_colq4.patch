@@ -1,0 +1,706 @@
+diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
+index 425aaf3..89ea462 100644
+--- a/ggml/src/ggml-cpu/ggml-cpu.c
++++ b/ggml/src/ggml-cpu/ggml-cpu.c
+@@ -38,6 +38,9 @@
+ #if defined(__gnu_linux__)
+ #include <syscall.h>
+ #endif
++#if defined(__linux__)
++#include <sys/mman.h>
++#endif
+ 
+ #ifdef GGML_USE_OPENMP
+ #include <omp.h>
+@@ -1597,6 +1600,388 @@ UseGgmlGemm2:;
+ 
+ #define MMID_MATRIX_ROW(row_id, i1) matrix_rows[(row_id)*ids->ne[0]*ids->ne[1] + (i1)]
+ 
++// ---------------------------------------------------------------------------
++// SubMoE-Splice Live SwiGLU Gate/Up Skip (SUBMOE_SKIP_TAU env var)
++// ---------------------------------------------------------------------------
++static float g_submoe_skip_tau = -1.0f;
++static int   g_submoe_skip_stats = 0;
++static int   g_submoe_wdown_col_q4 = -1;
++static int   g_submoe_wdown_max_tok = 32;
++static int   g_submoe_wdown_madvise = 0;
++static const struct ggml_tensor * g_submoe_last_ref = NULL;
++static int   g_submoe_last_layer = -1;
++static int   g_submoe_last_is_gate = 0;
++static int   g_submoe_skip_active = 0;
++static int   g_submoe_colq4_active = 0;
++static int   g_submoe_colq4_layer_idx = -1;
++static atomic_llong g_submoe_rows_skipped = 0;
++static atomic_llong g_submoe_rows_total = 0;
++static atomic_llong g_submoe_wdown_cols_skipped = 0;
++static atomic_llong g_submoe_wdown_cols_total = 0;
++static atomic_llong g_submoe_wdown_repacked_exps = 0;
++
++static void submoe_print_skip_stats(void) {
++    long long sk = atomic_load(&g_submoe_rows_skipped);
++    long long tot = atomic_load(&g_submoe_rows_total);
++    if (tot > 0) {
++        fprintf(stderr, "[SubMoE-Skip] tau=%.4f | skipped %lld / %lld MoE rows (%.2f%% actual skip)\n",
++                g_submoe_skip_tau, sk, tot, 100.0 * (double)sk / (double)tot);
++    }
++    long long wc_sk = atomic_load(&g_submoe_wdown_cols_skipped);
++    long long wc_tot = atomic_load(&g_submoe_wdown_cols_total);
++    long long rep = atomic_load(&g_submoe_wdown_repacked_exps);
++    if (wc_tot > 0 || rep > 0) {
++        fprintf(stderr, "[SubMoE-ColQ4] repacked %lld experts | skipped %lld / %lld W_down cols (%.2f%% actual skip)\n",
++                rep, wc_sk, wc_tot, wc_tot > 0 ? 100.0 * (double)wc_sk / (double)wc_tot : 0.0);
++    }
++}
++
++static inline void submoe_init_env(void) {
++    if (g_submoe_skip_tau < 0.0f) {
++        const char * env = getenv("SUBMOE_SKIP_TAU");
++        g_submoe_skip_tau = (env && env[0]) ? strtof(env, NULL) : 0.0f;
++        const char * cq = getenv("SUBMOE_WDOWN_COL_Q4");
++        g_submoe_wdown_col_q4 = (cq && cq[0] == '1') ? 1 : 0;
++        const char * mt = getenv("SUBMOE_WDOWN_MAX_TOK");
++        if (mt && mt[0]) {
++            int v = atoi(mt);
++            g_submoe_wdown_max_tok = v >= 0 ? v : 32;
++        }
++        const char * ma = getenv("SUBMOE_WDOWN_MADVISE");
++        g_submoe_wdown_madvise = (ma && ma[0] == '1') ? 1 : 0;
++        const char * st = getenv("SUBMOE_SKIP_STATS");
++        g_submoe_skip_stats = (st && st[0] == '1') ? 1 : 0;
++        if (g_submoe_skip_stats) {
++            atexit(submoe_print_skip_stats);
++        }
++    }
++}
++
++static inline float submoe_get_skip_tau(void) {
++    submoe_init_env();
++    return g_submoe_skip_tau;
++}
++
++static inline int submoe_get_wdown_col_q4(void) {
++    submoe_init_env();
++    return g_submoe_wdown_col_q4;
++}
++
++// ---------------------------------------------------------------------------
++// SubMoE-Splice Online Repack Col-Q4_0 W_down + Integer AXPY AVX2 Dual-Skip
++// ---------------------------------------------------------------------------
++#define SUBMOE_MAX_COLQ4_LAYERS 256
++#define SUBMOE_COLQ4_MAX_DFF    4096
++#define SUBMOE_COLQ4_GMAX       32
++#define SUBMOE_COLQ4_BLK_CHUNK  16
++
++struct submoe_colq4_layer {
++    const void * src0_data;
++    int64_t d_ff;
++    int64_t d_model;
++    int64_t n_experts;
++    int64_t nb;
++    int64_t n_repacked;
++    int     madvise_done;
++    uint8_t  ** q_exp;
++    uint16_t ** d_exp;
++    float     * tmp_f32;
++};
++
++struct submoe_colq4_task {
++    int cur_a;
++    int ir1;
++    int b_start;
++    int b_end;
++};
++
++static struct submoe_colq4_layer g_submoe_colq4_layers[SUBMOE_MAX_COLQ4_LAYERS];
++static int g_submoe_colq4_n_layers = 0;
++
++static struct submoe_colq4_task * g_submoe_colq4_tasks = NULL;
++static int g_submoe_colq4_tasks_cap = 0;
++static int g_submoe_colq4_n_tasks = 0;
++static atomic_int g_submoe_colq4_task_idx = 0;
++static int g_submoe_colq4_repack_list[1024];
++static int g_submoe_colq4_n_repack = 0;
++
++static void * submoe_alloc_aligned64(size_t bytes) {
++    void * ptr = NULL;
++    size_t sz = (bytes + 63u) & ~(size_t)63u;
++    if (sz == 0) sz = 64;
++#if defined(_MSC_VER) || defined(__MINGW32__)
++    ptr = _aligned_malloc(sz, 64);
++#else
++    if (posix_memalign(&ptr, 64, sz) != 0) {
++        return NULL;
++    }
++#endif
++    return ptr;
++}
++
++static void submoe_free_aligned(void * ptr) {
++    if (!ptr) return;
++#if defined(_MSC_VER) || defined(__MINGW32__)
++    _aligned_free(ptr);
++#else
++    free(ptr);
++#endif
++}
++
++static bool submoe_is_colq4_eligible(
++        const struct ggml_tensor * dst,
++        const struct ggml_tensor * src0,
++        const struct ggml_tensor * src1,
++        const struct ggml_tensor * ids) {
++    if (!submoe_get_wdown_col_q4()) {
++        return false;
++    }
++    if (strncmp(dst->name, "ffn_moe_down-", 13) != 0) {
++        return false;
++    }
++    if (dst->type != GGML_TYPE_F32 || src1->type != GGML_TYPE_F32) {
++        return false;
++    }
++    if (src0->data == NULL || (src0->ne[1] % 32) != 0 || src0->ne[1] <= 0 || src0->ne[1] > 8192) {
++        return false;
++    }
++    if (src0->ne[0] <= 0 || src0->ne[0] > SUBMOE_COLQ4_MAX_DFF) {
++        return false;
++    }
++    if (src0->ne[2] <= 0) {
++        return false;
++    }
++    if (src0->type != GGML_TYPE_F32 && ggml_get_type_traits(src0->type)->to_float == NULL) {
++        return false;
++    }
++    if (g_submoe_wdown_max_tok > 0 && ids->ne[1] > g_submoe_wdown_max_tok) {
++        return false;
++    }
++    return true;
++}
++
++static int submoe_colq4_get_or_create_layer(const struct ggml_tensor * src0) {
++    for (int i = 0; i < g_submoe_colq4_n_layers; ++i) {
++        struct submoe_colq4_layer * l = &g_submoe_colq4_layers[i];
++        if (l->src0_data == src0->data &&
++            l->d_ff == src0->ne[0] &&
++            l->d_model == src0->ne[1] &&
++            l->n_experts == src0->ne[2]) {
++            return i;
++        }
++    }
++    int idx = -1;
++    for (int i = 0; i < g_submoe_colq4_n_layers; ++i) {
++        if (g_submoe_colq4_layers[i].src0_data == src0->data) {
++            idx = i;
++            break;
++        }
++    }
++    if (idx < 0) {
++        if (g_submoe_colq4_n_layers >= SUBMOE_MAX_COLQ4_LAYERS) {
++            return -1;
++        }
++        idx = g_submoe_colq4_n_layers++;
++    } else {
++        struct submoe_colq4_layer * old = &g_submoe_colq4_layers[idx];
++        if (old->q_exp) {
++            for (int64_t e = 0; e < old->n_experts; ++e) {
++                submoe_free_aligned(old->q_exp[e]);
++                submoe_free_aligned(old->d_exp[e]);
++            }
++            free(old->q_exp);
++            free(old->d_exp);
++        }
++        submoe_free_aligned(old->tmp_f32);
++        memset(old, 0, sizeof(*old));
++    }
++    struct submoe_colq4_layer * l = &g_submoe_colq4_layers[idx];
++    l->src0_data = src0->data;
++    l->d_ff      = src0->ne[0];
++    l->d_model   = src0->ne[1];
++    l->n_experts = src0->ne[2];
++    l->nb        = src0->ne[1] / 32;
++    l->q_exp     = (uint8_t **)  calloc((size_t)l->n_experts, sizeof(uint8_t *));
++    l->d_exp     = (uint16_t **) calloc((size_t)l->n_experts, sizeof(uint16_t *));
++    if (!l->q_exp || !l->d_exp) {
++        free(l->q_exp);
++        free(l->d_exp);
++        memset(l, 0, sizeof(*l));
++        return -1;
++    }
++    return idx;
++}
++
++static inline void submoe_colq4_ensure_tasks(int needed) {
++    if (needed <= g_submoe_colq4_tasks_cap) {
++        return;
++    }
++    int new_cap = g_submoe_colq4_tasks_cap > 0 ? g_submoe_colq4_tasks_cap * 2 : 256;
++    while (new_cap < needed) {
++        new_cap *= 2;
++    }
++    struct submoe_colq4_task * p = (struct submoe_colq4_task *) realloc(
++        g_submoe_colq4_tasks, (size_t)new_cap * sizeof(struct submoe_colq4_task));
++    if (p) {
++        g_submoe_colq4_tasks = p;
++        g_submoe_colq4_tasks_cap = new_cap;
++    }
++}
++
++#if defined(__AVX2__) && defined(__FMA__) && defined(__F16C__)
++static inline __m256i submoe_unpack_q4_32(const uint8_t * p) {
++    return _mm256_and_si256(
++        _mm256_srlv_epi64(
++            _mm256_broadcastsi128_si256(_mm_loadu_si128((const __m128i *)p)),
++            _mm256_setr_epi64x(0, 0, 4, 4)),
++        _mm256_set1_epi8(15));
++}
++
++static void submoe_colq4_axpy_group(
++        float * GGML_RESTRICT y_blk,
++        const uint8_t * GGML_RESTRICT q_exp,
++        const uint16_t * GGML_RESTRICT d_exp,
++        int64_t nb,
++        int b_start,
++        int n_blk,
++        const int * GGML_RESTRICT col,
++        const float * GGML_RESTRICT z,
++        int gn) {
++    float v[SUBMOE_COLQ4_GMAX][SUBMOE_COLQ4_BLK_CHUNK];
++    float mx[SUBMOE_COLQ4_BLK_CHUNK];
++    float sc[SUBMOE_COLQ4_BLK_CHUNK];
++    int8_t ci[SUBMOE_COLQ4_GMAX][SUBMOE_COLQ4_BLK_CHUNK];
++    int32_t cs[SUBMOE_COLQ4_BLK_CHUNK];
++    uint16_t pr[SUBMOE_COLQ4_GMAX / 2][SUBMOE_COLQ4_BLK_CHUNK];
++    const uint8_t * cp[SUBMOE_COLQ4_GMAX];
++
++    for (int b = 0; b < n_blk; ++b) {
++        mx[b] = 1e-30f;
++        cs[b] = 0;
++    }
++    for (int i = 0; i < gn; ++i) {
++        const float zi = z[i];
++        const uint16_t * dc = d_exp + (int64_t)col[i] * nb + b_start;
++        for (int b = 0; b < n_blk; ++b) {
++            const float val = GGML_FP16_TO_FP32(dc[b]) * zi;
++            v[i][b] = val;
++            const float av = fabsf(val);
++            if (av > mx[b]) mx[b] = av;
++        }
++    }
++    float inv[SUBMOE_COLQ4_BLK_CHUNK];
++    for (int b = 0; b < n_blk; ++b) {
++        inv[b] = 127.0f / mx[b];
++        sc[b]  = mx[b] * (1.0f / 127.0f);
++    }
++    for (int i = 0; i < gn; ++i) {
++        for (int b = 0; b < n_blk; ++b) {
++            long qv = lrintf(v[i][b] * inv[b]);
++            if (qv >  127) qv =  127;
++            if (qv < -127) qv = -127;
++            ci[i][b] = (int8_t)qv;
++            cs[b] += (int32_t)qv;
++        }
++    }
++    const int np = (gn + 1) / 2;
++    if (gn & 1) {
++        for (int b = 0; b < n_blk; ++b) {
++            ci[gn][b] = 0;
++        }
++    }
++    for (int p = 0; p < np; ++p) {
++        for (int b = 0; b < n_blk; ++b) {
++            pr[p][b] = (uint16_t)((uint8_t)ci[2 * p][b] | ((uint16_t)(uint8_t)ci[2 * p + 1][b] << 8));
++        }
++    }
++    for (int i = 0; i < 2 * np; ++i) {
++        const int c = (i < gn) ? col[i] : col[gn - 1];
++        cp[i] = q_exp + ((int64_t)c * nb + b_start) * 16;
++    }
++
++    for (int b = 0; b < n_blk; ++b) {
++        const int off_b = b * 16;
++        __m256i lo = _mm256_set1_epi16((int16_t)(-8 * cs[b]));
++        __m256i hi = lo;
++        for (int p = 0; p < np; ++p) {
++            const __m256i a = submoe_unpack_q4_32(cp[2 * p]     + off_b);
++            const __m256i e = submoe_unpack_q4_32(cp[2 * p + 1] + off_b);
++            const __m256i k = _mm256_set1_epi16((int16_t)pr[p][b]);
++            lo = _mm256_add_epi16(lo, _mm256_maddubs_epi16(_mm256_unpacklo_epi8(a, e), k));
++            hi = _mm256_add_epi16(hi, _mm256_maddubs_epi16(_mm256_unpackhi_epi8(a, e), k));
++        }
++        const __m256 s = _mm256_set1_ps(sc[b]);
++        float * yb = y_blk + b * 32;
++        _mm256_storeu_ps(yb +  0, _mm256_fmadd_ps(s, _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(_mm256_castsi256_si128(lo))), _mm256_loadu_ps(yb +  0)));
++        _mm256_storeu_ps(yb +  8, _mm256_fmadd_ps(s, _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(_mm256_castsi256_si128(hi))), _mm256_loadu_ps(yb +  8)));
++        _mm256_storeu_ps(yb + 16, _mm256_fmadd_ps(s, _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(_mm256_extracti128_si256(lo, 1))), _mm256_loadu_ps(yb + 16)));
++        _mm256_storeu_ps(yb + 24, _mm256_fmadd_ps(s, _mm256_cvtepi32_ps(_mm256_cvtepi16_epi32(_mm256_extracti128_si256(hi, 1))), _mm256_loadu_ps(yb + 24)));
++    }
++}
++#else
++static void submoe_colq4_axpy_group(
++        float * GGML_RESTRICT y_blk,
++        const uint8_t * GGML_RESTRICT q_exp,
++        const uint16_t * GGML_RESTRICT d_exp,
++        int64_t nb,
++        int b_start,
++        int n_blk,
++        const int * GGML_RESTRICT col,
++        const float * GGML_RESTRICT z,
++        int gn) {
++    for (int i = 0; i < gn; ++i) {
++        const float zi = z[i];
++        const uint8_t * qc = q_exp + ((int64_t)col[i] * nb + b_start) * 16;
++        const uint16_t * dc = d_exp + (int64_t)col[i] * nb + b_start;
++        for (int b = 0; b < n_blk; ++b) {
++            const float s = GGML_FP16_TO_FP32(dc[b]) * zi;
++            const uint8_t * qb = qc + b * 16;
++            float * yb = y_blk + b * 32;
++            for (int j = 0; j < 16; ++j) {
++                const uint8_t bv = qb[j];
++                yb[j]      += s * (float)((int)(bv & 15u) - 8);
++                yb[j + 16] += s * (float)((int)(bv >> 4)  - 8);
++            }
++        }
++    }
++}
++#endif
++
++static void submoe_colq4_axpy_chunk(
++        float * GGML_RESTRICT y_out,
++        const float * GGML_RESTRICT z_vec,
++        int64_t d_ff,
++        int64_t nb,
++        const uint8_t * GGML_RESTRICT q_exp,
++        const uint16_t * GGML_RESTRICT d_exp,
++        int b_start,
++        int b_end,
++        long long * local_skip,
++        long long * local_tot) {
++    int act_col[SUBMOE_COLQ4_MAX_DFF];
++    float act_z[SUBMOE_COLQ4_MAX_DFF];
++    int na = 0;
++    for (int c = 0; c < (int)d_ff; ++c) {
++        const float zv = z_vec[c];
++        if (zv != 0.0f) {
++            act_col[na] = c;
++            act_z[na] = zv;
++            ++na;
++        }
++    }
++    if (b_start == 0) {
++        *local_skip += (long long)(d_ff - na);
++        *local_tot  += (long long)d_ff;
++    }
++    const int n_blk = b_end - b_start;
++    float * y_blk = y_out + b_start * 32;
++    memset(y_blk, 0, (size_t)n_blk * 32 * sizeof(float));
++    for (int i = 0; i < na; i += SUBMOE_COLQ4_GMAX) {
++        const int gn = (na - i < SUBMOE_COLQ4_GMAX) ? (na - i) : SUBMOE_COLQ4_GMAX;
++        submoe_colq4_axpy_group(y_blk, q_exp, d_exp, nb, b_start, n_blk, act_col + i, act_z + i, gn);
++    }
++}
++
+ struct mmid_row_mapping {
+     int32_t i1;
+     int32_t i2;
+@@ -1616,7 +2001,10 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const struct mmid_row_mapping * matrix_rows,
+     const size_t row_size,
+     const bool src1_cont,
+-    const void * wdata) {
++    const void * wdata,
++    const struct ggml_tensor * skip_ref,
++    const float skip_tau,
++    const int skip_is_gate) {
+ 
+     GGML_TENSOR_BINARY_OP_LOCALS
+ 
+@@ -1631,6 +2019,8 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+     const int64_t blck_1 = 16;
+ 
+     float tmp[16];
++    long long local_skip = 0;
++    long long local_tot  = 0;
+ 
+     for (int64_t iir1 = ir1_start; iir1 < ir1_end; iir1 += blck_1) {
+         for (int64_t iir0 = ir0_start; iir0 < ir0_end; iir0 += blck_0) {
+@@ -1657,14 +2047,36 @@ static void ggml_compute_forward_mul_mat_id_one_chunk(
+ 
+                 char * dst_col = (char *) dst->data + (i1*nb1 + i2*nb2);
+ 
+-                for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
+-                    vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                if (skip_ref != NULL) {
++                    const float * ref_col = (const float *)((const char *)skip_ref->data + (i1*skip_ref->nb[1] + i2*skip_ref->nb[2]));
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        float rv = ref_col[ir0];
++                        if (skip_is_gate) {
++                            rv = rv / (1.0f + expf(-rv));
++                        }
++                        if (fabsf(rv) < skip_tau) {
++                            tmp[ir0 - iir0] = 0.0f;
++                            ++local_skip;
++                            continue;
++                        }
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
++                    local_tot += (MIN(iir0 + blck_0, ir0_end) - iir0);
++                } else {
++                    for (int64_t ir0 = iir0; ir0 < iir0 + blck_0 && ir0 < ir0_end; ++ir0) {
++                        vec_dot(ne00, &tmp[ir0 - iir0], 0, src0_cur + ir0*nb01, 0, src1_col, 0, 1);
++                    }
+                 }
+ 
+                 from_float_dst(tmp, dst_col + iir0*nb0, MIN(iir0 + blck_0, ir0_end) - iir0);
+             }
+         }
+     }
++
++    if (g_submoe_skip_stats && local_tot > 0) {
++        atomic_fetch_add_explicit(&g_submoe_rows_skipped, local_skip, memory_order_relaxed);
++        atomic_fetch_add_explicit(&g_submoe_rows_total,   local_tot,  memory_order_relaxed);
++    }
+ }
+ 
+ static void * incr_ptr_aligned(void ** p, size_t size, size_t align) {
+@@ -1789,7 +2201,9 @@ static void ggml_compute_forward_mul_mat_id(
+ 
+     GGML_ASSERT(params->wsize >= (size_t)((char *) wdata_cur - (char *) params->wdata));
+ 
+-    if (src1->type != vec_dot_type) {
++    const bool use_colq4 = submoe_is_colq4_eligible(dst, src0, src1, ids);
++
++    if (!use_colq4 && src1->type != vec_dot_type) {
+         char * wdata = params->wdata;
+ 
+         const size_t nbw0 = ggml_type_size(vec_dot_type);
+@@ -1858,8 +2272,210 @@ static void ggml_compute_forward_mul_mat_id(
+         *current_chunk_ctr = nth;
+     }
+ 
++    // SubMoE-Splice: detect paired ffn_moe_up-<il> / ffn_moe_gate-<il> for live row-skipping,
++    // or activate Online Repack Col-Q4_0 W_down + Integer AXPY AVX2 Dual-Skip!
++    const float submoe_tau = submoe_get_skip_tau();
++    if (ith == 0) {
++        g_submoe_skip_active = 0;
++        g_submoe_colq4_active = 0;
++        g_submoe_colq4_layer_idx = -1;
++        if (use_colq4) {
++            int lidx = submoe_colq4_get_or_create_layer(src0);
++            if (lidx >= 0) {
++                g_submoe_colq4_active = 1;
++                g_submoe_colq4_layer_idx = lidx;
++                const int64_t nb = src0->ne[1] / 32;
++                int n_tasks = 0;
++                for (int cur_a = 0; cur_a < n_as; ++cur_a) {
++                    const int64_t cne1 = matrix_row_counts[cur_a];
++                    if (cne1 == 0) continue;
++                    const int n_chunks = (int)((nb + SUBMOE_COLQ4_BLK_CHUNK - 1) / SUBMOE_COLQ4_BLK_CHUNK);
++                    n_tasks += (int)cne1 * n_chunks;
++                }
++                submoe_colq4_ensure_tasks(n_tasks);
++                int ti = 0;
++                for (int cur_a = 0; cur_a < n_as; ++cur_a) {
++                    const int64_t cne1 = matrix_row_counts[cur_a];
++                    for (int64_t ir1 = 0; ir1 < cne1; ++ir1) {
++                        for (int b0 = 0; b0 < (int)nb; b0 += SUBMOE_COLQ4_BLK_CHUNK) {
++                            int b1 = b0 + SUBMOE_COLQ4_BLK_CHUNK;
++                            if (b1 > (int)nb) b1 = (int)nb;
++                            if (ti < g_submoe_colq4_tasks_cap) {
++                                g_submoe_colq4_tasks[ti].cur_a   = cur_a;
++                                g_submoe_colq4_tasks[ti].ir1     = (int)ir1;
++                                g_submoe_colq4_tasks[ti].b_start = b0;
++                                g_submoe_colq4_tasks[ti].b_end   = b1;
++                                ++ti;
++                            }
++                        }
++                    }
++                }
++                g_submoe_colq4_n_tasks = ti;
++                atomic_store_explicit(&g_submoe_colq4_task_idx, 0, memory_order_relaxed);
++                struct submoe_colq4_layer * lr = &g_submoe_colq4_layers[lidx];
++                int nr = 0;
++                for (int cur_a = 0; cur_a < n_as; ++cur_a) {
++                    if (matrix_row_counts[cur_a] > 0 && lr->q_exp[cur_a] == NULL && nr < 1024) {
++                        g_submoe_colq4_repack_list[nr++] = cur_a;
++                    }
++                }
++                g_submoe_colq4_n_repack = nr;
++            }
++        } else if (submoe_tau > 0.0f && dst->type == GGML_TYPE_F32) {
++            if (strncmp(dst->name, "ffn_moe_up-", 11) == 0) {
++                int il = atoi(dst->name + 11);
++                if (g_submoe_last_ref != NULL && g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 0;
++                }
++            } else if (strncmp(dst->name, "ffn_moe_gate-", 13) == 0) {
++                int il = atoi(dst->name + 13);
++                if (g_submoe_last_ref != NULL && !g_submoe_last_is_gate && g_submoe_last_layer == il &&
++                    g_submoe_last_ref->ne[0] == dst->ne[0] && g_submoe_last_ref->ne[1] == dst->ne[1] && g_submoe_last_ref->ne[2] == dst->ne[2]) {
++                    g_submoe_skip_active = 1;
++                } else {
++                    g_submoe_last_ref = dst;
++                    g_submoe_last_layer = il;
++                    g_submoe_last_is_gate = 1;
++                }
++            }
++        }
++    }
++
+     ggml_barrier(params->threadpool);
+ 
++    if (g_submoe_colq4_active) {
++        struct submoe_colq4_layer * layer = &g_submoe_colq4_layers[g_submoe_colq4_layer_idx];
++        const int64_t d_ff = layer->d_ff;
++        const int64_t d_model = layer->d_model;
++        const int64_t nb = layer->nb;
++        const ggml_to_float_t to_float = ggml_get_type_traits(type)->to_float;
++
++        // Cooperative lazy per-expert repack: Row-Major src0 -> Col-Q4_0
++        // All threads iterate the exact same immutable list built by ith==0 before the barrier.
++        for (int ri = 0; ri < g_submoe_colq4_n_repack; ++ri) {
++            const int cur_a = g_submoe_colq4_repack_list[ri];
++            if (ith == 0) {
++                layer->q_exp[cur_a] = (uint8_t *)  submoe_alloc_aligned64((size_t)d_ff * (size_t)nb * 16u);
++                layer->d_exp[cur_a] = (uint16_t *) submoe_alloc_aligned64((size_t)d_ff * (size_t)nb * 2u);
++                if (!layer->tmp_f32) {
++                    layer->tmp_f32 = (float *) submoe_alloc_aligned64((size_t)d_model * (size_t)d_ff * sizeof(float));
++                }
++            }
++            ggml_barrier(params->threadpool);
++
++            uint8_t  * q_dst = layer->q_exp[cur_a];
++            uint16_t * d_dst = layer->d_exp[cur_a];
++            float    * tmp   = layer->tmp_f32;
++            if (q_dst && d_dst && tmp) {
++                const char * src0_cur = (const char *) src0->data + (int64_t)cur_a * nb02;
++                for (int64_t m = ith; m < d_model; m += nth) {
++                    const char * row_src = src0_cur + m * nb01;
++                    float * row_dst = tmp + m * d_ff;
++                    if (type == GGML_TYPE_F32) {
++                        memcpy(row_dst, row_src, (size_t)d_ff * sizeof(float));
++                    } else {
++                        to_float(row_src, row_dst, d_ff);
++                    }
++                }
++                ggml_barrier(params->threadpool);
++
++                for (int64_t c = ith; c < d_ff; c += nth) {
++                    for (int64_t b = 0; b < nb; ++b) {
++                        float w[32];
++                        float amax = 0.0f;
++                        const int64_t m0 = b * 32;
++                        for (int j = 0; j < 32; ++j) {
++                            const float wv = tmp[(m0 + j) * d_ff + c];
++                            w[j] = wv;
++                            const float av = fabsf(wv);
++                            if (av > amax) amax = av;
++                        }
++                        const float d = amax * (1.0f / 7.0f);
++                        const float inv_d = (d > 0.0f) ? (1.0f / d) : 0.0f;
++                        const int64_t blk = c * nb + b;
++                        d_dst[blk] = GGML_FP32_TO_FP16(d);
++                        int qi[32];
++                        for (int j = 0; j < 32; ++j) {
++                            long qv = lrintf(w[j] * inv_d) + 8;
++                            if (qv < 0) qv = 0;
++                            if (qv > 15) qv = 15;
++                            qi[j] = (int)qv;
++                        }
++                        uint8_t * qb = q_dst + blk * 16;
++                        for (int j = 0; j < 16; ++j) {
++                            qb[j] = (uint8_t)(qi[j] | (qi[j + 16] << 4));
++                        }
++                    }
++                }
++                ggml_barrier(params->threadpool);
++
++                if (ith == 0) {
++                    layer->n_repacked += 1;
++                    atomic_fetch_add_explicit(&g_submoe_wdown_repacked_exps, 1, memory_order_relaxed);
++                    if (layer->n_repacked == n_as) {
++                        submoe_free_aligned(layer->tmp_f32);
++                        layer->tmp_f32 = NULL;
++#if defined(__linux__)
++                        if (g_submoe_wdown_madvise && !layer->madvise_done) {
++                            const size_t ps = (size_t)sysconf(_SC_PAGESIZE);
++                            if (ps > 0) {
++                                uintptr_t a0 = (uintptr_t)src0->data;
++                                uintptr_t a1 = a0 + (size_t)nb02 * (size_t)n_as;
++                                uintptr_t p0 = (a0 + ps - 1u) & ~(ps - 1u);
++                                uintptr_t p1 = a1 & ~(ps - 1u);
++                                if (p1 > p0) {
++                                    (void)madvise((void *)p0, (size_t)(p1 - p0), MADV_DONTNEED);
++                                }
++                            }
++                            layer->madvise_done = 1;
++                        }
++#endif
++                    }
++                }
++            }
++            ggml_barrier(params->threadpool);
++        }
++
++        // Dynamic load-balanced Integer AXPY Dual-Skip across all threads
++        long long local_skip = 0;
++        long long local_tot  = 0;
++        const int n_tasks = g_submoe_colq4_n_tasks;
++        for (;;) {
++            const int tidx = atomic_fetch_add_explicit(&g_submoe_colq4_task_idx, 1, memory_order_relaxed);
++            if (tidx >= n_tasks) break;
++            const struct submoe_colq4_task tk = g_submoe_colq4_tasks[tidx];
++            const struct mmid_row_mapping row_mapping = MMID_MATRIX_ROW(tk.cur_a, tk.ir1);
++            const int id = row_mapping.i1;
++            const int64_t i11 = id % ne11;
++            const int64_t i12 = row_mapping.i2;
++            const float * z_vec = (const float *)((const char *)src1->data + i11 * nb11 + i12 * nb12);
++            float * y_out = (float *)((char *)dst->data + id * nb1 + i12 * nb2);
++            if (layer->q_exp[tk.cur_a] && layer->d_exp[tk.cur_a]) {
++                submoe_colq4_axpy_chunk(
++                    y_out, z_vec, d_ff, nb,
++                    layer->q_exp[tk.cur_a], layer->d_exp[tk.cur_a],
++                    tk.b_start, tk.b_end,
++                    &local_skip, &local_tot);
++            }
++        }
++        if (g_submoe_skip_stats && local_tot > 0) {
++            atomic_fetch_add_explicit(&g_submoe_wdown_cols_skipped, local_skip, memory_order_relaxed);
++            atomic_fetch_add_explicit(&g_submoe_wdown_cols_total,   local_tot,  memory_order_relaxed);
++        }
++
++        ggml_barrier(params->threadpool);
++        ggml_compute_forward_mul_mat_id_scale(params, dst);
++        return;
++    }
++
++    const struct ggml_tensor * skip_ref = g_submoe_skip_active ? g_submoe_last_ref : NULL;
++    const int skip_is_gate = g_submoe_last_is_gate;
++
+     for (int cur_a = 0; cur_a < n_as; ++cur_a) {
+         const int64_t cne1 = matrix_row_counts[cur_a];
+ 
+@@ -1867,8 +2483,8 @@ static void ggml_compute_forward_mul_mat_id(
+             continue;
+         }
+ 
+-        // tiled takes over if profitable for this expert (see tiled.h)
+-        if (ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
++        // tiled takes over if profitable for this expert (bypass when live SubMoE skip is active)
++        if (skip_ref == NULL && ggml_compute_forward_mul_mat_id_tiled(params, dst, cur_a, cne1, (const int32_t *) &MMID_MATRIX_ROW(cur_a, 0), tiled_scratch)) {
+             continue;
+         }
+ 
+@@ -1915,7 +2531,8 @@ static void ggml_compute_forward_mul_mat_id(
+             ggml_compute_forward_mul_mat_id_one_chunk(
+                 dst, src0, src1, ids, cur_a,
+                 ir0_start, ir0_end, ir1_start, ir1_end,
+-                src0_cur, matrix_rows, row_size, src1_cont, wdata
++                src0_cur, matrix_rows, row_size, src1_cont, wdata,
++                skip_ref, submoe_tau, skip_is_gate
+             );
+ 
+             if (nth >= nchunk0 * nchunk1) {

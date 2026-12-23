@@ -3,13 +3,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 16/16 Passing](https://img.shields.io/badge/tests-16%2F16%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 18/18 Passing](https://img.shields.io/badge/tests-18%2F18%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
-> **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 35.5 tok/s`, Exp 26–33):**
-> 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Live `llama.cpp` `SUBMOE_SKIP_TAU` Plugin):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% on 16 GB RX 9070 XT @ 123K (`138.0 tok/s` = `2.10×` vs spilled `Q4_K_S`, `3,038 tok/s` 123K prefill = `3.59×`, `+10.5%` faster than `Q3_K_XXS` while beating it on EN & Thai PPL!)**, **`53.18 tok/s` (`+29.7%`) on 16 GB T4**, and **`35.5 / 34.3 tok/s` on a real 4 GB RTX 3050 Ti laptop @ 128K** when using **CUDA + `SUBMOE_SKIP_TAU=0.10` + MTP `n_max=1`** (`+60%–70%` over Vulkan stock `20.6–22.2 tok/s`).
+> **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 35.5 tok/s` + `26.64 GB` 32 GB-RAM Fix, Exp 26–38):**
+> 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Live `llama.cpp` `SUBMOE_SKIP_TAU` Plugin):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% on 16 GB RX 9070 XT @ 123K (`138.0 tok/s` = `2.10×` vs spilled `Q4_K_S`, `3,038 tok/s` 123K prefill = `3.59×`, `+10.5%` faster than `Q3_K_XXS` while beating it on EN & Thai PPL!)**, **`53.18 tok/s` (`+29.7%`) on 16 GB T4**, **`30.2 tok/s` (`+24%` vs `Q4_K_S`) independently reproduced on RTX 5060 8 GB ([PR #2](results/independent_rtx5060_t2/README.md))**, and **`35.5 / 34.3 tok/s` on a real 4 GB RTX 3050 Ti laptop @ 128K** when using **CUDA + `SUBMOE_SKIP_TAU=0.10` + MTP `n_max=1`** (`+60%–70%` over Vulkan stock `20.6–22.2 tok/s`). Pairing shard-1 with the `11.52 GB` `IQ4_NL` n-gram shard-2 (`Exp 38`) shrinks total size **`36.88 → 26.64 GB` (`-10.24 GB` RAM)** for 32 GB laptops with statistically identical `1,885Q lm-eval` (`74.39%` vs `74.28%`, `p=0.822`).
 > 2. **Path B — Next-Gen Dual-Skip (`v3.2 NF3-ALS` & `v4.0 imatrix Hot-25% Col-Q4_0 / Cold-75% Col-NF2`, Exp 21–29):** `v4.0` fits **100% VRAM on 16 GB T4 (`14,415 / 15,360 MiB`)**, achieves **`100.0%` (18/18) 124K bilingual NIAH at `2.305 eff bpw`**, hits **`1.44×` (Ryzen 5 6600H) / `1.55×–1.71×` (Ryzen 9 9950X) CPU Integer AXPY AVX2 speedup vs `Q4_0`**, and generalizes to `Qwen3-30B-A3B` without outlier collapse (`EN 11.63` unprotected; `10.999` with Top-8 `Col-Q4_0` guard). Meanwhile `v3.2 NF3-ALS` remains fastest at `B=1` on L4 (`36.73 µs` vs `v4.0` `49.29 µs`) and strongest on EN PPL.
 > 3. **Cross-Architecture Proof (`Exp 24 + 24b + 28b`, `Qwen/Qwen3-30B-A3B` 48L × 128E, pure full attention):** `v2.6 T_SKIP` closes **`91.1%`** of the `UD-IQ2_XXS → Q4_K_S` EN PPL gap (`10.648` vs `10.571`), and automatic **Top-8 Outlier `Col-Q4_0` + 40L `RN-NF3-ALS` / `v4.0`** rescues naive 3-bit `NF3` (`333.5 → 10.771` / `10.999`), beating both `Q2_K` and `UD-IQ2_XXS`.
 
@@ -505,13 +505,16 @@ submoe-splice-gguf \
   --tensor-list configs/qwen4_t2_25tensors.json --dry-run
 
 # Write the exact 15.12 GB standard .gguf (streams in 8 MiB chunks, <32 MB RAM, ready for llama.cpp / Ollama / HF):
+# Includes an automatic shared-weight compatibility guard (F32 & Q8_0) that blocks co-adapted UD-* pairs by default.
 submoe-splice-gguf \
   --hot-gguf  /path/to/Qwen4-35B-A3B-GSQ-RCO-Q4_K_S-00001-of-00002.gguf \
   --cold-gguf /path/to/Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf \
   --tensor-list configs/qwen4_t2_25tensors.json \
   --out-gguf  ./Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf
-# Pair with ISTA-DASLab's shared `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` symlinked as `-00002-of-00002.gguf`!
-# Or use `--preset boundary --target-count 25` for zero-calibration T1 on any MoE model.
+# Shard-2 options (both symlinked as `-00002-of-00002.gguf`):
+#   - 32 GB RAM laptops (recommended, Exp 38): Unsloth `11.52 GB` IQ4_NL shard-2 -> 26.64 GB total (74.39% vs 74.28%, p=0.822)
+#   - >=48 GB RAM: ISTA-DASLab `21.76 GB` Q8_0 shard-2 -> 36.88 GB total
+# Or use `--preset boundary --target-count 25` for zero-calibration T1 on any compatible MoE model.
 ```
 
 ### Dry-Run Exact Byte Size of a Zero-Requantize GGUF Row-Splice (Research / `A3`)
@@ -555,7 +558,7 @@ submoe-splice/
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..15)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
-└── tests/test_submoe.py      # 16/16 0-skip unit tests (synthetic GGUF v3 tensor/row splice, cache, budget, dispatch, serve CLI)
+└── tests/test_submoe.py      # 18/18 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI)
 ```
 
 ---
@@ -595,6 +598,29 @@ Moving Hot/Cold mixed precision onto Column-Major `W_down` (where columns are in
 - **100% VRAM on 16 GB Tesla T4 (`Exp 27b`):** `14,415 / 15,360 MiB` peak (`0` MoE CPU offload, `40L Cold-L2 B=1 MoE = 3.858 ms`); on L4 (`cos = 0.999971`), `v4.0` beats `Q4_K_S`/`IQ2_S`/`v3.2` at `B=8` (`1.48× / 1.19× / 1.04×`) and `B=32` (`1.46× / 1.32× / 1.06×`), though `v3.2 NF3` remains faster at `B=1` (`36.73` vs `49.29 µs`).
 - **CPU Integer AXPY AVX2 (`Exp 29`, `cos = 0.999948`):** **`1.44×` vs `Q4_0`** on Ryzen 5 6600H (`9.53` vs `13.71 ms`, matching `Q2_0` `9.48 ms`) and **`1.55×–1.71×` vs `Q4_0`** on Ryzen 9 9950X (`6.71` / `6.06 ms`).
 - **Quality & Cross-Architecture (`Exp 26b, 28, 32`):** **`100.0%` (18/18) 124K bilingual NIAH** at `2.305 eff bpw`; `1,885Q` Paired Bootstrap `73.78%` Macro at 22% skip (`2.56 eff bpw`, indistinguishable from `IQ2_S`, `p=0.79`); **no outlier collapse on `Qwen3-30B-A3B`** (`EN 11.63` unprotected; `10.999 / 2.593 / 4.063` at `2.54 eff bpw` with Top-8 `Col-Q4_0` guard). *Honest tradeoff:* at 35% skip `v4.0` drops `-2.51 pp` vs `Q4_K_S` (`p=0.001`), and on EN PPL `v4.0` (`8.884`) trails drop-in `T2` (`8.596`) and `Q3_K_XXS` (`8.646` @ 22% skip, `75.46%` Macro) — making `T2` the best all-around Hugging Face release today.
+
+### D. `Exp 38` (`26.64 GB` Total for 32 GB RAM Laptops) & `Exp 36` (Weight-Compatibility Audit + Guard)
+
+Following [PR #2](results/independent_rtx5060_t2/README.md) (RTX 5060 8 GB / 32 GB RAM independent reproduction: `SubMoE-T2` **`30.2 tok/s`**, `+24%` vs `Q4_K_S` `24.4 tok/s`), we tested both (1) splicing Unsloth Dynamic v3.1 `UD-IQ2_XXS` + `UD-Q4_K_M` (`Exp 36`, `results/qwen4_exp36_unsloth_t2/summary.json`) and (2) pairing `GSQ-RCO SubMoE-T2` (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` n-gram shard-2 (`Exp 38`, `results/qwen4_exp38_t2_iq4nl/summary.json`, verified `cosine = 0.997110`, `norm_ratio = 1.0008` vs `Q8_0` shard-2):
+
+| Model (Shard 1 + Shard 2) | Total Size | EN / Py / Thai 57K PPL ↓ | 1,885Q `lm-eval` Macro (Micro) | 16 GB Code / Thai (tok/s) | 123K Prefill / Decode |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`GSQ-RCO SubMoE-T2` + `IQ4_NL` (`Exp 38`)** | **`26.64 GB`** | `8.615 / 2.164 / 17.763` | **`74.39%` (`72.79%`)** *(vs `Q8_0`: `+0.11pp, p=0.822`)* | `137.59 / 137.77` | **`3,051.2` (`40.3s`) / `116.31`** |
+| `GSQ-RCO SubMoE-T2` + `Q8_0` (`Exp 32`) | `36.88 GB` | `8.596 / 2.166 / 17.716` | `74.28%` (`72.73%`) | **`137.91 / 137.96`** | `3,038.2` (`40.4s`) / `116.18` |
+| `GSQ-RCO Q4_K_S` + `Q8_0` (`Exp 32`) | `42.68 GB` | `8.421 / 2.159 / 17.427` | `75.09%` (`73.21%`) *(vs `T2+IQ4_NL`: `-0.69pp, p=0.306`)* | `65.59 / 65.57` | `846.7` (`145.1s`) / `55.69` |
+| `Unsloth UD-IQ2_XXS` (`Exp 36`) | `23.40 GB` | `7.889 / 2.123 / 16.716` | `73.73%` (`71.88%`) *(`-1.47pp` vs `UD-Q4_K_M`, `p=0.033`)* | `141.05 / 142.07` | `3,037.7` (`40.5s`) / `118.55` |
+| *Negative:* `Unsloth SubMoE-T2` (`Exp 36`, 216 tensors) | `26.31 GB` | `8.817 / 2.185 / 18.553` | `73.20%` (`71.35%`) *(`-2.00pp` vs `UD-Q4_K_M`, `p=0.007`)* | `121.01 / 121.18` | `3,006.6` (`40.9s`) / `103.85` |
+| `Unsloth UD-Q4_K_M` (`Exp 36`) | `35.18 GB` | `8.402 / 2.161 / 17.229` | **`75.19%` (`73.21%`)** | `53.57 / 53.35` | `651.7` (`188.6s`) / `45.28` |
+
+*Two key findings:*
+1. **32 GB RAM Fix (`Exp 38`):** Pairing `GSQ-RCO SubMoE-T2` with `IQ4_NL` shard-2 saves **`10.24 GB` RAM** with zero quality or speed regression (`+0.11pp`, `p=0.822`).
+2. **Why `UD-*` splicing regressed (`Exp 36`) & New Compatibility Guard:** `GSQ-RCO` pairs share **`280/280`** byte-identical `Q8_0` tensors, whereas Unsloth Dynamic v3.1 (`UD-IQ2_XXS` vs `UD-Q4_K_M`) shares **`0/232`** (`rel_L2 = 0.0036–0.0045`, `cos ≈ 0.99999`), indicating per-quant co-adaptation (which also explains why `UD-IQ2_XXS` posts unusually low PPL `7.889` while losing `-1.47pp` to `UD-Q4_K_M` on `1,885Q lm-eval`, `p=0.033`). `submoe-splice-gguf` now runs `check_weight_compatibility()` automatically and refuses incompatible pairs unless `--allow-incompatible` is passed.
+
+### E. `Exp 34–35b`: Honest End-to-End `llama.cpp` Dual-Skip Prototypes (`patches/`)
+
+Research patches are saved under `patches/` for transparency (not yet recommended over stock `SubMoE-T2` / `SUBMOE_SKIP_TAU`):
+- **CPU Online-Repack `Col-Q4_0` (`Exp 34b`, `results/qwen4_exp34b_online_repack_colq4_nillapat.jsonl`, Ryzen 9 9950X):** Exact dual-skip worked and sped up over dense `Col-Q4_0` (`SubMoE_T2`: `40.38 → 41.11 → 42.17 tok/s`, **`+4.4%`**; `Q4_K_S`: `36.29 → 36.78 → 37.41 tok/s`, **`+3.1%`**), **but lost E2E to stock `CPU_REPACK`** (`SubMoE_T2` `44.87–45.26`, `Q4_K_S` `40.86–40.93`, `-6.9% to -8.6%`) due to `4.5 bpw` expansion + AXPY overhead at `22–33%` sparsity.
+- **CUDA In-VRAM `Col-Q4_0` / `Col-NF3` (`Exp 35b`, `results/qwen4_exp35_cuda_dualskip_rtx2080ti.jsonl`, `4× RTX 2080 Ti` 44 GB SM 7.5):** Fixed `Col-NF3` warp-shuffle divergence (PPL `8.44 → 6.3552`, `29.1 → 71.56 tok/s`). Dual-skip (`17.3–22.2%` actual skip) speeds up column-major `W_down` by **`+4.4%–6.1%`** (`SubMoE_T2`: `Col-Q4_0` `70.60 → 74.26`, `Col-NF3` `68.57 → 71.56`; `Q4_K_S`: `Col-Q4_0` `65.30 → 68.67`, `Col-NF3` `62.50 → 66.31`; PPL `6.2315` stock vs `6.2519` `colq4_ds10` / `6.4074` `colnf3_ds10`), but still trails stock row-major `SubMoE_T2` (`75.78 tok/s`) at `B=1` and the prototype currently retains the original `W_down` buffer (`+4.48–5.76 GB` VRAM).
 
 ---
 

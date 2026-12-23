@@ -1,0 +1,9 @@
+{"model": "UD_IQ2_XXS", "probe": "all experts on CPU", "threads": 8, "vram_mib": 2930, "tok_s": 45.26}
+{"model": "UD_IQ2_XXS", "probe": "all experts on CPU", "threads": 16, "vram_mib": 2930, "tok_s": 47.79}
+{"model": "Unsloth_T2", "probe": "all experts on CPU", "threads": 8, "vram_mib": 3709, "tok_s": 41.19}
+{"model": "Unsloth_T2", "probe": "all experts on CPU", "threads": 16, "vram_mib": 3709, "tok_s": 43.21}
+{"model": "UD_Q4_K_M", "probe": "all experts on CPU", "threads": 8, "vram_mib": 3887, "tok_s": 34.99}
+{"model": "UD_Q4_K_M", "probe": "all experts on CPU", "threads": 16, "vram_mib": 3887, "tok_s": 36.39}
+{"model": "UD_IQ2_XXS", "tier_mib": 16200, "expert_layers_on_gpu": 40, "threads": 16, "code_tok_s": [131.6, 141.05, 141.99], "thai_tok_s": [141.16, 142.07, 142.15], "long_prompt_tokens": 122880, "prefill_tok_s": 3037.7, "prefill_s": 40.5, "long_decode_tok_s": 118.55, "vram_mib": 12099}
+{"model": "Unsloth_T2", "tier_mib": 16200, "expert_layers_on_gpu": 40, "threads": 16, "code_tok_s": [116.02, 121.01, 121.3], "thai_tok_s": [119.61, 121.18, 121.28], "long_prompt_tokens": 122880, "prefill_tok_s": 3006.6, "prefill_s": 40.9, "long_decode_tok_s": 103.85, "vram_mib": 14780}
+{"model": "UD_Q4_K_M", "tier_mib": 16200, "expert_layers_on_gpu": 24, "threads": 16, "code_tok_s": [53.26, 53.69, 53.57], "thai_tok_s": [53.25, 53.67, 53.35], "long_prompt_tokens": 122880, "prefill_tok_s": 651.7, "prefill_s": 188.6, "long_decode_tok_s": 45.28, "vram_mib": 15828}

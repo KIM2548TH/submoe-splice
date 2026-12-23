@@ -22,8 +22,8 @@ pipeline_tag: text-generation
 > **⚡ Two Ways to Run SubMoE-Splice (Important!):**
 > | Mode | Where to Get It | Key Highlights |
 > | :--- | :--- | :--- |
-> | **Option 1 — Drop-In Today (`v2.6 SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `15.12 GB` (`-27.7%` vs `Q4_K_S`) · **16 GB RX 9070 XT @ 123K: `138.0 tok/s` (`2.10×` vs Q4) / `3,038 tok/s` prefill (`3.59×`) / `+10.5%` vs `Q3_K_XXS`** · **16 GB T4: `53.2 tok/s` (`+29.7%`)** · **4 GB NVIDIA CUDA @ 128K: `35.5 tok/s` w/ MTP `n_max=1` + skip** |
-> | **Option 2 — Full Dual-Skip Engine (`v3.2 NF3-ALS` & `v4.0 Hot-ColQ4/Cold-NF2`)** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(CUDA kernel + `libggml-cpu.so` skip patch)* | **`v4.0` fits 16 GB T4 100% VRAM (`14.4 / 15.36 GiB`)**, **`1.44×–1.71×` CPU Integer AXPY AVX2 vs Q4**, **`100%` (18/18) 124K bilingual NIAH** · **`v3.2` beats `Q4_K_S` & `IQ2_S` from `B=1` (`1.26×`) to `B=32` (`1.63×`)** |
+> | **Option 1 — Drop-In Today (`v2.6 SubMoE-T2.gguf`)** | **This Hugging Face repo** *(zero custom code, stock `llama.cpp` / Ollama / LM Studio)* | `15.12 GB` shard-1 (`-27.7%` vs `Q4_K_S`) · **`26.64 GB` total w/ `IQ4_NL` shard-2 for 32 GB RAM laptops (`Exp 38`, `-10.24 GB` RAM!)** · **16 GB RX 9070 XT @ 123K: `138.0 tok/s` (`2.10×` vs Q4) / `3,038 tok/s` prefill (`3.59×`) / `+10.5%` vs `Q3_K_XXS`** · **16 GB T4: `53.2 tok/s` (`+29.7%`)** · **4 GB NVIDIA CUDA @ 128K: `35.5 tok/s` w/ MTP `n_max=1` + skip** |
+> | **Option 2 — Full Dual-Skip Engine (`v3.2 NF3-ALS` & `v4.0 Hot-ColQ4/Cold-NF2`)** | **[GitHub: `KIM2548TH/submoe-splice`](https://github.com/KIM2548TH/submoe-splice)** *(CUDA kernel + `libggml-cpu.so` skip patch + weight-compatibility guard)* | **`v4.0` fits 16 GB T4 100% VRAM (`14.4 / 15.36 GiB`)**, **`1.44×–1.71×` CPU Integer AXPY AVX2 vs Q4**, **`100%` (18/18) 124K bilingual NIAH** · **`v3.2` beats `Q4_K_S` & `IQ2_S` from `B=1` (`1.26×`) to `B=32` (`1.63×`)** |
 
 **Zero-training, zero-requantize bit-exact GGUF whole-tensor splice** built with [**SubMoE-Splice**](https://github.com/KIM2548TH/submoe-splice) ([Paper PDF](https://github.com/KIM2548TH/submoe-splice/releases/tag/v3.3-arxiv-ready)) from two official [ISTA-DASLab GSQ-RCO GGUFs](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF):
 - **Base (55/80 MoE Gate/Up + all `W_down`):** `Qwen4-35B-A3B-GSQ-RCO-IQ2_S` (`2.50 bpw`)
@@ -67,6 +67,20 @@ pipeline_tag: text-generation
 
 *(Even with `--spec-draft-p-min 0.90`, `n_max=3` only reaches `34.3 / 29.1 tok/s` on CPU-offloaded MoE — `n_max=1` remains the undisputed sweet spot on 4–8 GB GPUs!)*
 
+### 3. 32 GB RAM Laptop Option (`26.64 GB` Total via `IQ4_NL` n-gram Shard 2, `Exp 38`) & Independent RTX 5060 Reproduction (`PR #2`)
+
+Independent reproduction on an **RTX 5060 Laptop 8 GB / 32 GB RAM** ([GitHub PR #2](https://github.com/KIM2548TH/submoe-splice/pull/2)) confirmed `SubMoE-T2` achieves **`30.2 tok/s`** (`+24%` vs `Q4_K_S` `24.4 tok/s`) on stock `llama.cpp`, while highlighting that pairing shard-1 (`15.12 GB`) with the `Q8_0` n-gram shard-2 (`21.76 GB`) totals **`36.88 GB`** — exceeding 32 GB host RAM and triggering paging.
+
+Because Unsloth's `11.52 GB` `IQ4_NL` shard-2 contains the **exact same `per_layer_token_embd.weight` table** (`(128, 160003584)`, verified `cosine = 0.997110`, `norm_ratio = 1.0008`), pairing it with **GSQ-RCO `SubMoE-T2`** shrinks total footprint by **`-10.24 GB`** (`36.88 GB → 26.64 GB`) with **virtually zero quality or speed loss** (`Exp 38`, `2× RX 9070 XT`, exact Exp 32 harness):
+
+| Configuration (Shard 1 + Shard 2) | Total Size | EN / Py / Thai 57K PPL ↓ | 1,885Q `lm-eval` Macro (Micro) | 16 GB Code / Thai (tok/s) | 123K Prefill / Decode |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **`SubMoE-T2` + `IQ4_NL` shard-2 (`Exp 38`)** | **`26.64 GB`** | `8.615 / 2.164 / 17.763` | **`74.39%` (`72.79%`)** *(vs `Q8_0`: `+0.11pp, p=0.822`)* | `137.59 / 137.77` | **`3,051.2` (`40.3 s`) / `116.31`** |
+| `SubMoE-T2` + `Q8_0` shard-2 *(this repo default)* | `36.88 GB` | `8.596 / 2.166 / 17.716` | `74.28%` (`72.73%`) | `137.91 / 137.96` | `3,038.2` (`40.4 s`) / `116.18` |
+| `GSQ-RCO Q4_K_S` + `Q8_0` shard-2 | `42.68 GB` | `8.421 / 2.159 / 17.427` | `75.09%` (`73.21%`) *(vs `T2+IQ4_NL`: `-0.69pp, p=0.306`)* | `65.59 / 65.57` | `846.7` (`145.1 s`) / `55.69` |
+
+*(Note on `UD-*` splicing: Do **not** zero-requant splice Unsloth Dynamic v3.1 `UD-*` pairs like `UD-IQ2_XXS` + `UD-Q4_K_M` — their shared `Q8_0` weights are co-adapted per quant [`0/232` byte-identical vs `280/280` on GSQ-RCO], and `submoe-splice-gguf` now includes an automatic weight-compatibility guard.)*
+
 ---
 
 ## Quickstart Commands (`llama.cpp`)
@@ -102,7 +116,7 @@ llama-server \
   -ctk q4_0 -ctv q4_0 -ctkd q4_0 -ctvd q4_0 \
   --spec-type draft-mtp --spec-draft-n-max 1 -c 131072 --port 8080
 ```
-*(Requires >=24–32 GB host RAM to avoid SSD swap; uses `3,230–3,444 MiB` VRAM total on CUDA.)*
+*(Uses `3,230–3,444 MiB` VRAM total on CUDA. For **32 GB RAM** machines to avoid paging, download `Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf` (`15.12 GB`) and pair it with Unsloth's `11.52 GB` `IQ4_NL` shard-2 `per_layer_token_embd` renamed/symlinked as `Qwen4-35B-A3B-SubMoE-T2-00002-of-00002.gguf` → **`26.64 GB` total**, verified lossless in Exp 38: `74.39%` vs `74.28%`, `p=0.822`!)*
 
 ### 4. 24 GB GPU (RTX 3090 / 4090 / L4) — Full 128K in VRAM
 ```bash

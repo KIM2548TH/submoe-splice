@@ -1,0 +1,173 @@
+{
+  "experiment": "Exp 38: GSQ-RCO SubMoE-T2 (15.12 GB) + Unsloth IQ4_NL ngram shard 2 (11.52 GB) = 26.64 GB total",
+  "shard2_cosine_vs_q8_0": 0.99711,
+  "shard2_norm_ratio_vs_q8_0": 1.0008,
+  "total_size_gb": 26.643,
+  "ram_saved_gb_vs_q8_0": 10.24,
+  "ppl_57k": {
+    "base": {
+      "en": 8.6154,
+      "py": 2.1643,
+      "th": 17.7627,
+      "skip_pct": 0.0
+    },
+    "skip22": {
+      "en": 8.6122,
+      "py": 2.1694,
+      "th": 17.6687,
+      "skip_pct": 21.92
+    }
+  },
+  "lm_eval_1885q": {
+    "T2_IQ4NL_base": {
+      "arc_challenge": 60.0,
+      "winogrande": 74.2,
+      "hellaswag": 71.33,
+      "boolq": 84.33,
+      "mmlu": 82.11,
+      "macro": 74.39,
+      "micro": 72.79
+    },
+    "T2_Q8_0_base": {
+      "arc_challenge": 60.6,
+      "winogrande": 74.0,
+      "hellaswag": 71.33,
+      "boolq": 82.67,
+      "mmlu": 82.81,
+      "macro": 74.28,
+      "micro": 72.73
+    },
+    "Q4_K_S_base": {
+      "arc_challenge": 60.0,
+      "winogrande": 73.2,
+      "hellaswag": 73.33,
+      "boolq": 84.0,
+      "mmlu": 84.91,
+      "macro": 75.09,
+      "micro": 73.21
+    },
+    "IQ2_S_base": {
+      "arc_challenge": 60.0,
+      "winogrande": 72.6,
+      "hellaswag": 71.0,
+      "boolq": 85.67,
+      "mmlu": 81.4,
+      "macro": 74.13,
+      "micro": 72.41
+    },
+    "K_base": {
+      "arc_challenge": 58.8,
+      "winogrande": 73.0,
+      "hellaswag": 71.67,
+      "boolq": 86.67,
+      "mmlu": 83.51,
+      "macro": 74.73,
+      "micro": 72.79
+    },
+    "UD_IQ2_XXS_base": {
+      "arc_challenge": 56.6,
+      "winogrande": 74.2,
+      "hellaswag": 70.67,
+      "boolq": 84.0,
+      "mmlu": 83.16,
+      "macro": 73.73,
+      "micro": 71.88
+    },
+    "UD_Q4_K_M_base": {
+      "arc_challenge": 59.6,
+      "winogrande": 72.8,
+      "hellaswag": 74.33,
+      "boolq": 84.33,
+      "mmlu": 84.91,
+      "macro": 75.19,
+      "micro": 73.21
+    }
+  },
+  "paired_bootstrap_T2_IQ4NL_vs": {
+    "T2_Q8_0_base": {
+      "diff_pp": 0.11,
+      "ci95": [
+        -0.82,
+        1.05
+      ],
+      "p": 0.822
+    },
+    "Q4_K_S_base": {
+      "diff_pp": -0.69,
+      "ci95": [
+        -2.05,
+        0.63
+      ],
+      "p": 0.306
+    },
+    "IQ2_S_base": {
+      "diff_pp": 0.26,
+      "ci95": [
+        -0.9,
+        1.35
+      ],
+      "p": 0.656
+    },
+    "K_base": {
+      "diff_pp": -0.33,
+      "ci95": [
+        -1.74,
+        1.08
+      ],
+      "p": 0.623
+    },
+    "UD_IQ2_XXS_base": {
+      "diff_pp": 0.67,
+      "ci95": [
+        -0.79,
+        2.14
+      ],
+      "p": 0.411
+    },
+    "UD_Q4_K_M_base": {
+      "diff_pp": -0.8,
+      "ci95": [
+        -2.14,
+        0.51
+      ],
+      "p": 0.231
+    }
+  },
+  "e2e_16gb_123k": [
+    {
+      "model": "T2_IQ4NL",
+      "probe": "all experts on CPU",
+      "threads": 8,
+      "vram_mib": 2971,
+      "tok_s": 42.37
+    },
+    {
+      "model": "T2_IQ4NL",
+      "probe": "all experts on CPU",
+      "threads": 16,
+      "vram_mib": 2971,
+      "tok_s": 45.36
+    },
+    {
+      "model": "T2_IQ4NL",
+      "tier_mib": 16200,
+      "expert_layers_on_gpu": 40,
+      "threads": 16,
+      "code_tok_s": [
+        128.47,
+        137.59,
+        138.0
+      ],
+      "thai_tok_s": [
+        136.74,
+        137.77,
+        137.91
+      ],
+      "long_prompt_tokens": 122880,
+      "prefill_tok_s": 3051.2,
+      "prefill_s": 40.3,
+      "long_decode_tok_s": 116.31,
+      "vram_mib": 14497
+    }
+  ]
+}

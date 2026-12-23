@@ -45,6 +45,7 @@ def _write_synthetic_moe_gguf(
     w_down: np.ndarray,
     gate_up_type: str = "q8_0",
     down_type: str = "q8_0",
+    extra_tensors: list | None = None,
 ) -> None:
     """
     Writes a valid GGUF v3 file with 3D MoE tensors:
@@ -70,6 +71,9 @@ def _write_synthetic_moe_gguf(
         ("blk.0.ffn_up_exps.weight", (d_model, d_ff, E), type_ids[gate_up_type], encode(w_up, gate_up_type)),
         ("blk.0.ffn_down_exps.weight", (d_ff, d_model, E), type_ids[down_type], encode(w_down, down_type)),
     ]
+    if extra_tensors:
+        for name, dims, tname, arr in extra_tensors:
+            specs.append((name, dims, type_ids[tname], encode(arr, tname)))
     align = 32
     with open(path, "wb") as f:
         # GGUF v3 header: magic, version=3, n_tensors=3, n_kv=1 (general.alignment)
@@ -429,6 +433,76 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertIn("SUBMOE_SKIP_TAU=0.10", out)
         self.assertIn("CUDA", out)
         self.assertIn("--spec-draft-n-max 1", out)
+
+    def test_weight_compatibility_guard_passes_compatible_pair(self):
+        rng = np.random.default_rng(77)
+        E, d_ff, d_model = 4, 64, 128
+        w_gate = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_up = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_down = (rng.standard_normal((E, d_model, d_ff)) * 0.05).astype(np.float32)
+        norm_f32 = rng.standard_normal(d_model).astype(np.float32)
+        shared_q8 = (rng.standard_normal((4, d_model)) * 0.1).astype(np.float32)
+        extras = [
+            ("blk.0.attn_norm.weight", (d_model,), "f32", norm_f32),
+            ("blk.0.hc_attn_down_inject.weight", (d_model, 4), "q8_0", shared_q8),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpd:
+            hot_gguf = os.path.join(tmpd, "hot.gguf")
+            cold_gguf = os.path.join(tmpd, "cold.gguf")
+            out_gguf = os.path.join(tmpd, "out.gguf")
+            _write_synthetic_moe_gguf(hot_gguf, w_gate, w_up, w_down, "f16", "f16", extra_tensors=extras)
+            _write_synthetic_moe_gguf(cold_gguf, w_gate, w_up, w_down, "q8_0", "q8_0", extra_tensors=extras)
+
+            splicer = ZeroRequantTensorSplicer(hot_gguf=hot_gguf, cold_gguf=cold_gguf)
+            compat = splicer.check_weight_compatibility()
+            self.assertTrue(compat["compatible"])
+            self.assertEqual(compat["f32_identical"], 1)
+            self.assertEqual(compat["q8_identical"], 1)
+            self.assertEqual(compat["q8_match_ratio"], 1.0)
+            res = splicer.splice_to_gguf(out_gguf, ["blk.0.ffn_up_exps.weight"])
+            self.assertEqual(res["actual_file_bytes"], os.path.getsize(out_gguf))
+
+    def test_weight_compatibility_guard_blocks_coadapted_q8_mismatch(self):
+        rng = np.random.default_rng(88)
+        E, d_ff, d_model = 4, 64, 128
+        w_gate = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_up = (rng.standard_normal((E, d_ff, d_model)) * 0.05).astype(np.float32)
+        w_down = (rng.standard_normal((E, d_model, d_ff)) * 0.05).astype(np.float32)
+        norm_f32 = rng.standard_normal(d_model).astype(np.float32)
+        shared_q8_cold = (rng.standard_normal((4, d_model)) * 0.1).astype(np.float32)
+        # Simulate Unsloth UD-* per-quant co-adaptation (~0.5% relative perturbation on Q8_0)
+        shared_q8_hot = shared_q8_cold * 1.005
+        extras_cold = [
+            ("blk.0.attn_norm.weight", (d_model,), "f32", norm_f32),
+            ("blk.0.hc_attn_down_inject.weight", (d_model, 4), "q8_0", shared_q8_cold),
+        ]
+        extras_hot = [
+            ("blk.0.attn_norm.weight", (d_model,), "f32", norm_f32),
+            ("blk.0.hc_attn_down_inject.weight", (d_model, 4), "q8_0", shared_q8_hot),
+        ]
+
+        with tempfile.TemporaryDirectory() as tmpd:
+            hot_gguf = os.path.join(tmpd, "hot_ud.gguf")
+            cold_gguf = os.path.join(tmpd, "cold_ud.gguf")
+            out_gguf = os.path.join(tmpd, "out_ud.gguf")
+            _write_synthetic_moe_gguf(hot_gguf, w_gate, w_up, w_down, "f16", "f16", extra_tensors=extras_hot)
+            _write_synthetic_moe_gguf(cold_gguf, w_gate, w_up, w_down, "q8_0", "q8_0", extra_tensors=extras_cold)
+
+            splicer = ZeroRequantTensorSplicer(hot_gguf=hot_gguf, cold_gguf=cold_gguf)
+            compat = splicer.check_weight_compatibility()
+            self.assertFalse(compat["compatible"])
+            self.assertEqual(compat["f32_identical"], 1)
+            self.assertEqual(compat["q8_checked"], 1)
+            self.assertEqual(compat["q8_identical"], 0)
+            self.assertIn("allow-incompatible", compat["warning"])
+
+            with self.assertRaises(ValueError):
+                splicer.splice_to_gguf(out_gguf, ["blk.0.ffn_up_exps.weight"])
+            self.assertFalse(os.path.exists(out_gguf))
+
+            res = splicer.splice_to_gguf(out_gguf, ["blk.0.ffn_up_exps.weight"], allow_incompatible=True)
+            self.assertEqual(res["actual_file_bytes"], os.path.getsize(out_gguf))
 
 
 if __name__ == "__main__":

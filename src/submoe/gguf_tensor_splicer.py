@@ -33,6 +33,8 @@ import struct
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
+import numpy as np
+
 from .gguf_splicer import GGML_TYPES, GGUFReader, TensorInfo
 
 CHUNK_BYTES = 8 * 1024 * 1024  # 8 MiB streaming copy buffer
@@ -195,6 +197,107 @@ class ZeroRequantTensorSplicer:
         self.hot = parse_gguf_header_raw(hot_gguf)
         self.cold = parse_gguf_header_raw(cold_gguf)
 
+    def check_weight_compatibility(
+        self,
+        sample_q8_tensors: int = 16,
+        sample_f32_tensors: int = 16,
+        min_q8_match_ratio: float = 0.5,
+        max_f32_abs_diff: float = 1e-4,
+    ) -> Dict[str, object]:
+        """
+        Checks whether `cold_gguf` and `hot_gguf` share byte-compatible common weights
+        (F32 norms/biases and Q8_0 shared layers) before zero-requant splicing.
+        Independently co-adapted per-quant releases (e.g., Unsloth Dynamic v3.1 `UD-*`
+        where 0/232 Q8_0 tensors match, vs 280/280 on GSQ-RCO) degrade quality when spliced.
+        """
+        def _even_sample(items: List[str], limit: int) -> List[str]:
+            if limit <= 0 or len(items) <= limit:
+                return items
+            step = (len(items) - 1) / float(limit - 1) if limit > 1 else 0.0
+            idxs = sorted({round(i * step) for i in range(limit)})
+            return [items[i] for i in idxs]
+
+        common_f32: List[str] = []
+        common_q8: List[str] = []
+        for name in self.cold.tensor_order:
+            if name not in self.hot.tensors:
+                continue
+            ci = self.cold.tensors[name]
+            hi = self.hot.tensors[name]
+            if ci.dims_ggml != hi.dims_ggml or ci.nbytes != hi.nbytes or ci.ttype != hi.ttype:
+                continue
+            if ci.ttype == 0:
+                common_f32.append(name)
+            elif ci.ttype == 8:
+                common_q8.append(name)
+
+        f32_sample = _even_sample(common_f32, sample_f32_tensors)
+        q8_sample = _even_sample(common_q8, sample_q8_tensors)
+
+        f32_identical = 0
+        f32_diverged = 0
+        f32_max_abs_diff = 0.0
+        q8_identical = 0
+
+        with open(self.cold_path, "rb") as f_cold, open(self.hot_path, "rb") as f_hot:
+            for name in f32_sample:
+                ci = self.cold.tensors[name]
+                hi = self.hot.tensors[name]
+                f_cold.seek(ci.abs_offset)
+                bc = f_cold.read(ci.nbytes)
+                f_hot.seek(hi.abs_offset)
+                bh = f_hot.read(hi.nbytes)
+                if bc == bh:
+                    f32_identical += 1
+                else:
+                    ac = np.frombuffer(bc, dtype=np.float32)
+                    ah = np.frombuffer(bh, dtype=np.float32)
+                    md = float(np.max(np.abs(ac - ah))) if ac.size else 0.0
+                    if md > f32_max_abs_diff:
+                        f32_max_abs_diff = md
+                    if md > max_f32_abs_diff:
+                        f32_diverged += 1
+
+            for name in q8_sample:
+                ci = self.cold.tensors[name]
+                hi = self.hot.tensors[name]
+                f_cold.seek(ci.abs_offset)
+                bc = f_cold.read(ci.nbytes)
+                f_hot.seek(hi.abs_offset)
+                bh = f_hot.read(hi.nbytes)
+                if bc == bh:
+                    q8_identical += 1
+
+        f32_checked = len(f32_sample)
+        q8_checked = len(q8_sample)
+        q8_match_ratio = round(q8_identical / q8_checked, 4) if q8_checked > 0 else None
+        compatible = (f32_diverged == 0) and (
+            q8_checked == 0 or (q8_identical / q8_checked) >= min_q8_match_ratio
+        )
+
+        result: Dict[str, object] = {
+            "compatible": compatible,
+            "f32_checked": f32_checked,
+            "f32_identical": f32_identical,
+            "f32_diverged": f32_diverged,
+            "f32_max_abs_diff": round(f32_max_abs_diff, 8),
+            "q8_checked": q8_checked,
+            "q8_identical": q8_identical,
+            "q8_match_ratio": q8_match_ratio,
+        }
+        if not compatible:
+            result["warning"] = (
+                f"Incompatible shared weights between '{os.path.basename(self.cold_path)}' and "
+                f"'{os.path.basename(self.hot_path)}' "
+                f"(Q8_0 identical: {q8_identical}/{q8_checked}, "
+                f"F32 diverged >{max_f32_abs_diff}: {f32_diverged}/{f32_checked}, "
+                f"max_f32_diff={f32_max_abs_diff:.6g}). "
+                "Independently co-adapted per-quant weights (such as Unsloth Dynamic v3.1 UD-* "
+                "where 0/232 Q8_0 tensors match, vs 280/280 on GSQ-RCO) will degrade quality under "
+                "zero-requant splicing. Pass --allow-incompatible (allow_incompatible=True) to override."
+            )
+        return result
+
     def resolve_upgrade_set(
         self,
         tensor_names: Optional[Sequence[str]] = None,
@@ -286,15 +389,24 @@ class ZeroRequantTensorSplicer:
             "estimated_file_gb": round((hdr_aligned + total_data_bytes) / 1e9, 3),
             "moe_bytes_gb": round(moe_bytes / 1e9, 3),
             "moe_stored_bpw": round(moe_bytes * 8.0 / moe_params, 3) if moe_params > 0 else 0.0,
+            "compatibility": self.check_weight_compatibility(),
             "upgraded_preview": upgraded_summary[:10],
         }
 
-    def splice_to_gguf(self, out_path: str, upgrade_tensors: Sequence[str]) -> Dict[str, object]:
+    def splice_to_gguf(
+        self,
+        out_path: str,
+        upgrade_tensors: Sequence[str],
+        allow_incompatible: bool = False,
+    ) -> Dict[str, object]:
         """
         Writes a complete, alignment-compliant standard GGUF v2/v3 file to `out_path`
         using streaming 8 MiB chunk copies (bit-for-bit raw tensor preservation).
         """
-        # Validate every requested tensor before opening output file
+        # Validate compatibility and every requested tensor before opening output file
+        compat = self.check_weight_compatibility()
+        if not compat["compatible"] and not allow_incompatible:
+            raise ValueError(str(compat["warning"]))
         valid_list = self.resolve_upgrade_set(tensor_names=upgrade_tensors)
         up_set = set(valid_list)
         align = self.cold.alignment
@@ -370,6 +482,11 @@ def main() -> None:
     parser.add_argument("--tensor-list", default=None, help="Path to JSON or newline-delimited list of tensor names")
     parser.add_argument("--pattern", action="append", default=None, help="Glob pattern(s), e.g. 'blk.0.ffn_*_exps.weight'")
     parser.add_argument("--dry-run", action="store_true", help="Print exact spliced GGUF plan without writing")
+    parser.add_argument(
+        "--allow-incompatible",
+        action="store_true",
+        help="Override the shared-weight compatibility guard (not recommended for co-adapted UD-* builds)",
+    )
     args = parser.parse_args()
 
     splicer = ZeroRequantTensorSplicer(hot_gguf=args.hot_gguf, cold_gguf=args.cold_gguf)
@@ -388,7 +505,11 @@ def main() -> None:
     if not args.out_gguf:
         raise ValueError("--out-gguf is required when not using --dry-run")
 
-    result = splicer.splice_to_gguf(args.out_gguf, upgrade_list)
+    result = splicer.splice_to_gguf(
+        args.out_gguf,
+        upgrade_list,
+        allow_incompatible=args.allow_incompatible,
+    )
     # Sanity-check output with GGUFReader
     verify = GGUFReader(args.out_gguf)
     assert len(verify.tensors) == len(splicer.cold.tensors)

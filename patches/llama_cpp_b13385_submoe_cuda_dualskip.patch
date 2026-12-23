@@ -1,0 +1,852 @@
+diff --git a/ggml/src/ggml-cuda/mm.cu b/ggml/src/ggml-cuda/mm.cu
+index ab73945..03c7f05 100644
+--- a/ggml/src/ggml-cuda/mm.cu
++++ b/ggml/src/ggml-cuda/mm.cu
+@@ -1,6 +1,7 @@
+ #include "common-arch.cuh"
+ #include "common-context.cuh"
+ #include "mm.cuh"
++#include "submoe_cuda_wdown.cuh"
+ #include "convert.cuh"
+ #include "fp8.cuh"
+ #include "fusion.cuh"
+@@ -567,6 +568,10 @@ static bool ggml_cuda_mul_mat_id(ggml_backend_cuda_context & ctx, ggml_tensor *
+ 
+     GGML_TENSOR_BINARY_OP_LOCALS
+ 
++    if (submoe_cuda_try_wdown_col(ctx, src0, src1, ids, dst)) {
++        return false;
++    }
++
+     const int cc        = ggml_cuda_info().devices[ggml_cuda_get_device()].cc;
+     const int warp_size = ggml_cuda_info().devices[ggml_cuda_get_device()].warp_size;
+ 
+diff --git a/ggml/src/ggml-cuda/mm.cuh b/ggml/src/ggml-cuda/mm.cuh
+index e3f98d3..a7787df 100644
+--- a/ggml/src/ggml-cuda/mm.cuh
++++ b/ggml/src/ggml-cuda/mm.cuh
+@@ -29,6 +29,7 @@ struct ggml_cuda_mm_fusion_args_device {
+     void * shared_dst = nullptr; // of the type of dst
+     uint32_t shared_stride_col_dst = 0;
+     ggml_type x_bias_type = GGML_TYPE_F32;
++    float submoe_skip_tau = 0.0f;
+ };
+ 
+ void ggml_cuda_op_mul_mat(ggml_backend_cuda_context & ctx, ggml_tensor * dst);
+diff --git a/ggml/src/ggml-cuda/mmvq.cu b/ggml/src/ggml-cuda/mmvq.cu
+index e27db82..bf8e5aa 100644
+--- a/ggml/src/ggml-cuda/mmvq.cu
++++ b/ggml/src/ggml-cuda/mmvq.cu
+@@ -912,6 +912,117 @@ static __global__ void mul_mat_vec_q(
+     const block_q8_1 * y = ((const block_q8_1 *) vy) + sample_y*stride_sample_y + channel_y*stride_channel_y;
+     const int kbx_offset = sample_x*stride_sample_x + channel_x*stride_channel_x + row0*stride_row_x;
+ 
++    // SubMoE-Splice: Gate-First SwiGLU row skip for single-token MoE (ncols_dst == 1, fused gate+up)
++    if constexpr (has_fusion && ncols_dst == 1) {
++        if (!shared_expert && use_gate && !use_bias && !use_gate_bias &&
++                fusion.submoe_skip_tau > 0.0f && active_glu == GGML_GLU_OP_SWIGLU) {
++            for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
++                const int kby = kbx * (qk/QK8_1);
++                const int kqs = vdr * (tid % (qi/vdr));
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++                    tmp_gate[0][i] += vec_dot_q_cuda(
++                        vgate, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                }
++            }
++            __shared__ float s_submoe_gate_sh[nwarps-1 > 0 ? nwarps-1 : 1][rows_per_cuda_block][warp_size];
++            __shared__ float s_submoe_gate_act[rows_per_cuda_block];
++            if (threadIdx.y > 0) {
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++                    s_submoe_gate_sh[threadIdx.y-1][i][threadIdx.x] = tmp_gate[0][i];
++                }
++            }
++            __syncthreads();
++            if (threadIdx.y == 0) {
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++#pragma unroll
++                    for (int l = 0; l < nwarps-1; ++l) {
++                        tmp_gate[0][i] += s_submoe_gate_sh[l][i][threadIdx.x];
++                    }
++                    float gsum = warp_reduce_sum<warp_size, true>(tmp_gate[0][i]);
++                    if (threadIdx.x == 0) {
++                        if constexpr (type == GGML_TYPE_NVFP4) {
++                            if (use_gate_scale) gsum *= gate_scales;
++                        }
++                        s_submoe_gate_act[i] = ggml_cuda_op_silu_single(gsum);
++                    }
++                }
++            }
++            __syncthreads();
++
++            bool submoe_active[rows_per_cuda_block];
++            bool any_active = false;
++#pragma unroll
++            for (int i = 0; i < rows_per_cuda_block; ++i) {
++                const bool act = fabsf(s_submoe_gate_act[i]) >= fusion.submoe_skip_tau;
++                submoe_active[i] = act;
++                any_active = any_active || act;
++            }
++            if (!any_active) {
++                if (threadIdx.y == 0 && threadIdx.x < rows_per_cuda_block &&
++                        (rows_per_cuda_block == 1 || uint32_t(row0 + threadIdx.x) < stride_col_dst)) {
++                    const int64_t off_d = sample_dst*stride_sample_dst + channel_dst*stride_channel_dst + row0 + threadIdx.x;
++                    switch (type_dst) {
++                        case GGML_TYPE_F32:  ((float *) dst)[off_d] = 0.0f; break;
++                        case GGML_TYPE_BF16: ((nv_bfloat16 *) dst)[off_d] = ggml_cuda_cast<nv_bfloat16>(0.0f); break;
++                        default: __trap();
++                    }
++                }
++                return;
++            }
++            for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
++                const int kby = kbx * (qk/QK8_1);
++                const int kqs = vdr * (tid % (qi/vdr));
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++                    if (submoe_active[i]) {
++                        tmp[0][i] += vec_dot_q_cuda(
++                            vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                    }
++                }
++            }
++            __shared__ float s_submoe_up_sh[nwarps-1 > 0 ? nwarps-1 : 1][rows_per_cuda_block][warp_size];
++            if (threadIdx.y > 0) {
++#pragma unroll
++                for (int i = 0; i < rows_per_cuda_block; ++i) {
++                    if (submoe_active[i]) {
++                        s_submoe_up_sh[threadIdx.y-1][i][threadIdx.x] = tmp[0][i];
++                    }
++                }
++            }
++            __syncthreads();
++            if (threadIdx.y > 0) {
++                return;
++            }
++            const int64_t offset_dst_sm = sample_dst*stride_sample_dst + channel_dst*stride_channel_dst + row0;
++#pragma unroll
++            for (int i = 0; i < rows_per_cuda_block; ++i) {
++                float res = 0.0f;
++                if (submoe_active[i]) {
++#pragma unroll
++                    for (int l = 0; l < nwarps-1; ++l) {
++                        tmp[0][i] += s_submoe_up_sh[l][i][threadIdx.x];
++                    }
++                    float usum = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[0][i]) : warp_reduce_sum<warp_size>(tmp[0][i]);
++                    if constexpr (type == GGML_TYPE_NVFP4) {
++                        if (use_scale) usum *= x_scales;
++                    }
++                    res = usum * s_submoe_gate_act[i];
++                }
++                if (threadIdx.x == i && (rows_per_cuda_block == 1 || uint32_t(row0 + i) < stride_col_dst)) {
++                    switch (type_dst) {
++                        case GGML_TYPE_F32:  ((float *) dst)[offset_dst_sm + i] = res; break;
++                        case GGML_TYPE_BF16: ((nv_bfloat16 *) dst)[offset_dst_sm + i] = ggml_cuda_cast<nv_bfloat16>(res); break;
++                        default: __trap();
++                    }
++                }
++            }
++            return;
++        }
++    }
++
+     for (int kbx = tid / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
+         const int kby = kbx * (qk/QK8_1); // y block index that aligns with kbx
+ 
+@@ -1147,6 +1258,66 @@ static __global__ void mul_mat_vec_q_moe(
+     float tmp[c_rows_per_block] = {0.0f};
+     float tmp_gate[c_rows_per_block] = {0.0f};
+ 
++    // SubMoE-Splice: Gate-First SwiGLU row skip for multi-token MoE (1 warp per token, zero sync)
++    if constexpr (has_fusion) {
++        if (!shared_expert && use_gate && !x_bias && !gate_bias &&
++                fusion.submoe_skip_tau > 0.0f && active_glu == GGML_GLU_OP_SWIGLU) {
++            for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
++                const int kby = kbx * (qk/QK8_1);
++                const int kqs = vdr * (threadIdx.x % (qi/vdr));
++#pragma unroll
++                for (int i = 0; i < c_rows_per_block; ++i) {
++                    tmp_gate[i] += vec_dot_q_cuda(vgate, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                }
++            }
++            float silu_g[c_rows_per_block];
++            bool row_act[c_rows_per_block];
++            bool any_act = false;
++#pragma unroll
++            for (int i = 0; i < c_rows_per_block; ++i) {
++                float gv = warp_reduce_sum<warp_size, false>(tmp_gate[i]);
++                if constexpr (type == GGML_TYPE_NVFP4) {
++                    if (gate_scale) gv *= gate_scale[channel_x];
++                }
++                const float sg = ggml_cuda_op_silu_single(gv);
++                silu_g[i] = sg;
++                const bool act = fabsf(sg) >= fusion.submoe_skip_tau;
++                row_act[i] = act;
++                any_act = any_act || act;
++            }
++            if (any_act) {
++                for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
++                    const int kby = kbx * (qk/QK8_1);
++                    const int kqs = vdr * (threadIdx.x % (qi/vdr));
++#pragma unroll
++                    for (int i = 0; i < c_rows_per_block; ++i) {
++                        if (row_act[i]) {
++                            tmp[i] += vec_dot_q_cuda(vx, &y[kby], kbx_offset + i*stride_row_x + kbx, kqs);
++                        }
++                    }
++                }
++#pragma unroll
++                for (int i = 0; i < c_rows_per_block; ++i) {
++                    if (row_act[i]) {
++                        tmp[i] = i == 0 ? warp_reduce_sum<warp_size, true>(tmp[i]) : warp_reduce_sum<warp_size>(tmp[i]);
++                    }
++                }
++            }
++            if (threadIdx.x < c_rows_per_block && (c_rows_per_block == 1 || uint32_t(row0 + threadIdx.x) < nrows_x)) {
++                float result = 0.0f;
++                if (row_act[threadIdx.x]) {
++                    result = tmp[threadIdx.x];
++                    if constexpr (type == GGML_TYPE_NVFP4) {
++                        if (x_scale) result *= x_scale[channel_x];
++                    }
++                    result *= silu_g[threadIdx.x];
++                }
++                dst[channel_dst*stride_channel_dst + token_idx*stride_col_dst + row0 + threadIdx.x] = ggml_cuda_cast<dst_t>(result);
++            }
++            return;
++        }
++    }
++
+     for (int kbx = threadIdx.x / (qi/vdr); kbx < blocks_per_row_x; kbx += blocks_per_iter) {
+         const int kby = kbx * (qk/QK8_1);
+         const int kqs = vdr * (threadIdx.x % (qi/vdr));
+@@ -1662,6 +1833,16 @@ static void mul_mat_vec_q_switch_type(
+     }
+ }
+ 
++static inline float submoe_cuda_get_skip_tau() {
++    static float s_tau = -1.0f;
++    if (s_tau < 0.0f) {
++        const char * env = getenv("SUBMOE_SKIP_TAU");
++        s_tau = (env && env[0]) ? strtof(env, nullptr) : 0.0f;
++        if (s_tau < 0.0f) s_tau = 0.0f;
++    }
++    return s_tau;
++}
++
+ void ggml_cuda_mul_mat_vec_q(
+         ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, const ggml_tensor * ids, ggml_tensor * dst,
+         const ggml_cuda_mm_fusion_args_host * fusion) {
+@@ -1747,6 +1928,10 @@ void ggml_cuda_mul_mat_vec_q(
+         }
+         fusion_local.glu_op = fusion->glu_op;
+         fusion_local.glu_limit = fusion->glu_limit;
++        if (ids != nullptr && fusion->gate != nullptr && fusion->glu_op == GGML_GLU_OP_SWIGLU &&
++                fusion->x_bias == nullptr && fusion->gate_bias == nullptr) {
++            fusion_local.submoe_skip_tau = submoe_cuda_get_skip_tau();
++        }
+     }
+ 
+     // If src0 is a temporary compute buffer, clear any potential padding.
+diff --git a/ggml/src/ggml-cuda/submoe_cuda_wdown.cuh b/ggml/src/ggml-cuda/submoe_cuda_wdown.cuh
+new file mode 100644
+index 0000000..e6db80b
+--- /dev/null
++++ b/ggml/src/ggml-cuda/submoe_cuda_wdown.cuh
+@@ -0,0 +1,594 @@
++#pragma once
++
++#include "common-context.cuh"
++#include "convert.cuh"
++
++#include <atomic>
++#include <cmath>
++#include <cstdint>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <mutex>
++#include <unordered_map>
++#include <vector>
++
++// ---------------------------------------------------------------------------
++// SubMoE-Splice GPU CUDA Dual-Skip: In-VRAM Column-Major W_down
++//   Layout: [exp, m_blk, c] (all d_ff columns contiguous per output block)
++//   SUBMOE_CUDA_WDOWN=q4    -> Col-Q4_0 (Group-32, 4.50 bpw, zero-LUT)
++//   SUBMOE_CUDA_WDOWN=nf3   -> Col-NF3  (Group-32 inline half2, 3.50 bpw)
++//   SUBMOE_CUDA_WDOWN_MAX_TOK (default 32)
++//   SUBMOE_CUDA_STATS=1     -> print [SubMoE-CUDA-Col] skipped cols at exit
++// ---------------------------------------------------------------------------
++
++#define SUBMOE_CUDA_MAX_DFF     2048
++#define SUBMOE_CUDA_MAX_DEVICES 16
++
++__constant__ float c_submoe_cuda_nf3_lut[8] = {
++    -1.0f, -0.618489f, -0.351807f, -0.115723f,
++     0.115723f,  0.351807f,  0.618489f,  1.0f
++};
++
++__device__ __forceinline__ uint8_t submoe_nf3_quant_val(float x) {
++    // Midpoints between adjacent c_submoe_cuda_nf3_lut centroids
++    if (x < -0.8092445f) return 0;
++    if (x < -0.4851480f) return 1;
++    if (x < -0.2337650f) return 2;
++    if (x <  0.0f)       return 3;
++    if (x <  0.2337650f) return 4;
++    if (x <  0.4851480f) return 5;
++    if (x <  0.8092445f) return 6;
++    return 7;
++}
++
++union submoe_h2_u32 {
++    half2 h2;
++    uint32_t u32;
++};
++
++// Pack 1 expert [d_model, d_ff] row-major FP32 -> Col-Q4_0 with [m_blk, c] layout
++// Layout per (m_blk, col c): 32 bytes (q_lo | q_hi<<4) + half2(d_lo, d_hi)
++static __global__ void submoe_repack_colq4_expert_kernel(
++        const float * __restrict__ src_f32,
++        uint8_t * __restrict__ q_exp,
++        half2 * __restrict__ d_exp,
++        int d_ff, int nb64) {
++    const int c = blockIdx.x * blockDim.x + threadIdx.x;
++    const int m_blk = blockIdx.y;
++    if (c >= d_ff) return;
++
++    const int m0 = m_blk * 64;
++    float w_lo[32];
++    float w_hi[32];
++    float amax_lo = 0.0f;
++    float amax_hi = 0.0f;
++
++    for (int r = 0; r < 32; ++r) {
++        const float vlo = src_f32[(int64_t)(m0 + r) * d_ff + c];
++        const float vhi = src_f32[(int64_t)(m0 + 32 + r) * d_ff + c];
++        w_lo[r] = vlo;
++        w_hi[r] = vhi;
++        const float alo = fabsf(vlo);
++        const float ahi = fabsf(vhi);
++        if (alo > amax_lo) amax_lo = alo;
++        if (ahi > amax_hi) amax_hi = ahi;
++    }
++
++    const float d_lo = amax_lo * (1.0f / 7.0f);
++    const float d_hi = amax_hi * (1.0f / 7.0f);
++    const float inv_lo = d_lo > 0.0f ? (1.0f / d_lo) : 0.0f;
++    const float inv_hi = d_hi > 0.0f ? (1.0f / d_hi) : 0.0f;
++
++    const int64_t blk = (int64_t)m_blk * d_ff + c;
++    d_exp[blk] = __halves2half2(__float2half(d_lo), __float2half(d_hi));
++
++    uint8_t * dst_q = q_exp + blk * 32;
++    for (int r = 0; r < 32; ++r) {
++        int qlo = __float2int_rn(w_lo[r] * inv_lo) + 8;
++        int qhi = __float2int_rn(w_hi[r] * inv_hi) + 8;
++        if (qlo < 0) qlo = 0; else if (qlo > 15) qlo = 15;
++        if (qhi < 0) qhi = 0; else if (qhi > 15) qhi = 15;
++        dst_q[r] = (uint8_t)(qlo | (qhi << 4));
++    }
++    (void)nb64;
++}
++
++// Pack 1 expert [d_model, d_ff] row-major FP32 -> Col-NF3 (Group-32 inline half2 scale, 3.50 bpw)
++// Layout per (m_blk, col c): 7 x uint32_t (28 bytes)
++//   words[0..2]: rows 0..31  (3 bits each, 96 bits exact)
++//   words[3..5]: rows 32..63 (3 bits each, 96 bits exact)
++//   words[6]:    half2(amax_lo, amax_hi) bitcast to uint32_t
++static __global__ void submoe_repack_colnf3_expert_kernel(
++        const float * __restrict__ src_f32,
++        uint32_t * __restrict__ q_exp,
++        int d_ff, int nb64) {
++    const int c = blockIdx.x * blockDim.x + threadIdx.x;
++    const int m_blk = blockIdx.y;
++    if (c >= d_ff) return;
++
++    const int m0 = m_blk * 64;
++    float w_lo[32];
++    float w_hi[32];
++    float amax_lo = 0.0f;
++    float amax_hi = 0.0f;
++    for (int r = 0; r < 32; ++r) {
++        const float vlo = src_f32[(int64_t)(m0 + r) * d_ff + c];
++        const float vhi = src_f32[(int64_t)(m0 + 32 + r) * d_ff + c];
++        w_lo[r] = vlo;
++        w_hi[r] = vhi;
++        const float alo = fabsf(vlo);
++        const float ahi = fabsf(vhi);
++        if (alo > amax_lo) amax_lo = alo;
++        if (ahi > amax_hi) amax_hi = ahi;
++    }
++
++    const float inv_lo = amax_lo > 0.0f ? (1.0f / amax_lo) : 0.0f;
++    const float inv_hi = amax_hi > 0.0f ? (1.0f / amax_hi) : 0.0f;
++
++    uint32_t words[7] = {0, 0, 0, 0, 0, 0, 0};
++    for (int r = 0; r < 32; ++r) {
++        const uint32_t qlo = submoe_nf3_quant_val(w_lo[r] * inv_lo);
++        const uint32_t qhi = submoe_nf3_quant_val(w_hi[r] * inv_hi);
++        const int b0 = r * 3;
++        const int wi = b0 >> 5;
++        const int bo = b0 & 31;
++        words[wi]     |= (qlo << bo);
++        words[wi + 3] |= (qhi << bo);
++        if (bo > 29) {
++            words[wi + 1] |= (qlo >> (32 - bo));
++            words[wi + 4] |= (qhi >> (32 - bo));
++        }
++    }
++    submoe_h2_u32 su;
++    su.h2 = __halves2half2(__float2half(amax_lo), __float2half(amax_hi));
++    words[6] = su.u32;
++
++    const int64_t blk = (int64_t)m_blk * d_ff + c;
++    uint32_t * dst_q = q_exp + blk * 7;
++    #pragma unroll
++    for (int k = 0; k < 7; ++k) {
++        dst_q[k] = words[k];
++    }
++    (void)nb64;
++}
++
++// Zero-atomic, warp-coalesced Col-Q4_0 W_down Dual-Skip kernel ([exp, m_blk, c] layout)
++// grid = (d_model / 64, top_k, B), block = (32, 1, 1)
++static __global__ void submoe_wdown_colq4_kernel(
++        const uint8_t * __restrict__ q_all,
++        const half2 * __restrict__ d_all,
++        const float * __restrict__ src1,
++        const int32_t * __restrict__ ids,
++        float * __restrict__ dst,
++        int d_ff, int nb64, int top_k, int nch_y,
++        int64_t s1_k, int64_t s1_b,
++        int64_t ids_s0, int64_t ids_s1,
++        int64_t dst_k, int64_t dst_b,
++        unsigned long long * __restrict__ stats_buf) {
++    const int tid = threadIdx.x;
++    const int m_blk = blockIdx.x;
++    const int iex = blockIdx.y;
++    const int tok = blockIdx.z;
++
++    float * dst_vec = dst + (int64_t)iex * dst_k + (int64_t)tok * dst_b;
++    const int32_t exp_id = ids[(int64_t)iex * ids_s0 + (int64_t)tok * ids_s1];
++    if (exp_id < 0) {
++        dst_vec[m_blk * 64 + tid] = 0.0f;
++        dst_vec[m_blk * 64 + 32 + tid] = 0.0f;
++        return;
++    }
++
++    const int iex_y = (nch_y == top_k) ? iex : (iex % nch_y);
++    const float * z_vec = src1 + (int64_t)iex_y * s1_k + (int64_t)tok * s1_b;
++
++    __shared__ uint16_t s_col[SUBMOE_CUDA_MAX_DFF];
++    __shared__ float    s_val[SUBMOE_CUDA_MAX_DFF];
++
++    int nnz = 0;
++    const uint32_t lane_mask = (1u << tid) - 1u;
++    for (int c0 = 0; c0 < d_ff; c0 += 32) {
++        const int c = c0 + tid;
++        const float v = (c < d_ff) ? z_vec[c] : 0.0f;
++        const bool nz = (v != 0.0f);
++        const uint32_t bm = __ballot_sync(0xFFFFFFFFu, nz);
++        if (nz) {
++            const int pos = nnz + __popc(bm & lane_mask);
++            s_col[pos] = (uint16_t)c;
++            s_val[pos] = v;
++        }
++        nnz += __popc(bm);
++    }
++    __syncwarp();
++
++    if (stats_buf && m_blk == 0 && tid == 0) {
++        atomicAdd(&stats_buf[0], (unsigned long long)(d_ff - nnz));
++        atomicAdd(&stats_buf[1], (unsigned long long)d_ff);
++    }
++
++    const int64_t exp_blk_base = ((int64_t)exp_id * nb64 + m_blk) * d_ff;
++    const uint8_t * q_base = q_all + exp_blk_base * 32 + tid;
++    const half2 * d_base = d_all + exp_blk_base;
++    float acc_lo = 0.0f;
++    float acc_hi = 0.0f;
++
++    #pragma unroll 4
++    for (int k = 0; k < nnz; ++k) {
++        const int c = (int)s_col[k];
++        const float zv = s_val[k];
++        const float2 dsf = __half22float2(d_base[c]);
++        const uint8_t b = q_base[(int64_t)c * 32];
++        const float wlo = (float)((int)(b & 0x0Fu) - 8) * dsf.x;
++        const float whi = (float)((int)(b >> 4) - 8) * dsf.y;
++        acc_lo = fmaf(zv, wlo, acc_lo);
++        acc_hi = fmaf(zv, whi, acc_hi);
++    }
++
++    dst_vec[m_blk * 64 + tid]      = acc_lo;
++    dst_vec[m_blk * 64 + 32 + tid] = acc_hi;
++}
++
++// Zero-atomic, warp-coalesced Col-NF3 W_down Dual-Skip kernel
++//   Layout: [exp, m_blk, c], 7 x uint32_t (28 bytes) inline with half2 scales
++//   ALL 32 lanes execute ALL 7 __shfl_sync instructions unconditionally (zero UB!)
++//   grid = (d_model / 64, top_k, B), block = (32, 1, 1)
++static __global__ void submoe_wdown_colnf3_kernel(
++        const uint32_t * __restrict__ q_all,
++        const float * __restrict__ src1,
++        const int32_t * __restrict__ ids,
++        float * __restrict__ dst,
++        int d_ff, int nb64, int top_k, int nch_y,
++        int64_t s1_k, int64_t s1_b,
++        int64_t ids_s0, int64_t ids_s1,
++        int64_t dst_k, int64_t dst_b,
++        unsigned long long * __restrict__ stats_buf) {
++    const int tid = threadIdx.x;
++    const int m_blk = blockIdx.x;
++    const int iex = blockIdx.y;
++    const int tok = blockIdx.z;
++
++    float * dst_vec = dst + (int64_t)iex * dst_k + (int64_t)tok * dst_b;
++    const int32_t exp_id = ids[(int64_t)iex * ids_s0 + (int64_t)tok * ids_s1];
++    if (exp_id < 0) {
++        dst_vec[m_blk * 64 + tid] = 0.0f;
++        dst_vec[m_blk * 64 + 32 + tid] = 0.0f;
++        return;
++    }
++
++    const int iex_y = (nch_y == top_k) ? iex : (iex % nch_y);
++    const float * z_vec = src1 + (int64_t)iex_y * s1_k + (int64_t)tok * s1_b;
++
++    __shared__ uint16_t s_col[SUBMOE_CUDA_MAX_DFF];
++    __shared__ float    s_val[SUBMOE_CUDA_MAX_DFF];
++
++    int nnz = 0;
++    const uint32_t lane_mask = (1u << tid) - 1u;
++    for (int c0 = 0; c0 < d_ff; c0 += 32) {
++        const int c = c0 + tid;
++        const float v = (c < d_ff) ? z_vec[c] : 0.0f;
++        const bool nz = (v != 0.0f);
++        const uint32_t bm = __ballot_sync(0xFFFFFFFFu, nz);
++        if (nz) {
++            const int pos = nnz + __popc(bm & lane_mask);
++            s_col[pos] = (uint16_t)c;
++            s_val[pos] = v;
++        }
++        nnz += __popc(bm);
++    }
++    __syncwarp();
++
++    if (stats_buf && m_blk == 0 && tid == 0) {
++        atomicAdd(&stats_buf[0], (unsigned long long)(d_ff - nnz));
++        atomicAdd(&stats_buf[1], (unsigned long long)d_ff);
++    }
++
++    const float lut_reg = c_submoe_cuda_nf3_lut[tid & 7];
++    const int b0 = tid * 3;
++    const int wi = b0 >> 5;
++    const int bo = b0 & 31;
++    const bool cross = (bo > 29);
++    const int sh_hi = cross ? (32 - bo) : 0;
++
++    const int64_t exp_blk_base = ((int64_t)exp_id * nb64 + m_blk) * d_ff;
++    const uint32_t * q_base = q_all + exp_blk_base * 7;
++    float acc_lo = 0.0f;
++    float acc_hi = 0.0f;
++
++    for (int k = 0; k < nnz; ++k) {
++        const int c = (int)s_col[k];
++        const float zv = s_val[k];
++        const uint32_t * qp = q_base + (int64_t)c * 7;
++        const uint32_t wl = (tid < 7) ? qp[tid] : 0u;
++        // Unconditional uniform warp shuffles across all 32 lanes
++        const uint32_t w0 = __shfl_sync(0xFFFFFFFFu, wl, 0);
++        const uint32_t w1 = __shfl_sync(0xFFFFFFFFu, wl, 1);
++        const uint32_t w2 = __shfl_sync(0xFFFFFFFFu, wl, 2);
++        const uint32_t w3 = __shfl_sync(0xFFFFFFFFu, wl, 3);
++        const uint32_t w4 = __shfl_sync(0xFFFFFFFFu, wl, 4);
++        const uint32_t w5 = __shfl_sync(0xFFFFFFFFu, wl, 5);
++        const uint32_t wd = __shfl_sync(0xFFFFFFFFu, wl, 6);
++
++        const uint32_t lo_a = (wi == 0) ? w0 : ((wi == 1) ? w1 : w2);
++        const uint32_t lo_b = (wi == 0) ? w1 : ((wi == 1) ? w2 : 0u);
++        const uint32_t hi_a = (wi == 0) ? w3 : ((wi == 1) ? w4 : w5);
++        const uint32_t hi_b = (wi == 0) ? w4 : ((wi == 1) ? w5 : 0u);
++
++        const uint32_t qlo = ((lo_a >> bo) | (cross ? (lo_b << sh_hi) : 0u)) & 7u;
++        const uint32_t qhi = ((hi_a >> bo) | (cross ? (hi_b << sh_hi) : 0u)) & 7u;
++
++        // Register-resident LUT lookup via unconditional warp shuffle
++        const float wlo = __shfl_sync(0xFFFFFFFFu, lut_reg, (int)qlo);
++        const float whi = __shfl_sync(0xFFFFFFFFu, lut_reg, (int)qhi);
++
++        submoe_h2_u32 su;
++        su.u32 = wd;
++        const float2 dsf = __half22float2(su.h2);
++        acc_lo = fmaf(zv * dsf.x, wlo, acc_lo);
++        acc_hi = fmaf(zv * dsf.y, whi, acc_hi);
++    }
++
++    dst_vec[m_blk * 64 + tid]      = acc_lo;
++    dst_vec[m_blk * 64 + 32 + tid] = acc_hi;
++}
++
++struct submoe_cuda_col_key {
++    int device;
++    const void * src0_data;
++    bool operator==(const submoe_cuda_col_key & o) const {
++        return device == o.device && src0_data == o.src0_data;
++    }
++};
++
++struct submoe_cuda_col_key_hash {
++    size_t operator()(const submoe_cuda_col_key & k) const {
++        return std::hash<const void *>()(k.src0_data) ^ (size_t(k.device) * 0x9e3779b97f4a7c15ULL);
++    }
++};
++
++struct submoe_cuda_col_entry {
++    void * q_dev = nullptr;
++    void * d_dev = nullptr;
++    int d_ff = 0;
++    int d_model = 0;
++    int n_experts = 0;
++    int nb64 = 0;
++    int mode = 0; // 1 = q4, 2 = nf3
++};
++
++struct submoe_cuda_col_state {
++    int mode = -1; // 0 = off, 1 = q4, 2 = nf3
++    int max_tok = 32;
++    int stats_on = 0;
++    bool atexit_reg = false;
++    std::mutex mtx;
++    std::unordered_map<submoe_cuda_col_key, submoe_cuda_col_entry, submoe_cuda_col_key_hash> cache;
++    unsigned long long * stats_dev[SUBMOE_CUDA_MAX_DEVICES] = {nullptr};
++};
++
++static submoe_cuda_col_state & submoe_cuda_state() {
++    static submoe_cuda_col_state st;
++    return st;
++}
++
++static void submoe_cuda_print_stats() {
++    auto & st = submoe_cuda_state();
++    std::lock_guard<std::mutex> lk(st.mtx);
++    unsigned long long tot_sk = 0;
++    unsigned long long tot_all = 0;
++    int prev_dev = 0;
++    cudaGetDevice(&prev_dev);
++    for (int d = 0; d < SUBMOE_CUDA_MAX_DEVICES; ++d) {
++        if (st.stats_dev[d]) {
++            if (cudaSetDevice(d) == cudaSuccess) {
++                unsigned long long tmp[2] = {0, 0};
++                if (cudaMemcpy(tmp, st.stats_dev[d], sizeof(tmp), cudaMemcpyDeviceToHost) == cudaSuccess) {
++                    tot_sk += tmp[0];
++                    tot_all += tmp[1];
++                }
++            }
++        }
++    }
++    cudaSetDevice(prev_dev);
++    if (tot_all > 0) {
++        const char * mname = (st.mode == 1) ? "Col-Q4_0" : (st.mode == 2 ? "Col-NF3" : "off");
++        fprintf(stderr, "[SubMoE-CUDA-Col] mode=%s layers=%zu skipped %llu / %llu W_down cols (%.2f%% actual skip)\n",
++                mname, st.cache.size(), tot_sk, tot_all, 100.0 * (double)tot_sk / (double)tot_all);
++    }
++}
++
++static inline int submoe_cuda_wdown_mode() {
++    auto & st = submoe_cuda_state();
++    if (st.mode < 0) {
++        std::lock_guard<std::mutex> lk(st.mtx);
++        if (st.mode < 0) {
++            const char * env = getenv("SUBMOE_CUDA_WDOWN");
++            int m = 0;
++            if (env && env[0]) {
++                if (strcmp(env, "q4") == 0 || strcmp(env, "colq4") == 0 || strcmp(env, "1") == 0) {
++                    m = 1;
++                } else if (strcmp(env, "nf3") == 0 || strcmp(env, "colnf3") == 0 || strcmp(env, "2") == 0) {
++                    m = 2;
++                }
++            }
++            const char * mt = getenv("SUBMOE_CUDA_WDOWN_MAX_TOK");
++            if (mt && mt[0]) {
++                int v = atoi(mt);
++                st.max_tok = v >= 0 ? v : 32;
++            }
++            const char * cs = getenv("SUBMOE_CUDA_STATS");
++            st.stats_on = (cs && cs[0] == '1') ? 1 : 0;
++            if (st.stats_on && !st.atexit_reg) {
++                atexit(submoe_cuda_print_stats);
++                st.atexit_reg = true;
++            }
++            st.mode = m;
++        }
++    }
++    return st.mode;
++}
++
++static bool submoe_cuda_try_wdown_col(
++        ggml_backend_cuda_context & ctx,
++        const ggml_tensor * src0,
++        const ggml_tensor * src1,
++        const ggml_tensor * ids,
++        ggml_tensor * dst) {
++    const int mode = submoe_cuda_wdown_mode();
++    if (mode == 0) {
++        return false;
++    }
++    if (strncmp(dst->name, "ffn_moe_down-", 13) != 0) {
++        return false;
++    }
++    if (src1->type != GGML_TYPE_F32 || dst->type != GGML_TYPE_F32 || ids->type != GGML_TYPE_I32) {
++        return false;
++    }
++    if (src0->ne[3] != 1 || src1->ne[3] != 1 || dst->ne[3] != 1) {
++        return false;
++    }
++    const int64_t d_ff = src0->ne[0];
++    const int64_t d_model = src0->ne[1];
++    const int64_t n_experts = src0->ne[2];
++    const int64_t top_k = dst->ne[1];
++    const int64_t batch_tok = dst->ne[2];
++
++    if (d_ff <= 0 || d_ff > SUBMOE_CUDA_MAX_DFF || d_model <= 0 || (d_model % 64) != 0 || n_experts <= 0) {
++        return false;
++    }
++    if (src0->nb[0] != ggml_type_size(src0->type) ||
++        src0->nb[1] != ggml_row_size(src0->type, d_ff)) {
++        return false;
++    }
++    auto & st = submoe_cuda_state();
++    if (st.max_tok > 0 && batch_tok > st.max_tok) {
++        return false;
++    }
++
++    to_fp32_cuda_t to_fp32 = ggml_get_to_fp32_cuda(src0->type);
++    if (src0->type != GGML_TYPE_F32 && to_fp32 == nullptr) {
++        return false;
++    }
++
++    const int dev = ctx.device;
++    if (dev < 0 || dev >= SUBMOE_CUDA_MAX_DEVICES) {
++        return false;
++    }
++    cudaStream_t stream = ctx.stream();
++    const submoe_cuda_col_key key{dev, src0->data};
++    submoe_cuda_col_entry ent;
++    unsigned long long * stats_ptr = nullptr;
++
++    {
++        std::lock_guard<std::mutex> lk(st.mtx);
++        auto it = st.cache.find(key);
++        if (it == st.cache.end()) {
++            cudaStreamCaptureStatus cap = cudaStreamCaptureStatusNone;
++            if (cudaStreamIsCapturing(stream, &cap) != cudaSuccess || cap == cudaStreamCaptureStatusActive) {
++                return false;
++            }
++            const int nb64 = (int)(d_model / 64);
++            const size_t n_blk_total = (size_t)n_experts * (size_t)nb64 * (size_t)d_ff;
++            const size_t q_bytes = (mode == 1) ? (n_blk_total * 32u) : (n_blk_total * 7u * sizeof(uint32_t));
++            const size_t d_bytes = (mode == 1) ? (n_blk_total * sizeof(half2)) : 0u;
++            const size_t tmp_bytes = (size_t)d_model * (size_t)d_ff * sizeof(float);
++
++            void * q_dev = nullptr;
++            void * d_dev = nullptr;
++            float * d_tmp = nullptr;
++            if (cudaMalloc(&q_dev, q_bytes) != cudaSuccess ||
++                (d_bytes > 0 && cudaMalloc(&d_dev, d_bytes) != cudaSuccess) ||
++                cudaMalloc(&d_tmp, tmp_bytes) != cudaSuccess) {
++                if (q_dev) cudaFree(q_dev);
++                if (d_dev) cudaFree(d_dev);
++                if (d_tmp) cudaFree(d_tmp);
++                return false;
++            }
++
++            const int64_t ne_exp = d_model * d_ff;
++            const dim3 r_block(128, 1, 1);
++            const dim3 r_grid(((int)d_ff + 127) / 128, nb64, 1);
++
++            for (int64_t e = 0; e < n_experts; ++e) {
++                const char * src_e = (const char *)src0->data + e * src0->nb[2];
++                const float * fp32_e = d_tmp;
++                if (src0->type == GGML_TYPE_F32) {
++                    fp32_e = (const float *)src_e;
++                } else {
++                    to_fp32(src_e, d_tmp, ne_exp, stream);
++                }
++                const size_t e_blk_off = (size_t)e * (size_t)nb64 * (size_t)d_ff;
++                if (mode == 1) {
++                    submoe_repack_colq4_expert_kernel<<<r_grid, r_block, 0, stream>>>(
++                        fp32_e,
++                        (uint8_t *)q_dev + e_blk_off * 32u,
++                        (half2 *)d_dev + e_blk_off,
++                        (int)d_ff, nb64);
++                } else {
++                    submoe_repack_colnf3_expert_kernel<<<r_grid, r_block, 0, stream>>>(
++                        fp32_e,
++                        (uint32_t *)q_dev + e_blk_off * 7u,
++                        (int)d_ff, nb64);
++                }
++            }
++            CUDA_CHECK(cudaStreamSynchronize(stream));
++            CUDA_CHECK(cudaGetLastError());
++            cudaFree(d_tmp);
++
++            ent.q_dev = q_dev;
++            ent.d_dev = d_dev;
++            ent.d_ff = (int)d_ff;
++            ent.d_model = (int)d_model;
++            ent.n_experts = (int)n_experts;
++            ent.nb64 = nb64;
++            ent.mode = mode;
++            st.cache.emplace(key, ent);
++        } else {
++            ent = it->second;
++        }
++
++        if (st.stats_on) {
++            if (!st.stats_dev[dev]) {
++                cudaStreamCaptureStatus cap = cudaStreamCaptureStatusNone;
++                if (cudaStreamIsCapturing(stream, &cap) == cudaSuccess && cap != cudaStreamCaptureStatusActive) {
++                    if (cudaMalloc(&st.stats_dev[dev], 2 * sizeof(unsigned long long)) == cudaSuccess) {
++                        cudaMemsetAsync(st.stats_dev[dev], 0, 2 * sizeof(unsigned long long), stream);
++                    }
++                }
++            }
++            stats_ptr = st.stats_dev[dev];
++        }
++    }
++
++    const int64_t s1_k = src1->nb[1] / sizeof(float);
++    const int64_t s1_b = src1->nb[2] / sizeof(float);
++    const int64_t ids_s0 = ids->nb[0] / sizeof(int32_t);
++    const int64_t ids_s1 = ids->nb[1] / sizeof(int32_t);
++    const int64_t dst_k = dst->nb[1] / sizeof(float);
++    const int64_t dst_b = dst->nb[2] / sizeof(float);
++
++    const dim3 grid(ent.nb64, (unsigned)top_k, (unsigned)batch_tok);
++    const dim3 block(32, 1, 1);
++
++    if (ent.mode == 1) {
++        submoe_wdown_colq4_kernel<<<grid, block, 0, stream>>>(
++            (const uint8_t *)ent.q_dev,
++            (const half2 *)ent.d_dev,
++            (const float *)src1->data,
++            (const int32_t *)ids->data,
++            (float *)dst->data,
++            ent.d_ff, ent.nb64, (int)top_k, (int)src1->ne[1],
++            s1_k, s1_b, ids_s0, ids_s1, dst_k, dst_b,
++            stats_ptr);
++    } else {
++        submoe_wdown_colnf3_kernel<<<grid, block, 0, stream>>>(
++            (const uint32_t *)ent.q_dev,
++            (const float *)src1->data,
++            (const int32_t *)ids->data,
++            (float *)dst->data,
++            ent.d_ff, ent.nb64, (int)top_k, (int)src1->ne[1],
++            s1_k, s1_b, ids_s0, ids_s1, dst_k, dst_b,
++            stats_ptr);
++    }
++    CUDA_CHECK(cudaGetLastError());
++    return true;
++}
