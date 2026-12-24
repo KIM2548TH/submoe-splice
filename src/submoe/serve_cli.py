@@ -134,6 +134,44 @@ def save_autotune_cache(
         raise
 
 
+def detect_system_ram_gib() -> Optional[float]:
+    """Detects total host system RAM in GiB (Linux /proc/meminfo with POSIX sysconf fallback)."""
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemTotal:"):
+                    kb = int(line.split()[1])
+                    return round(kb / (1024.0 * 1024.0), 1)
+    except OSError:
+        pass
+    try:
+        pages = os.sysconf("SC_PHYS_PAGES")
+        page_size = os.sysconf("SC_PAGE_SIZE")
+        if pages > 0 and page_size > 0:
+            return round((pages * page_size) / (1024.0 ** 3), 1)
+    except (AttributeError, OSError, ValueError):
+        pass
+    return None
+
+
+def recommend_shard2_for_ram(ram_gib: Optional[float]) -> Dict[str, object]:
+    """Recommends the n-gram shard-2 quantization tier for Qwen4-35B-A3B based on host RAM."""
+    if ram_gib is not None and ram_gib <= 40.0:
+        return {
+            "shard2_quant": "IQ4_NL",
+            "total_gb": 26.64,
+            "reason": (
+                "Fits 32 GB RAM with zero SSD swap (Exp 38: -10.24 GB vs Q8_0, "
+                "lm-eval 74.39% vs 74.28%, p=0.822)"
+            ),
+        }
+    return {
+        "shard2_quant": "Q8_0 (or IQ4_NL)",
+        "total_gb": 36.88,
+        "reason": "Sufficient host RAM for default Q8_0 shard-2 (or use IQ4_NL 26.64 GB to save 10.24 GB RAM)",
+    }
+
+
 def detect_gpu_free_vram_mib() -> Optional[int]:
     """Queries current free VRAM in MiB from nvidia-smi, returning None if unavailable."""
     try:
@@ -193,6 +231,7 @@ def _run_probe(
     warmup_prose_tokens: int = 0,
     eval_tokens: int = 160,
     measure_free_vram: bool = False,
+    ncmoe: Optional[int] = None,
 ) -> Dict[str, object]:
     port = _pick_free_port()
     url = f"http://127.0.0.1:{port}"
@@ -203,9 +242,13 @@ def _run_probe(
         cmd.extend(["-m", str(model)])
     if dev:
         cmd.extend(["-dev", dev])
+    if cache_mib == 0 and ncmoe is not None:
+        moe_mode_flags = ["-ncmoe", str(ncmoe)]
+    else:
+        moe_mode_flags = ["-cmoe"]
     cmd.extend([
         "-ngl", "99",
-        "-cmoe",
+        *moe_mode_flags,
         "-lzm", "auto",
         "-fa", "on",
         "-ctk", kv_type,
@@ -270,6 +313,7 @@ def _run_probe(
                 "ok": True,
                 "cache_mib": cache_mib,
                 "cpu_share": cpu_share,
+                "ncmoe": ncmoe if cache_mib == 0 else None,
                 "mtp_n_max": mtp_n_max if enable_mtp else 0,
                 "free_mib": free_mib,
                 "warmup_code_tokens": warmup_code_tokens,
@@ -283,6 +327,7 @@ def _run_probe(
                 "ok": False,
                 "cache_mib": cache_mib,
                 "cpu_share": cpu_share,
+                "ncmoe": ncmoe if cache_mib == 0 else None,
                 "mtp_n_max": mtp_n_max if enable_mtp else 0,
                 "error": str(e),
                 "log_path": log_path,
@@ -358,6 +403,7 @@ def autotune_llama_server(
     best = {
         "cache_mib": 0,
         "cpu_share": None,
+        "ncmoe": None,
         "mtp_n_max": 1 if mtp_supported else 0,
         "code_tps": p0["code_tps"],
         "prose_tps": p0["prose_tps"],
@@ -370,7 +416,36 @@ def autotune_llama_server(
         flush=True,
     )
 
-    # Step 1: cpu-share sweep (keep -cmoe if it beats every cache config)
+    # Step 1a: On 6-12 GB GPUs, also benchmark static layer-split `-ncmoe` vs `-cmoe` & dynamic cache
+    if 4608 < vram_mib <= 13312:
+        cand_ncmoe = 32 if vram_mib <= 6656 else (24 if vram_mib <= 9216 else 12)
+        print(f"[auto-tune] Step 1a: static layer-split -ncmoe {cand_ncmoe} ...", flush=True)
+        pn = _run_probe(
+            bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
+            skip_tau, cache_mib=0, cpu_share=None,
+            enable_mtp=mtp_supported, mtp_n_max=1 if mtp_supported else 0,
+            warmup_code_tokens=32, warmup_prose_tokens=0, eval_tokens=160,
+            ncmoe=cand_ncmoe,
+        )
+        probes.append(pn)
+        if pn["ok"]:
+            sc = round(score_workload_tps(float(pn["code_tps"]), float(pn["prose_tps"]), workload), 2)
+            print(
+                f"[auto-tune]   code={pn['code_tps']} prose={pn['prose_tps']} score={sc}",
+                flush=True,
+            )
+            if sc > float(best["score"]):
+                best = {
+                    "cache_mib": 0,
+                    "cpu_share": None,
+                    "ncmoe": cand_ncmoe,
+                    "mtp_n_max": 1 if mtp_supported else 0,
+                    "code_tps": pn["code_tps"],
+                    "prose_tps": pn["prose_tps"],
+                    "score": sc,
+                }
+
+    # Step 1b: cpu-share sweep (keep -cmoe or -ncmoe if it beats every cache config)
     if auto_cache_mib >= 150:
         share_candidates = [0.80, 0.90, 0.95]
         if auto_cache_mib >= 800:
@@ -378,7 +453,7 @@ def autotune_llama_server(
         for sh in share_candidates:
             w_code, w_prose = recommended_warmup_tokens(auto_cache_mib, sh)
             print(
-                f"[auto-tune] Step 1: cache={auto_cache_mib} MiB, cpu-share={sh:.2f} "
+                f"[auto-tune] Step 1b: cache={auto_cache_mib} MiB, cpu-share={sh:.2f} "
                 f"(warmup={w_code}/{w_prose}, eval=160) ...",
                 flush=True,
             )
@@ -399,13 +474,14 @@ def autotune_llama_server(
                     best = {
                         "cache_mib": auto_cache_mib,
                         "cpu_share": sh,
+                        "ncmoe": None,
                         "mtp_n_max": 1 if mtp_supported else 0,
                         "code_tps": pr["code_tps"],
                         "prose_tps": pr["prose_tps"],
                         "score": sc,
                     }
 
-    # Step 2: MTP n_max sweep with winning (cache_mib, cpu_share)
+    # Step 2: MTP n_max sweep with winning (cache_mib, cpu_share, ncmoe)
     if mtp_supported:
         nmax_candidates = [2]
         if workload == "code" or int(best["cache_mib"]) >= 700:
@@ -414,7 +490,7 @@ def autotune_llama_server(
             w_code, w_prose = recommended_warmup_tokens(int(best["cache_mib"]), best["cpu_share"])
             print(
                 f"[auto-tune] Step 2: MTP n_max={n_max} (cache={best['cache_mib']} MiB, share={best['cpu_share']}, "
-                f"warmup={w_code}/{w_prose}, eval=160) ...",
+                f"ncmoe={best.get('ncmoe')}, warmup={w_code}/{w_prose}, eval=160) ...",
                 flush=True,
             )
             pr = _run_probe(
@@ -422,6 +498,7 @@ def autotune_llama_server(
                 skip_tau, cache_mib=int(best["cache_mib"]), cpu_share=best["cpu_share"],
                 enable_mtp=True, mtp_n_max=n_max,
                 warmup_code_tokens=w_code, warmup_prose_tokens=w_prose, eval_tokens=160,
+                ncmoe=best.get("ncmoe"),
             )
             probes.append(pr)
             if pr["ok"]:
@@ -434,6 +511,7 @@ def autotune_llama_server(
                     best = {
                         "cache_mib": best["cache_mib"],
                         "cpu_share": best["cpu_share"],
+                        "ncmoe": best.get("ncmoe"),
                         "mtp_n_max": n_max,
                         "code_tps": pr["code_tps"],
                         "prose_tps": pr["prose_tps"],
@@ -445,6 +523,7 @@ def autotune_llama_server(
         "probe_protocol": "full_batch_vram+adaptive_steady_state_v2",
         "moe_cache_mib": int(best["cache_mib"]),
         "moe_cache_cpu_share": best["cpu_share"],
+        "ncmoe": best.get("ncmoe"),
         "mtp_n_max": int(best["mtp_n_max"]),
         "mtp_supported": mtp_supported,
         "free_vram_mib_baseline": free_mib,
@@ -458,7 +537,7 @@ def autotune_llama_server(
     save_autotune_cache(cache_path, key, entry)
     print(
         f"[auto-tune] Winner saved to {cache_path}: cache={entry['moe_cache_mib']} MiB, "
-        f"cpu-share={entry['moe_cache_cpu_share']}, mtp_n_max={entry['mtp_n_max']} "
+        f"cpu-share={entry['moe_cache_cpu_share']}, ncmoe={entry['ncmoe']}, mtp_n_max={entry['mtp_n_max']} "
         f"(code={entry['code_tps']}, prose={entry['prose_tps']}, score={entry['score']})",
         flush=True,
     )
@@ -472,14 +551,17 @@ def select_llama_profile(
     moe_cache_mib: Optional[int] = None,
     moe_cache_cpu_share: Optional[float] = None,
     mtp_n_max_override: Optional[int] = None,
+    ncmoe_override: Optional[int] = None,
 ) -> Dict[str, object]:
     """Selects empirically optimal llama.cpp offload, MoE cache & MTP flags."""
     kv_q4 = vram_mib < 10000 or ctx >= 65536
     kv_type = "q4_0" if kv_q4 else "q8_0"
     eff_cache_mib: int = 0
     eff_cpu_share: Optional[float] = None
+    eff_ncmoe: Optional[int] = None
 
     if vram_mib <= 4608:
+        tier_label = "4 GB VRAM Tier"
         moe_flags = ["-cmoe"]
         if moe_cache_mib is None:
             if ctx >= 98304:
@@ -492,45 +574,87 @@ def select_llama_profile(
             eff_cache_mib = max(0, int(moe_cache_mib))
         eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
         mtp_n_max = 2 if eff_cache_mib >= 700 else 1
-        if mtp_n_max_override is not None:
-            mtp_n_max = max(0, int(mtp_n_max_override))
-        if eff_cache_mib > 0:
-            tier = (
-                f"4 GB VRAM Tier (CPU-MoE + {eff_cache_mib} MiB Cache @ share={eff_cpu_share:.2f} "
-                f"+ {kv_type.upper()} KV + MTP n_max={mtp_n_max})"
-            )
-        else:
-            tier = f"4 GB VRAM Tier (Full CPU-MoE + {ctx // 1024}K {kv_type.upper()} KV + Lossless MTP n_max={mtp_n_max})"
     elif vram_mib <= 6656:
-        moe_flags = ["-ncmoe", "32"]
-        eff_cache_mib = max(0, int(moe_cache_mib)) if moe_cache_mib else 0
-        eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
-        mtp_n_max = 1
-        tier = "6 GB VRAM Tier (8 GPU MoE layers + 128K Q4_0 KV + MTP n_max=1)"
+        tier_label = "6 GB VRAM Tier"
+        if ncmoe_override is not None:
+            eff_ncmoe = int(ncmoe_override)
+            moe_flags = ["-ncmoe", str(eff_ncmoe)]
+            mtp_n_max = 1
+        elif moe_cache_mib is None:
+            moe_flags = ["-cmoe"]
+            eff_cache_mib = 2000 if ctx >= 98304 else (2300 if ctx >= 49152 else 2600)
+            eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
+            mtp_n_max = 2
+        elif int(moe_cache_mib) == 0:
+            eff_ncmoe = 32
+            moe_flags = ["-ncmoe", "32"]
+            mtp_n_max = 1
+        else:
+            moe_flags = ["-cmoe"]
+            eff_cache_mib = max(0, int(moe_cache_mib))
+            eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
+            mtp_n_max = 2 if eff_cache_mib >= 700 else 1
     elif vram_mib <= 9216:
-        moe_flags = ["-ncmoe", "24"]
-        eff_cache_mib = max(0, int(moe_cache_mib)) if moe_cache_mib else 0
-        eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
-        mtp_n_max = 1
-        tier = "8 GB VRAM Tier (16 GPU MoE layers + Q4_0 KV + MTP n_max=1)"
+        tier_label = "8 GB VRAM Tier"
+        if ncmoe_override is not None:
+            eff_ncmoe = int(ncmoe_override)
+            moe_flags = ["-ncmoe", str(eff_ncmoe)]
+            mtp_n_max = 1
+        elif moe_cache_mib is None:
+            moe_flags = ["-cmoe"]
+            eff_cache_mib = 3800 if ctx >= 98304 else (4200 if ctx >= 49152 else 4600)
+            eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
+            mtp_n_max = 2
+        elif int(moe_cache_mib) == 0:
+            eff_ncmoe = 24
+            moe_flags = ["-ncmoe", "24"]
+            mtp_n_max = 1
+        else:
+            moe_flags = ["-cmoe"]
+            eff_cache_mib = max(0, int(moe_cache_mib))
+            eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
+            mtp_n_max = 2 if eff_cache_mib >= 700 else 1
     elif vram_mib <= 13312:
-        moe_flags = ["-ncmoe", "12"]
-        eff_cache_mib = max(0, int(moe_cache_mib)) if moe_cache_mib else 0
-        eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
-        mtp_n_max = 2
-        tier = "12 GB VRAM Tier (28 GPU MoE layers + MTP n_max=2)"
+        tier_label = "12 GB VRAM Tier"
+        if ncmoe_override is not None:
+            eff_ncmoe = int(ncmoe_override)
+            moe_flags = ["-ncmoe", str(eff_ncmoe)]
+            mtp_n_max = 2
+        elif moe_cache_mib and int(moe_cache_mib) > 0:
+            moe_flags = ["-cmoe"]
+            eff_cache_mib = int(moe_cache_mib)
+            eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
+            mtp_n_max = 2
+        else:
+            eff_ncmoe = 12
+            moe_flags = ["-ncmoe", "12"]
+            mtp_n_max = 2
     else:
+        tier_label = "16+ GB VRAM Tier"
         moe_flags = []
         eff_cache_mib = max(0, int(moe_cache_mib)) if moe_cache_mib else 0
         eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
         mtp_n_max = 3
-        tier = "16+ GB VRAM Tier (Full GPU MoE + MTP n_max=3)"
 
     if mtp_n_max_override is not None:
         mtp_n_max = max(0, int(mtp_n_max_override))
     if eff_cache_mib > 0 and moe_flags and moe_flags[0] == "-ncmoe":
         # `--moe-cache-mib` pairs with `-cmoe` in llama.cpp hybrid caching
         moe_flags = ["-cmoe"]
+        eff_ncmoe = None
+
+    eff_mtp = mtp_n_max if enable_mtp else 0
+    if eff_cache_mib > 0:
+        tier = (
+            f"{tier_label} (CPU-MoE + {eff_cache_mib} MiB Cache @ share={eff_cpu_share:.2f} "
+            f"+ {kv_type.upper()} KV + MTP n_max={eff_mtp})"
+        )
+    elif eff_ncmoe is not None:
+        tier = f"{tier_label} (Static -ncmoe {eff_ncmoe} + {kv_type.upper()} KV + MTP n_max={eff_mtp})"
+    elif moe_flags == ["-cmoe"]:
+        tier = f"{tier_label} (Full CPU-MoE + {ctx // 1024}K {kv_type.upper()} KV + Lossless MTP n_max={eff_mtp})"
+    else:
+        tier = f"{tier_label} (Full GPU MoE + {kv_type.upper()} KV + MTP n_max={eff_mtp})"
 
     b_size, ub_size = ("512", "256") if vram_mib <= 4608 else ("1024", "512")
     flags = [
@@ -561,7 +685,8 @@ def select_llama_profile(
         "kv_type": kv_type,
         "moe_cache_mib": eff_cache_mib,
         "moe_cache_cpu_share": eff_cpu_share,
-        "mtp_n_max": mtp_n_max if enable_mtp else 0,
+        "ncmoe": eff_ncmoe,
+        "mtp_n_max": eff_mtp,
         "flags": flags,
     }
 
@@ -599,6 +724,7 @@ def build_llama_command(
     moe_cache_mib: Optional[int] = None,
     moe_cache_cpu_share: Optional[float] = None,
     mtp_n_max_override: Optional[int] = None,
+    ncmoe_override: Optional[int] = None,
 ) -> Tuple[List[str], Dict[str, object], str]:
     """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
     if bool(model) == bool(hf_repo):
@@ -610,6 +736,7 @@ def build_llama_command(
         moe_cache_mib=moe_cache_mib,
         moe_cache_cpu_share=moe_cache_cpu_share,
         mtp_n_max_override=mtp_n_max_override,
+        ncmoe_override=ncmoe_override,
     )
     bin_path = find_llama_server(llama_server) or "llama-server"
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
@@ -632,6 +759,7 @@ def main() -> None:
     src.add_argument("--hf", default=None, help="Hugging Face repo (e.g. kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)")
     parser.add_argument("--llama-server", default=None, help="Path to llama-server binary (auto-detected)")
     parser.add_argument("--vram-gb", type=float, default=None, help="Override GPU VRAM in GB")
+    parser.add_argument("--ram-gb", type=float, default=None, help="Override host system RAM in GB (for shard-2 tip)")
     parser.add_argument("--ctx", type=int, default=131072, help="Context length (default: 131072 = 128K)")
     parser.add_argument("--threads", "-t", type=int, default=max(4, min(8, (os.cpu_count() or 6) // 2)), help="Physical CPU threads (default: physical cores, capped 4-8)")
     parser.add_argument("--dev", default=None, help="Optional llama.cpp device flag (e.g. Vulkan1, CUDA0)")
@@ -651,11 +779,14 @@ def main() -> None:
 
     smi_name, smi_mib = detect_nvidia_smi()
     vram_mib = (args.vram_gb * 1024.0) if args.vram_gb is not None else (smi_mib or 4096.0)
+    ram_gib = args.ram_gb if args.ram_gb is not None else detect_system_ram_gib()
+    shard2_rec = recommend_shard2_for_ram(ram_gib)
     bin_path = find_llama_server(args.llama_server) or "llama-server"
 
     cache_mib = args.moe_cache_mib
     cpu_share = args.moe_cache_cpu_share
     mtp_override = args.mtp_n_max
+    ncmoe_override: Optional[int] = None
     enable_mtp = not args.no_mtp
     tune_source = "instant-profile"
 
@@ -688,6 +819,8 @@ def main() -> None:
             cache_mib = int(entry.get("moe_cache_mib", 0))
         if cpu_share is None and entry.get("moe_cache_cpu_share") is not None:
             cpu_share = float(entry["moe_cache_cpu_share"])
+        if entry.get("ncmoe") is not None and cache_mib == 0:
+            ncmoe_override = int(entry["ncmoe"])
         if mtp_override is None:
             mtp_override = int(entry.get("mtp_n_max", 0))
         if not entry.get("mtp_supported", True):
@@ -707,9 +840,12 @@ def main() -> None:
         moe_cache_mib=cache_mib,
         moe_cache_cpu_share=cpu_share,
         mtp_n_max_override=mtp_override,
+        ncmoe_override=ncmoe_override,
     )
 
     print(f"GPU Detected : {smi_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")
+    print(f"RAM Detected : {f'{ram_gib:.1f} GB' if ram_gib is not None else 'Unknown'}")
+    print(f"Shard-2 Tip  : {shard2_rec['shard2_quant']} (~{shard2_rec['total_gb']} GB total) — {shard2_rec['reason']}")
     print(f"Tuning Mode  : {tune_source}")
     print(f"Profile      : {prof['tier']}")
     if smi_name and ("nvidia" in smi_name.lower() or "rtx" in smi_name.lower() or "gtx" in smi_name.lower()):

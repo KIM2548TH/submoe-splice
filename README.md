@@ -3,13 +3,13 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 21/21 Passing](https://img.shields.io/badge/tests-21%2F21%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 23/23 Passing](https://img.shields.io/badge/tests-23%2F23%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
-> **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 35.5 tok/s` + `26.64 GB` 32 GB-RAM Fix, Exp 26–38):**
-> 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Live `llama.cpp` `SUBMOE_SKIP_TAU` Plugin):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% on 16 GB RX 9070 XT @ 123K (`138.0 tok/s` = `2.10×` vs spilled `Q4_K_S`, `3,038 tok/s` 123K prefill = `3.59×`, `+10.5%` faster than `Q3_K_XXS` while beating it on EN & Thai PPL!)**, **`53.18 tok/s` (`+29.7%`) on 16 GB T4**, **`30.2 tok/s` (`+24%` vs `Q4_K_S`) independently reproduced on RTX 5060 8 GB ([PR #2](results/independent_rtx5060_t2/README.md))**, and **`35.5 / 34.3 tok/s` on a real 4 GB RTX 3050 Ti laptop @ 128K** when using **CUDA + `SUBMOE_SKIP_TAU=0.10` + MTP `n_max=1`** (`+60%–70%` over Vulkan stock `20.6–22.2 tok/s`). Pairing shard-1 with the `11.52 GB` `IQ4_NL` n-gram shard-2 (`Exp 38`) shrinks total size **`36.88 → 26.64 GB` (`-10.24 GB` RAM)** for 32 GB laptops with statistically identical `1,885Q lm-eval` (`74.39%` vs `74.28%`, `p=0.822`).
+> **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 42.4 / 52.4 tok/s` + Real Filled 120K `30.74 tok/s` + `125B` Cross-Model, Exp 26–40):**
+> 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Lossless MoE VRAM Cache + `submoe-serve --auto-tune`):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% on 16 GB RX 9070 XT @ 123K (`138.0 tok/s` = `2.10×` vs spilled `Q4_K_S`, `3,038 tok/s` 123K prefill = `3.59×`, `+10.5%` faster than `Q3_K_XXS` while beating it on EN & Thai PPL!)**, **`53.18 tok/s` (`+29.7%`) on 16 GB T4**, and **`30.2 tok/s` (`+24%` vs `Q4_K_S`) independently reproduced on RTX 5060 8 GB ([PR #2](results/independent_rtx5060_t2/README.md))**. On a real **4 GB RTX 3050 Ti laptop**, combining **CUDA + built-in `--moe-cache-mib` + `--moe-cache-cpu-share 0.80–0.98` + `SUBMOE_SKIP_TAU=0.10` + MTP** reaches **`42.44 Code / 38.75–39.34 Thai tok/s` @ 128K** (`+27%` vs CUDA `-cmoe`, **`+91%` vs Vulkan stock**), **`51.47–55.42 Code / 42.35–47.21 Thai tok/s` @ 32K** (cache unlocks `MTP n_max=2..3`), and **`30.74 tok/s` at real filled `120,036`-token context** (100% needle pass, `3,678 MiB` peak VRAM, zero OOM, lossless). Pairing shard-1 with the `11.52 GB` `IQ4_NL` n-gram shard-2 (`Exp 38`) shrinks total size **`36.88 → 26.64 GB` (`-10.24 GB` RAM)** for 32 GB laptops with statistically identical `1,885Q lm-eval` (`74.39%` vs `74.28%`, `p=0.822`). On **`Qwen3.8-Flash-Next 125B`** (`2× RX 9070 XT` 32 GB, `Exp 37/37c`), dynamic 20 GB MoE cache (`cpu-share=0.90`) boosts `SubMoE-T2-42GB` **`+12.2%`** vs `-ncmoe 22` (`27.54 tok/s`) and `IQ3_S` **`+62.0%`** vs `-ncmoe 30` (`26.69 tok/s`).
 > 2. **Path B — Next-Gen Dual-Skip (`v3.2 NF3-ALS` & `v4.0 imatrix Hot-25% Col-Q4_0 / Cold-75% Col-NF2`, Exp 21–29):** `v4.0` fits **100% VRAM on 16 GB T4 (`14,415 / 15,360 MiB`)**, achieves **`100.0%` (18/18) 124K bilingual NIAH at `2.305 eff bpw`**, hits **`1.44×` (Ryzen 5 6600H) / `1.55×–1.71×` (Ryzen 9 9950X) CPU Integer AXPY AVX2 speedup vs `Q4_0`**, and generalizes to `Qwen3-30B-A3B` without outlier collapse (`EN 11.63` unprotected; `10.999` with Top-8 `Col-Q4_0` guard). Meanwhile `v3.2 NF3-ALS` remains fastest at `B=1` on L4 (`36.73 µs` vs `v4.0` `49.29 µs`) and strongest on EN PPL.
 > 3. **Cross-Architecture Proof (`Exp 24 + 24b + 28b`, `Qwen/Qwen3-30B-A3B` 48L × 128E, pure full attention):** `v2.6 T_SKIP` closes **`91.1%`** of the `UD-IQ2_XXS → Q4_K_S` EN PPL gap (`10.648` vs `10.571`), and automatic **Top-8 Outlier `Col-Q4_0` + 40L `RN-NF3-ALS` / `v4.0`** rescues naive 3-bit `NF3` (`333.5 → 10.771` / `10.999`), beating both `Q2_K` and `UD-IQ2_XXS`.
 
@@ -481,10 +481,76 @@ submoe-bench              # auto-detects your GPU, measures live Triton kernels 
 submoe-bench --vram-gb 4 --ctx 131072
 ```
 
-### 1-Command Auto-Tuned 128K Local Server (`llama.cpp` + Lossless MTP `n_max=1`)
+### How to Reproduce Our Exact Speeds (`llama.cpp` + `submoe-serve`)
+
+> **4 Mandatory Rules to Match Our Measured Speeds (Read First!):**
+> 1. **NVIDIA GPUs: ALWAYS use a CUDA build (`-dev CUDA0`), NEVER Vulkan.** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`19.1–22.2 → 31.1–31.6 tok/s`).
+> 2. **Physical CPU cores only (`-t`).** On a 6C/12T Ryzen 5 6600H, `-t 6` is fastest; `-t 12` (hyperthreads) **drops speed `-30%`** (`33.4 → 23.5 tok/s`).
+> 3. **NEVER leave `--moe-cache-cpu-share 0.0` on 4 GB GPUs.** `0.0` causes PCIe thrashing (`31.35 tok/s`, slower than `-cmoe`). Use **`0.80–0.98`** (or let `--auto-tune` pick it).
+> 4. **32 GB RAM laptops:** Pair `SubMoE-T2` shard-1 (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` shard-2 = **`26.64 GB` total** (`Exp 38`, zero SSD swap, `lm-eval 74.39%` vs `74.28%`, `p=0.822`).
+
+#### 1. Easiest: 1-Command Auto-Tuned Server (`4 GB` / `6 GB` / `8 GB` / `12 GB` / `16+ GB` + RAM Detection)
 ```bash
-submoe-serve --model /path/to/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf --dry-run
-# Auto-detects 4GB/6GB/8GB/12GB/16GB+ VRAM and applies -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 (+34.8% Code!)
+# Instant profile (0s) — auto-enables dynamic MoE cache on 4 / 6 / 8 GB + detects RAM for shard-2 tip:
+submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF --ctx 131072 --dry-run
+
+# Empirical steady-state auto-tune (~2 min once, cached in ~/.cache/submoe/autotune.json):
+# Probes full-batch (>512 tok) prefill scratch VRAM, compares -ncmoe vs dynamic cache (6-12 GB),
+# sweeps cpu-share (0.0/0.80/0.90/0.95) with adaptive warmup, and sweeps MTP n_max (1/2/3).
+submoe-serve \
+  --model /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  --llama-server /path/to/cuda/llama-server \
+  --dev CUDA0 --ctx 131072 --threads 6 --skip-tau 0.10 --auto-tune
+```
+*(Use `--workload code`, `prose`, or `balanced` [default]; add `--retune` to refresh cached measurements.)*
+
+#### 2. Exact Recipe — 4 GB NVIDIA Laptop @ **128K Context** (`39.6–42.4 tok/s` burst / `30.74 tok/s` @ filled 120K, `3,678 MiB` peak)
+```bash
+llama-server \
+  -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 6 -np 1 \
+  --moe-cache-mib 300 --moe-cache-cpu-share 0.80 \
+  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
+  --port 8080
+```
+*(For `0K`–`8K` burst inside `-c 131072`, `350 MiB` @ `share=0.90–0.98` reaches `42.44 Code / 38.75–39.34 Thai tok/s`.)*
+
+#### 3. Exact Recipe — 4 GB NVIDIA Laptop @ **32K Context** (`51.5–55.4 tok/s` Code / `42.4–47.2 tok/s` Thai)
+```bash
+llama-server \
+  -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
+  -ctk q4_0 -ctv q4_0 -c 32768 -b 512 -ub 256 -t 6 -np 1 \
+  --moe-cache-mib 900 --moe-cache-cpu-share 0.90 \
+  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2 --spec-draft-p-min 0.0 \
+  --port 8080
+```
+*(Use `--spec-draft-n-max 3` for pure coding workloads — up to `52.40–55.42 tok/s` Code.)*
+
+#### 4. Exact Recipe — **6 GB / 8 GB GPU + 32 GB RAM** (Dynamic MoE Cache + `IQ4_NL` Shard-2 = `26.64 GB` Total)
+```bash
+# 6 GB VRAM: --moe-cache-mib 2000 | 8 GB VRAM: --moe-cache-mib 3800
+# Symlink Unsloth's 11.52 GB IQ4_NL shard-2 as `...-00002-of-00002.gguf` so total RAM stays 26.64 GB.
+llama-server \
+  -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
+  -ctk q4_0 -ctv q4_0 -c 131072 -b 1024 -ub 512 -t 6 -np 1 \
+  --moe-cache-mib 2000 --moe-cache-cpu-share 0.90 \
+  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2 --spec-draft-p-min 0.0 \
+  --port 8080
+```
+
+#### 5. Exact Recipe — **16 GB GPU @ 128K** (`138.0 tok/s` / `3,038 tok/s` 123K prefill — 100% VRAM!)
+```bash
+llama-server -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
+```
+
+#### 6. Optional: Live 22% Dynamic SwiGLU Gate-Skip Patch (`SUBMOE_SKIP_TAU=0.10`)
+```bash
+git apply /path/to/submoe-splice/patches/llama_cpp_b13385_submoe_skip.patch
+cmake --build build --target ggml-cpu -j$(nproc)
+SUBMOE_SKIP_TAU=0.10 llama-server ...   # safe range 0.06–0.10; do NOT exceed 0.14 on 2-bit layers
 ```
 
 ### 1-Command Run Directly from Hugging Face (`llama.cpp` — Zero Custom Code!)
@@ -558,7 +624,7 @@ submoe-splice/
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..15)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
-└── tests/test_submoe.py      # 21/21 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI & auto-tuner)
+└── tests/test_submoe.py      # 23/23 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI, RAM check & auto-tuner)
 ```
 
 ---

@@ -560,6 +560,46 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertGreater(w_large_strict[0], w_large[0])
         self.assertGreater(w_large_strict[1], w_large[1])
 
+    def test_serve_cli_6gb_8gb_dynamic_cache_and_ncmoe_fallback(self):
+        p6 = select_llama_profile(6144, ctx=131072, enable_mtp=True)
+        self.assertEqual(p6["moe_cache_mib"], 2000)
+        self.assertAlmostEqual(p6["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p6["mtp_n_max"], 2)
+        self.assertIn("-cmoe", p6["flags"])
+        self.assertIn("--moe-cache-mib", p6["flags"])
+
+        p6_off = select_llama_profile(6144, ctx=131072, enable_mtp=True, moe_cache_mib=0)
+        self.assertEqual(p6_off["moe_cache_mib"], 0)
+        self.assertEqual(p6_off["ncmoe"], 32)
+        self.assertIn("-ncmoe", p6_off["flags"])
+        self.assertIn("32", p6_off["flags"])
+        self.assertEqual(p6_off["mtp_n_max"], 1)
+
+        p8 = select_llama_profile(8192, ctx=131072, enable_mtp=True)
+        self.assertEqual(p8["moe_cache_mib"], 3800)
+        self.assertAlmostEqual(p8["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p8["mtp_n_max"], 2)
+
+        p8_nc = select_llama_profile(8192, ctx=131072, enable_mtp=True, ncmoe_override=22)
+        self.assertEqual(p8_nc["moe_cache_mib"], 0)
+        self.assertEqual(p8_nc["ncmoe"], 22)
+        self.assertIn("22", p8_nc["flags"])
+
+    def test_serve_cli_ram_detection_and_shard2_recommendation(self):
+        from submoe.serve_cli import detect_system_ram_gib, recommend_shard2_for_ram
+
+        ram = detect_system_ram_gib()
+        self.assertIsNotNone(ram)
+        self.assertGreater(ram, 0.5)
+
+        rec32 = recommend_shard2_for_ram(32.0)
+        self.assertEqual(rec32["shard2_quant"], "IQ4_NL")
+        self.assertAlmostEqual(rec32["total_gb"], 26.64, places=2)
+
+        rec64 = recommend_shard2_for_ram(64.0)
+        self.assertIn("Q8_0", str(rec64["shard2_quant"]))
+        self.assertAlmostEqual(rec64["total_gb"], 36.88, places=2)
+
 
 if __name__ == "__main__":
     unittest.main()
