@@ -197,6 +197,7 @@ static void report(const char* id, const float* y, const std::vector<double>& r)
     printf("check %-22s cos=%.6f  relative error=%.3f%%\n", id, dot / std::sqrt(a * n), 100 * std::sqrt(e / n));
 }
 
+#ifndef EXP29_AS_LIB
 int main(int argc, char** argv) {
     const int nt = argc > 1 ? std::atoi(argv[1]) : std::min(8, omp_get_max_threads());
     const bool cached = argc > 2 && std::atoi(argv[2]) == 1;
@@ -285,3 +286,4 @@ int main(int argc, char** argv) {
     printf("threads=%d%s\n", nt, cached ? " (data in cache; GB/s is not memory speed)" : "");
     for (auto& a : res) printf("%-31s | %6.1f MB | %6.2f ms | %5.1f GB/s | %.2fx vs best Q4\n", a.id, a.mb, a.ms, a.mb / a.ms, best / a.ms);
 }
+#endif

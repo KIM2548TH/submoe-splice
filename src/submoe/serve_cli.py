@@ -418,7 +418,7 @@ def autotune_llama_server(
 
     # Step 1a: On 6-12 GB GPUs, also benchmark static layer-split `-ncmoe` vs `-cmoe` & dynamic cache
     if 4608 < vram_mib <= 13312:
-        cand_ncmoe = 32 if vram_mib <= 6656 else (24 if vram_mib <= 9216 else 12)
+        cand_ncmoe = 34 if vram_mib <= 6656 else (24 if vram_mib <= 9216 else 12)
         print(f"[auto-tune] Step 1a: static layer-split -ncmoe {cand_ncmoe} ...", flush=True)
         pn = _run_probe(
             bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
@@ -582,18 +582,18 @@ def select_llama_profile(
             mtp_n_max = 1
         elif moe_cache_mib is None:
             moe_flags = ["-cmoe"]
-            eff_cache_mib = 2000 if ctx >= 98304 else (2300 if ctx >= 49152 else 2600)
+            eff_cache_mib = 1800 if ctx >= 98304 else (2100 if ctx >= 49152 else 2200)
             eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
-            mtp_n_max = 2
+            mtp_n_max = 1 if ctx >= 49152 else 2
         elif int(moe_cache_mib) == 0:
-            eff_ncmoe = 32
-            moe_flags = ["-ncmoe", "32"]
+            eff_ncmoe = 34
+            moe_flags = ["-ncmoe", "34"]
             mtp_n_max = 1
         else:
             moe_flags = ["-cmoe"]
             eff_cache_mib = max(0, int(moe_cache_mib))
             eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
-            mtp_n_max = 2 if eff_cache_mib >= 700 else 1
+            mtp_n_max = 1 if ctx >= 49152 else (2 if eff_cache_mib >= 700 else 1)
     elif vram_mib <= 9216:
         tier_label = "8 GB VRAM Tier"
         if ncmoe_override is not None:

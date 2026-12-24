@@ -562,17 +562,22 @@ class TestSubMoESplice(unittest.TestCase):
 
     def test_serve_cli_6gb_8gb_dynamic_cache_and_ncmoe_fallback(self):
         p6 = select_llama_profile(6144, ctx=131072, enable_mtp=True)
-        self.assertEqual(p6["moe_cache_mib"], 2000)
+        self.assertEqual(p6["moe_cache_mib"], 1800)
         self.assertAlmostEqual(p6["moe_cache_cpu_share"], 0.90, places=2)
-        self.assertEqual(p6["mtp_n_max"], 2)
+        self.assertEqual(p6["mtp_n_max"], 1)
         self.assertIn("-cmoe", p6["flags"])
         self.assertIn("--moe-cache-mib", p6["flags"])
 
+        p6_32k = select_llama_profile(6144, ctx=32768, enable_mtp=True)
+        self.assertEqual(p6_32k["moe_cache_mib"], 2200)
+        self.assertAlmostEqual(p6_32k["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p6_32k["mtp_n_max"], 2)
+
         p6_off = select_llama_profile(6144, ctx=131072, enable_mtp=True, moe_cache_mib=0)
         self.assertEqual(p6_off["moe_cache_mib"], 0)
-        self.assertEqual(p6_off["ncmoe"], 32)
+        self.assertEqual(p6_off["ncmoe"], 34)
         self.assertIn("-ncmoe", p6_off["flags"])
-        self.assertIn("32", p6_off["flags"])
+        self.assertIn("34", p6_off["flags"])
         self.assertEqual(p6_off["mtp_n_max"], 1)
 
         p8 = select_llama_profile(8192, ctx=131072, enable_mtp=True)

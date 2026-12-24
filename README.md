@@ -530,14 +530,16 @@ llama-server \
 
 #### 4. Exact Recipe — **6 GB / 8 GB GPU + 32 GB RAM** (Dynamic MoE Cache + `IQ4_NL` Shard-2 = `26.64 GB` Total)
 ```bash
-# 6 GB VRAM: --moe-cache-mib 2000 | 8 GB VRAM: --moe-cache-mib 3800
+# 6 GB VRAM @ 124K: --moe-cache-mib 1800 --spec-draft-n-max 1 (37.70 Code / 35.77 Thai @ 0K; 34.64 tok/s @ filled 120K!)
+# 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2
 # Symlink Unsloth's 11.52 GB IQ4_NL shard-2 as `...-00002-of-00002.gguf` so total RAM stays 26.64 GB.
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
   -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
-  -ctk q4_0 -ctv q4_0 -c 131072 -b 1024 -ub 512 -t 6 -np 1 \
-  --moe-cache-mib 2000 --moe-cache-cpu-share 0.90 \
-  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2 --spec-draft-p-min 0.0 \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 8 -np 1 \
+  --moe-cache-mib 1800 --moe-cache-cpu-share 0.90 \
+  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
   --port 8080
 ```
 
@@ -714,6 +716,20 @@ Weight-compatibility verified between `GSQ-RCO-Q2_0` (`37.62 GB`) and `GSQ-RCO-I
 - **WikiText-2 PPL (32 chunks):** `Q2_0` `2.9838 ± 0.0678` → **`SubMoE-T2-42GB` `2.8543 ± 0.0635`** (**`21.4%`** gap closed toward `IQ3_S` `2.3795 ± 0.0496`; sensitivity-ranked knapsack splicing is planned to close more of this gap).
 - **`llama-bench` 32 GB hybrid (`pp512 / tg128`):** `SubMoE-T2-42GB` (`-ncmoe 22`) **`254.32 / 24.75 tok/s`** (**`+27.1% / +40.4%`** vs `IQ3_S` `-ncmoe 30` `200.06 / 17.63`; `Q2_0` `-ncmoe 14` `494.84 / 29.52`).
 - **Real E2E `llama-server` `cache20g_s90` (`Exp 37c`, `exp37c_e2e_cache.jsonl`, run 1 cold → run 2 warmed):** `SubMoE-T2-42GB` `23.64→27.54` Code / `25.43→27.49` Thai (**`+12.2%`** vs `-ncmoe 22` `24.54`), and `IQ3_S` `23.20→26.69` Code / `24.67→25.62` Thai (**`+62.0%`** vs `-ncmoe 30` `16.48`), confirming both large cache gains on VRAM-spilled 125B models and cold-cache warmup behavior (`Q2_0`: `25.20→29.07` vs `-ncmoe 14` `29.26`; `tau=0.10` roughly neutral in cached mode).
+
+### H. `Exp 41–42b` & `Exp 29b`: Real 6 GB VRAM + 32 GB RAM (`GTX 1660 SUPER` + `i7-11700` `AVX-512`)
+
+Verified on **both** a 6 GB-capped `RTX 2080 Ti` (`--mem=32G` cgroup, `Exp 41`, `results/qwen4_exp41_nillapat_6gb_32gram.json`) and a **physical `GTX 1660 SUPER 6 GB` + `i7-11700` + `32 GB Windows RAM` (`b13683 CUDA 12.4`, `Exp 42/42b`, `results/qwen4_exp42_gtx1660super_i7_11700_32gb.json`, `results/qwen4_exp42b_gtx1660super_real_120k.json`)**, running **`SubMoE-T2 + IQ4_NL` (`26.64 GB`)** at **124K (`-c 126976`)**:
+
+| Platform (`6 GB VRAM + 32 GB RAM`) | Config | 0K Code / Thai (`tok/s`) | Filled `120K` Prefill / Turn 2 Decode | Peak VRAM / Needle |
+| :--- | :--- | :---: | :---: | :---: |
+| Nillapat 6 GB Cap (Xeon DDR4) | `-ncmoe 34, MTP=1` *(note: `-ncmoe 32` = 6,698 MiB!)* | `25.46 / 24.07` | `252.2` / `23.51 tok/s` | `6,072 MiB` / PASS |
+| **Nillapat 6 GB Cap (Xeon DDR4)** | **`cache=2,000, s=0.90, MTP=1`** | **`40.90 / 39.39`** (`+62.1%`) | `225.9` / **`30.22 tok/s`** (**`+28.5%`**) | **`5,522 MiB`** / PASS |
+| `GTX 1660 SUPER` 6 GB (i7-11700) | `-cmoe -t 6, MTP=1` | `21.09 / 20.57` | `92.6` / `19.47 tok/s` | `3,879 MiB` / PASS |
+| **`GTX 1660 SUPER` 6 GB (i7-11700)** | **`cache=1,800, s=0.90, MTP=1` (124K)** | **`37.70 / 35.77`** (**`+91.7%`** vs t=8) | **`101.8`** / **`34.64 tok/s`** (**`1.78×`**!) | **`5,675 MiB`** / PASS |
+| **`GTX 1660 SUPER` 6 GB (i7-11700)** | **`cache=2,200, s=0.90, MTP=2` (32K)** | **`42.39 / 37.09`** | — | `5,291 MiB` |
+
+- **Intel `i7-11700` `AVX-512` `v4.0` Integer AXPY (`Exp 29b`, `results/qwen4_exp29b_i7_11700_avx512.txt`, `cos = 0.999948`):** Cold DDR4 (`24.8 GB/s` cap) hits **`1.44×–1.64×` vs `Q4_0`** (`v4.0 2-bit GU 13.92 ms` vs `Q4 22.80 ms`), and L2-cached compute-only speeds up **`+12.2%–14.3%` over AVX2** (`5.89–5.94` vs `6.61–6.79 ms`).
 
 ---
 

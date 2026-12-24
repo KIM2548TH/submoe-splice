@@ -68,6 +68,14 @@ pipeline_tag: text-generation
 | **★ CUDA0 + Cache `900 MiB`, `cpu-share=0.90` (`-c 32768`, `MTP n_max=2`)** | **`3,780 MiB`** | **`51.47`** *(n=3: `52.40–55.42`)* | **`42.35`** *(n=1: `42.4–47.2`)* | **cache unlocks MTP `n=2/3`!** |
 | **Real Filled `120,036`-tok Haystack (`-c 126976`, `Exp 40` Turn 2)** | **`3,678 MiB`** | **`30.74 tok/s`** *(vs `-cmoe` `26.46`, **`+16.2%`**)* | **Prefill `254.55 tok/s` (`471.6s`)** | **Needle 100% PASS, 0 OOM** |
 
+**Real 6 GB Desktop (`GTX 1660 SUPER 6 GB + i7-11700 + 32 GB Windows RAM`, `SubMoE-T2 + IQ4_NL = 26.64 GB`, `b13683 CUDA 12.4`, `Exp 42 / 42b`):**
+
+| Mode | Context | Code / Thai (`tok/s`) | Filled `119,989`-tok Turn 2 Decode | Peak VRAM / Needle |
+| :--- | :---: | :---: | :---: | :---: |
+| `-cmoe -t 6` (`MTP n_max=1`) | `124K` | `21.09 / 20.57` | `19.47 tok/s` (`pp=92.63 tok/s`) | `3,879 MiB` / PASS |
+| **★ `--moe-cache-mib 1800 --moe-cache-cpu-share 0.90` (`MTP=1`)** | **`124K`** | **`37.70 / 35.77`** (**`+91.7%`** vs t=8!) | **`34.64 tok/s` (`1.78×`!, `pp=101.78 tok/s`)** | **`5,675 MiB`** / **PASS** |
+| **★ `--moe-cache-mib 2200 --moe-cache-cpu-share 0.90` (`MTP=2`)** | **`32K`** | **`42.39 / 37.09`** | — | `5,291 MiB` |
+
 *(At 128K on 4 GB VRAM, `--moe-cache-cpu-share 0.80–0.98` forms a fast lossless plateau and beats `share=0.0` [PCIe thrashing] and `share=1.0` [frozen cache]. On 32K where `900–1,200 MiB` fits in VRAM, caching unlocks `MTP n_max=2/3` cleanly!)*
 
 ### 3. 32 GB RAM Laptop Option (`26.64 GB` Total via `IQ4_NL` n-gram Shard 2, `Exp 38`) & Independent RTX 5060 Reproduction (`PR #2`)
@@ -106,16 +114,18 @@ llama-server \
 ```
 *(Fits 100% inside `14,497 MiB` VRAM with zero CPU offload — `2.10×` faster than spilled `Q4_K_S` and `3.59×` faster 123K prefill!)*
 
-### 2. 6 GB / 8 GB GPU + 32 GB RAM — Dynamic MoE Cache + `MTP n_max=2`
+### 2. 6 GB / 8 GB GPU + 32 GB RAM — Dynamic MoE Cache (`34.64 tok/s` @ Filled 120K on GTX 1660 SUPER!)
 ```bash
-# Use --moe-cache-mib 2000 for 6 GB VRAM, or 3800 for 8 GB VRAM (or run `submoe-serve --auto-tune`!)
+# 6 GB VRAM @ 124K: --moe-cache-mib 1800 --spec-draft-n-max 1 (37.70/35.77 @ 0K, 34.64 tok/s @ 120K filled!)
+# 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 (or run `submoe-serve --auto-tune`!)
 # For 32 GB RAM, pair shard-1 (15.12 GB) with Unsloth's 11.52 GB IQ4_NL shard-2 -> 26.64 GB total (zero swap!).
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
   -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
-  -ctk q4_0 -ctv q4_0 -c 131072 -b 1024 -ub 512 -t 6 -np 1 \
-  --moe-cache-mib 2000 --moe-cache-cpu-share 0.90 \
-  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2 --spec-draft-p-min 0.0 \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 8 -np 1 \
+  --moe-cache-mib 1800 --moe-cache-cpu-share 0.90 \
+  --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
   --port 8080
 ```
 
