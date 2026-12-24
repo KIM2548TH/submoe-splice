@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 18/18 Passing](https://img.shields.io/badge/tests-18%2F18%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 21/21 Passing](https://img.shields.io/badge/tests-21%2F21%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
@@ -558,7 +558,7 @@ submoe-splice/
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..15)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
-└── tests/test_submoe.py      # 18/18 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI)
+└── tests/test_submoe.py      # 21/21 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI & auto-tuner)
 ```
 
 ---
@@ -621,6 +621,33 @@ Following [PR #2](results/independent_rtx5060_t2/README.md) (RTX 5060 8 GB / 32 
 Research patches are saved under `patches/` for transparency (not yet recommended over stock `SubMoE-T2` / `SUBMOE_SKIP_TAU`):
 - **CPU Online-Repack `Col-Q4_0` (`Exp 34b`, `results/qwen4_exp34b_online_repack_colq4_nillapat.jsonl`, Ryzen 9 9950X):** Exact dual-skip worked and sped up over dense `Col-Q4_0` (`SubMoE_T2`: `40.38 → 41.11 → 42.17 tok/s`, **`+4.4%`**; `Q4_K_S`: `36.29 → 36.78 → 37.41 tok/s`, **`+3.1%`**), **but lost E2E to stock `CPU_REPACK`** (`SubMoE_T2` `44.87–45.26`, `Q4_K_S` `40.86–40.93`, `-6.9% to -8.6%`) due to `4.5 bpw` expansion + AXPY overhead at `22–33%` sparsity.
 - **CUDA In-VRAM `Col-Q4_0` / `Col-NF3` (`Exp 35b`, `results/qwen4_exp35_cuda_dualskip_rtx2080ti.jsonl`, `4× RTX 2080 Ti` 44 GB SM 7.5):** Fixed `Col-NF3` warp-shuffle divergence (PPL `8.44 → 6.3552`, `29.1 → 71.56 tok/s`). Dual-skip (`17.3–22.2%` actual skip) speeds up column-major `W_down` by **`+4.4%–6.1%`** (`SubMoE_T2`: `Col-Q4_0` `70.60 → 74.26`, `Col-NF3` `68.57 → 71.56`; `Q4_K_S`: `Col-Q4_0` `65.30 → 68.67`, `Col-NF3` `62.50 → 66.31`; PPL `6.2315` stock vs `6.2519` `colq4_ds10` / `6.4074` `colnf3_ds10`), but still trails stock row-major `SubMoE_T2` (`75.78 tok/s`) at `B=1` and the prototype currently retains the original `W_down` buffer (`+4.48–5.76 GB` VRAM).
+
+### F. `Exp 39–40`: 4 GB Laptop Lossless MoE VRAM Cache, Steady-State Auto-Tuner (`submoe-serve --auto-tune`) & Real Filled 120K E2E
+
+Built-in `--moe-cache-mib` + `--moe-cache-cpu-share` tuning on a real RTX 3050 Ti 4 GB laptop (`CUDA0`, `UD-IQ2_XXS`, `SUBMOE_SKIP_TAU=0.10`, `results/qwen4_exp39_laptop_cuda_cache_tuning.json`, `results/qwen4_exp39b_laptop_share_mtp_skip.json`):
+- **128K ctx (`-c 131072`, `350 MiB` cache, `MTP n_max=1`):** `-cmoe` baseline (`33.43` Code / `31.55` Thai) jumps into a lossless plateau across `cpu-share=0.80–0.98`, peaking at **`42.44` Code / `37.10` Thai** (`share=0.98`, `+27%` vs `-cmoe`; `share=0.90`: `39.57 / 38.75`).
+- **32K ctx (`-c 32768`, `900 MiB` cache, `share=0.90`):** Higher VRAM headroom unlocks deeper MTP drafting — `MTP n_max=2` hits **`51.47` Code / `42.35` Thai** and `n_max=3` hits **`52.40` Code** / `39.72` Thai (vs `-cmoe` `31.54 / 29.30`).
+- **Steady-State Auto-Tuner (`submoe-serve --auto-tune` v2):** Probes full-batch (`>512` tok) prefill scratch VRAM headroom (`250 MiB` safety reserve) before sizing `--moe-cache-mib`, and uses cache/share-adaptive warmup (`recommended_warmup_tokens`) to prevent cold-cache bias at high `cpu-share`. On RTX 3050 Ti @ 124K (`-c 126976`), it automatically selects `cache=300 MiB, cpu-share=0.80, mtp_n_max=1` (`code=41.18, prose=37.94, score=39.53` vs `-cmoe` `32.15 / 28.99`, `+29.5%`).
+
+Validated end-to-end on a **real filled `120,036`-token bilingual haystack** (`Exp 40`, `results/qwen4_exp40_laptop_real_124k_filled_e2e.json`, `-c 126976`, `tau=0.10`, `MTP n_max=1`, needle buried at ~60K depth):
+
+| Metric (`RTX 3050 Ti 4 GB`, `CUDA0`) | `-cmoe` Baseline | `autotuned_124k` (`300 MiB, share=0.80`) | Delta |
+| :--- | :---: | :---: | :---: |
+| 0K Long Code (`384 tok`) | `28.24 tok/s` | **`32.36 tok/s`** | **`+14.6%`** |
+| 0K Long Thai (`384 tok`) | `25.62 tok/s` | **`31.55 tok/s`** | **`+23.1%`** |
+| 120K Turn 1 Prefill (`120,036 tok`) | `253.39 tok/s` (`473.7s`) | **`254.55 tok/s`** (`471.6s`) | `+0.5%` (no penalty) |
+| 120K Turn 1 Decode (`61/86 tok`) | `25.51 tok/s` | **`26.46 tok/s`** | `+3.7%` |
+| **120K Turn 2 Decode (`cache_n=120,045`, `256 tok`)** | `26.46 tok/s` | **`30.74 tok/s`** | **`+16.2%`** |
+| Peak VRAM / Needle Retrieval (@ 60K) | `3,336 MiB` / **PASS** | **`3,678 MiB`** / **PASS** | Zero OOM |
+
+*(Note: Sustained 384-tok laptop runs are lower than 160-tok auto-tune probes for both configs due to thermal/power throttling and broader expert working set, but the relative cache gain holds cleanly at both 0K and filled 120K KV.)*
+
+### G. `Exp 37 & 37c`: Cross-Model Frontier Validation (`Qwen3.8-Flash-Next 125B`, `2× RX 9070 XT` 32 GB)
+
+Weight-compatibility verified between `GSQ-RCO-Q2_0` (`37.62 GB`) and `GSQ-RCO-IQ3_S` (`54.82 GB`): **`F32 292/292`, `Q8_0 1/1`**. Spliced **`SubMoE-T2-42GB`** (`41.89 GB`, `254/1,223` tensors: `239` non-MoE + `15` MoE) using a fixed heuristic splice (`results/qwen38_exp37_t2_42gb/summary.json`):
+- **WikiText-2 PPL (32 chunks):** `Q2_0` `2.9838 ± 0.0678` → **`SubMoE-T2-42GB` `2.8543 ± 0.0635`** (**`21.4%`** gap closed toward `IQ3_S` `2.3795 ± 0.0496`; sensitivity-ranked knapsack splicing is planned to close more of this gap).
+- **`llama-bench` 32 GB hybrid (`pp512 / tg128`):** `SubMoE-T2-42GB` (`-ncmoe 22`) **`254.32 / 24.75 tok/s`** (**`+27.1% / +40.4%`** vs `IQ3_S` `-ncmoe 30` `200.06 / 17.63`; `Q2_0` `-ncmoe 14` `494.84 / 29.52`).
+- **Real E2E `llama-server` `cache20g_s90` (`Exp 37c`, `exp37c_e2e_cache.jsonl`, run 1 cold → run 2 warmed):** `SubMoE-T2-42GB` `23.64→27.54` Code / `25.43→27.49` Thai (**`+12.2%`** vs `-ncmoe 22` `24.54`), and `IQ3_S` `23.20→26.69` Code / `24.67→25.62` Thai (**`+62.0%`** vs `-ncmoe 30` `16.48`), confirming both large cache gains on VRAM-spilled 125B models and cold-cache warmup behavior (`Q2_0`: `25.20→29.07` vs `-ncmoe 14` `29.26`; `tau=0.10` roughly neutral in cached mode).
 
 ---
 

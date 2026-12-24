@@ -1,0 +1,16 @@
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+WARNING: radv is not a conformant Vulkan implementation, testing use only.
+0.01.121.059 W common_fit_params: failed to fit params to free device memory: n_gpu_layers already set by user to 99, abort
+0.01.233.053 W llama_model_loader: tensor overrides to CPU are used with mmap enabled - consider using --load-mode none for better performance
+0.31.360.114 I cmn          init: llama threadpool init, n_threads = 16
+0.34.095.895 I 
+0.34.095.998 I system_info: n_threads = 16 (n_threads_batch = 16) / 32 | Vulkan : NATIVE_FP8 = 1 | CPU : SSE3 = 1 | SSSE3 = 1 | AVX = 1 | AVX2 = 1 | F16C = 1 | FMA = 1 | BMI2 = 1 | AVX512 = 1 | AVX512_VBMI = 1 | AVX512_VNNI = 1 | AVX512_BF16 = 1 | LLAMAFILE = 1 | OPENMP = 1 | REPACK = 1 | 
+0.34.096.161 I perplexity: tokenizing the input ..
+0.34.581.799 I perplexity: tokenization took 485.633 ms
+0.34.581.869 I perplexity: calculating perplexity over 32 chunks, n_ctx=512, batch_size=2048, n_seq=4
+3.20.239.447 I perplexity: 165.66 seconds per pass - ETA 22.08 minutes
+[1]2.4266,[2]3.0553,[3]2.3538,[4]2.0172,[5]1.9126,[6]1.8167,[7]1.7765,[8]1.7587,[9]1.7312,[10]1.6861,[11]1.7105,[12]1.8305,[13]1.9011,[14]2.0122,[15]2.1289,[16]2.1845,[17]2.3153,[18]2.5176,[19]2.5110,[20]2.4506,[21]2.5187,[22]2.5039,[23]2.4599,[24]2.3888,[25]2.3423,[26]2.3077,[27]2.2608,[28]2.3171,[29]2.3155,[30]2.3441,[31]2.3591,[32]2.3795,
+5.23.305.677 I Final estimate: PPL = 2.3795 +/- 0.04956
+
+5.23.309.083 W ~llama_context:    Vulkan0 compute buffer size of 881.8066 MiB, does not match expectation of 579.0567 MiB
+5.23.309.091 W ~llama_context:    Vulkan1 compute buffer size of 530.8926 MiB, does not match expectation of 530.0176 MiB

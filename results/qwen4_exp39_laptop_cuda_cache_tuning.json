@@ -1,0 +1,556 @@
+[
+  {
+    "name": "cmoe_t6_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe"
+    ],
+    "vram_mib": 3444,
+    "code": [
+      {
+        "tg_tps": 29.81,
+        "tg_ms_per_tok": 33.55,
+        "pp_tps": 63.51,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 33.43,
+        "tg_ms_per_tok": 29.91,
+        "pp_tps": 60.41,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 24.96,
+        "tg_ms_per_tok": 40.07,
+        "pp_tps": 32.1,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 31.55,
+        "tg_ms_per_tok": 31.69,
+        "pp_tps": 44.64,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "cmoe_t8_128k",
+    "ctx": 131072,
+    "threads": 8,
+    "extra_args": [
+      "-cmoe"
+    ],
+    "vram_mib": 3444,
+    "code": [
+      {
+        "tg_tps": 32.63,
+        "tg_ms_per_tok": 30.64,
+        "pp_tps": 57.97,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 32.49,
+        "tg_ms_per_tok": 30.78,
+        "pp_tps": 60.08,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 27.11,
+        "tg_ms_per_tok": 36.89,
+        "pp_tps": 49.1,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 29.46,
+        "tg_ms_per_tok": 33.95,
+        "pp_tps": 52.49,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "cmoe_t10_128k",
+    "ctx": 131072,
+    "threads": 10,
+    "extra_args": [
+      "-cmoe"
+    ],
+    "vram_mib": 3444,
+    "code": [
+      {
+        "tg_tps": 25.46,
+        "tg_ms_per_tok": 39.27,
+        "pp_tps": 54.02,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 32.19,
+        "tg_ms_per_tok": 31.07,
+        "pp_tps": 55.62,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 23.07,
+        "tg_ms_per_tok": 43.35,
+        "pp_tps": 26.48,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 30.49,
+        "tg_ms_per_tok": 32.8,
+        "pp_tps": 43.42,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "cmoe_t12_128k",
+    "ctx": 131072,
+    "threads": 12,
+    "extra_args": [
+      "-cmoe"
+    ],
+    "vram_mib": 3444,
+    "code": [
+      {
+        "tg_tps": 23.28,
+        "tg_ms_per_tok": 42.96,
+        "pp_tps": 47.2,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 23.5,
+        "tg_ms_per_tok": 42.55,
+        "pp_tps": 44.28,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 20.17,
+        "tg_ms_per_tok": 49.59,
+        "pp_tps": 39.69,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 22.97,
+        "tg_ms_per_tok": 43.53,
+        "pp_tps": 32.17,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "cmoe_t6_poll100_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "--poll",
+      "100",
+      "-cmoe"
+    ],
+    "vram_mib": 3444,
+    "code": [
+      {
+        "tg_tps": 31.22,
+        "tg_ms_per_tok": 32.03,
+        "pp_tps": 52.44,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 32.22,
+        "tg_ms_per_tok": 31.04,
+        "pp_tps": 54.83,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 26.95,
+        "tg_ms_per_tok": 37.11,
+        "pp_tps": 41.08,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 31.33,
+        "tg_ms_per_tok": 31.91,
+        "pp_tps": 54.46,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "ncmoe39_t6_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-ncmoe",
+      "39"
+    ],
+    "error": "died rc=1",
+    "log_tail": [
+      "0.05.483.508 E cmn  common_init_: failed to create context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.05.483.512 E cmn  common_init_: failed to create context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.05.483.516 E srv    load_model: failed to create_context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.05.483.532 I srv    operator(): operator(): cleaning up before exit...",
+      "0.05.484.170 E srv  server_run_i: exiting due to model loading error"
+    ],
+    "cache_lines": []
+  },
+  {
+    "name": "ncmoe38_t6_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-ncmoe",
+      "38"
+    ],
+    "error": "died rc=1",
+    "log_tail": [
+      "0.02.105.533 E cmn  common_init_: failed to create context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.02.105.537 E cmn  common_init_: failed to create context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.02.105.541 E srv    load_model: failed to create_context with model '/home/kimbiaw/local_llm/.magnitude/models/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00001-of-00002.gguf'",
+      "0.02.105.564 I srv    operator(): operator(): cleaning up before exit...",
+      "0.02.106.267 E srv  server_run_i: exiting due to model loading error"
+    ],
+    "cache_lines": []
+  },
+  {
+    "name": "cache350_share0_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "350",
+      "--moe-cache-cpu-share",
+      "0.0"
+    ],
+    "vram_mib": 3794,
+    "code": [
+      {
+        "tg_tps": 31.27,
+        "tg_ms_per_tok": 31.98,
+        "pp_tps": 42.34,
+        "draft_n": 71,
+        "draft_acc": 55
+      },
+      {
+        "tg_tps": 31.35,
+        "tg_ms_per_tok": 31.89,
+        "pp_tps": 53.88,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 31.31,
+        "tg_ms_per_tok": 31.94,
+        "pp_tps": 61.27,
+        "draft_n": 73,
+        "draft_acc": 53
+      },
+      {
+        "tg_tps": 32.0,
+        "tg_ms_per_tok": 31.25,
+        "pp_tps": 62.85,
+        "draft_n": 73,
+        "draft_acc": 53
+      }
+    ]
+  },
+  {
+    "name": "cache350_share90_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "350",
+      "--moe-cache-cpu-share",
+      "0.90"
+    ],
+    "vram_mib": 3782,
+    "code": [
+      {
+        "tg_tps": 38.3,
+        "tg_ms_per_tok": 26.11,
+        "pp_tps": 47.98,
+        "draft_n": 73,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 39.89,
+        "tg_ms_per_tok": 25.07,
+        "pp_tps": 55.64,
+        "draft_n": 70,
+        "draft_acc": 57
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 35.8,
+        "tg_ms_per_tok": 27.93,
+        "pp_tps": 52.26,
+        "draft_n": 73,
+        "draft_acc": 53
+      },
+      {
+        "tg_tps": 36.66,
+        "tg_ms_per_tok": 27.28,
+        "pp_tps": 43.78,
+        "draft_n": 73,
+        "draft_acc": 53
+      }
+    ]
+  },
+  {
+    "name": "cache350_share100_128k",
+    "ctx": 131072,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "350",
+      "--moe-cache-cpu-share",
+      "1.0"
+    ],
+    "vram_mib": 3782,
+    "code": [
+      {
+        "tg_tps": 31.83,
+        "tg_ms_per_tok": 31.41,
+        "pp_tps": 52.42,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 32.51,
+        "tg_ms_per_tok": 30.76,
+        "pp_tps": 48.54,
+        "draft_n": 70,
+        "draft_acc": 57
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 29.35,
+        "tg_ms_per_tok": 34.07,
+        "pp_tps": 43.07,
+        "draft_n": 78,
+        "draft_acc": 49
+      },
+      {
+        "tg_tps": 26.78,
+        "tg_ms_per_tok": 37.34,
+        "pp_tps": 50.67,
+        "draft_n": 78,
+        "draft_acc": 49
+      }
+    ]
+  },
+  {
+    "name": "cmoe_t6_32k",
+    "ctx": 32768,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe"
+    ],
+    "vram_mib": 2516,
+    "code": [
+      {
+        "tg_tps": 28.2,
+        "tg_ms_per_tok": 35.46,
+        "pp_tps": 54.32,
+        "draft_n": 68,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 31.54,
+        "tg_ms_per_tok": 31.71,
+        "pp_tps": 46.55,
+        "draft_n": 68,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 21.53,
+        "tg_ms_per_tok": 46.45,
+        "pp_tps": 33.1,
+        "draft_n": 72,
+        "draft_acc": 54
+      },
+      {
+        "tg_tps": 29.3,
+        "tg_ms_per_tok": 34.13,
+        "pp_tps": 50.07,
+        "draft_n": 71,
+        "draft_acc": 55
+      }
+    ]
+  },
+  {
+    "name": "cache900_share0_32k",
+    "ctx": 32768,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "900",
+      "--moe-cache-cpu-share",
+      "0.0"
+    ],
+    "vram_mib": 3416,
+    "code": [
+      {
+        "tg_tps": 40.3,
+        "tg_ms_per_tok": 24.81,
+        "pp_tps": 57.22,
+        "draft_n": 69,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 40.75,
+        "tg_ms_per_tok": 24.54,
+        "pp_tps": 57.2,
+        "draft_n": 69,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 33.98,
+        "tg_ms_per_tok": 29.43,
+        "pp_tps": 36.49,
+        "draft_n": 74,
+        "draft_acc": 52
+      },
+      {
+        "tg_tps": 37.73,
+        "tg_ms_per_tok": 26.5,
+        "pp_tps": 58.78,
+        "draft_n": 74,
+        "draft_acc": 52
+      }
+    ]
+  },
+  {
+    "name": "cache900_share90_32k",
+    "ctx": 32768,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "900",
+      "--moe-cache-cpu-share",
+      "0.90"
+    ],
+    "vram_mib": 3420,
+    "code": [
+      {
+        "tg_tps": 45.55,
+        "tg_ms_per_tok": 21.96,
+        "pp_tps": 69.99,
+        "draft_n": 69,
+        "draft_acc": 58
+      },
+      {
+        "tg_tps": 43.98,
+        "tg_ms_per_tok": 22.74,
+        "pp_tps": 64.27,
+        "draft_n": 71,
+        "draft_acc": 56
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 37.71,
+        "tg_ms_per_tok": 26.52,
+        "pp_tps": 50.78,
+        "draft_n": 78,
+        "draft_acc": 48
+      },
+      {
+        "tg_tps": 42.43,
+        "tg_ms_per_tok": 23.57,
+        "pp_tps": 57.0,
+        "draft_n": 79,
+        "draft_acc": 48
+      }
+    ]
+  },
+  {
+    "name": "cache900_share100_32k",
+    "ctx": 32768,
+    "threads": 6,
+    "extra_args": [
+      "-cmoe",
+      "--moe-cache-mib",
+      "900",
+      "--moe-cache-cpu-share",
+      "1.0"
+    ],
+    "vram_mib": 3420,
+    "code": [
+      {
+        "tg_tps": 31.98,
+        "tg_ms_per_tok": 31.27,
+        "pp_tps": 58.39,
+        "draft_n": 71,
+        "draft_acc": 56
+      },
+      {
+        "tg_tps": 33.45,
+        "tg_ms_per_tok": 29.89,
+        "pp_tps": 59.45,
+        "draft_n": 69,
+        "draft_acc": 58
+      }
+    ],
+    "thai": [
+      {
+        "tg_tps": 27.9,
+        "tg_ms_per_tok": 35.85,
+        "pp_tps": 55.97,
+        "draft_n": 81,
+        "draft_acc": 45
+      },
+      {
+        "tg_tps": 29.72,
+        "tg_ms_per_tok": 33.64,
+        "pp_tps": 58.02,
+        "draft_n": 78,
+        "draft_acc": 48
+      }
+    ]
+  }
+]

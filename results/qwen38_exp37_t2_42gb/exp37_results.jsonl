@@ -1,0 +1,9 @@
+{"kind": "ppl", "model": "Q2_0", "ncmoe": 14, "ppl_line": "1.20.469.607 I Final estimate: PPL = 2.9838 +/- 0.06777"}
+{"kind": "bench", "tier": "32g", "model": "Q2_0", "ncmoe": 14, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 494.84, "stddev_ts": 4.24}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 29.52, "stddev_ts": 0.17}]}
+{"kind": "bench", "tier": "cpu_moe", "model": "Q2_0", "ncmoe": 48, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 250.58, "stddev_ts": 5.76}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 25.36, "stddev_ts": 0.1}]}
+{"kind": "ppl", "model": "SubMoE_T2_42GB", "ncmoe": 22, "ppl_line": "1.37.367.755 I Final estimate: PPL = 2.8543 +/- 0.06354"}
+{"kind": "bench", "tier": "32g", "model": "SubMoE_T2_42GB", "ncmoe": 22, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 254.32, "stddev_ts": 0.38}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 24.75, "stddev_ts": 0.23}]}
+{"kind": "bench", "tier": "cpu_moe", "model": "SubMoE_T2_42GB", "ncmoe": 48, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 241.28, "stddev_ts": 4.76}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 24.21, "stddev_ts": 0.2}]}
+{"kind": "ppl", "model": "IQ3_S", "ncmoe": 30, "ppl_line": "5.23.305.677 I Final estimate: PPL = 2.3795 +/- 0.04956"}
+{"kind": "bench", "tier": "32g", "model": "IQ3_S", "ncmoe": 30, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 200.06, "stddev_ts": 3.38}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 17.63, "stddev_ts": 0.05}]}
+{"kind": "bench", "tier": "cpu_moe", "model": "IQ3_S", "ncmoe": 48, "rows": [{"n_prompt": 512, "n_gen": 0, "avg_ts": 212.79, "stddev_ts": 2.18}, {"n_prompt": 0, "n_gen": 128, "avg_ts": 21.88, "stddev_ts": 0.08}]}

@@ -1,0 +1,79 @@
+{
+  "experiment": "Exp 37: Qwen3.8-Flash-Next 125B SubMoE-T2-42GB (Nillapat 2x RX 9070 XT 32GB VRAM + 60GB RAM, Vulkan b13385)",
+  "shard2_ngram_gb": 28.8,
+  "sizes_shard1_gb": {
+    "Q2_0": 37.62,
+    "SubMoE_T2_42GB": 41.89,
+    "IQ3_S": 54.82
+  },
+  "weight_compatibility_q2_0_vs_iq3_s": {
+    "f32_identical": "292/292",
+    "q8_0_identical": "1/1",
+    "compatible": true
+  },
+  "splice_meta": {
+    "base": "Qwen3.8-Flash-Next-GSQ-RCO-Q2_0-00001-of-00002.gguf",
+    "donor": "Qwen3.8-Flash-Next-GSQ-RCO-IQ3_S-00001-of-00002.gguf",
+    "out": "Qwen3.8-Flash-Next-SubMoE-T2-42GB-00001-of-00002.gguf",
+    "final_gb": 41.89,
+    "total_tensors": 1223,
+    "replaced_total": 254,
+    "replaced_non_moe": 239,
+    "replaced_moe": 15
+  },
+  "ppl_eval_config": "WikiText-2 local, c=512, 32 chunks, fa=on, lzm=auto, t=16",
+  "wikitext2_ppl_gap_closed_pct": 21.4,
+  "models": {
+    "Q2_0": {
+      "ppl": 2.9838,
+      "ppl_err": 0.06777,
+      "ncmoe_32g": 14,
+      "bench_32g": {
+        "pp512_tps": 494.84,
+        "pp512_std": 4.24,
+        "tg128_tps": 29.52,
+        "tg128_std": 0.17
+      },
+      "bench_cpu_moe": {
+        "pp512_tps": 250.58,
+        "pp512_std": 5.76,
+        "tg128_tps": 25.36,
+        "tg128_std": 0.1
+      }
+    },
+    "SubMoE_T2_42GB": {
+      "ppl": 2.8543,
+      "ppl_err": 0.06354,
+      "ncmoe_32g": 22,
+      "bench_32g": {
+        "pp512_tps": 254.32,
+        "pp512_std": 0.38,
+        "tg128_tps": 24.75,
+        "tg128_std": 0.23
+      },
+      "bench_cpu_moe": {
+        "pp512_tps": 241.28,
+        "pp512_std": 4.76,
+        "tg128_tps": 24.21,
+        "tg128_std": 0.2
+      }
+    },
+    "IQ3_S": {
+      "ppl": 2.3795,
+      "ppl_err": 0.04956,
+      "ncmoe_32g": 30,
+      "bench_32g": {
+        "pp512_tps": 200.06,
+        "pp512_std": 3.38,
+        "tg128_tps": 17.63,
+        "tg128_std": 0.05
+      },
+      "bench_cpu_moe": {
+        "pp512_tps": 212.79,
+        "pp512_std": 2.18,
+        "tg128_tps": 21.88,
+        "tg128_std": 0.08
+      }
+    }
+  }
+}

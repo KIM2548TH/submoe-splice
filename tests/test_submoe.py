@@ -504,6 +504,62 @@ class TestSubMoESplice(unittest.TestCase):
             res = splicer.splice_to_gguf(out_gguf, ["blk.0.ffn_up_exps.weight"], allow_incompatible=True)
             self.assertEqual(res["actual_file_bytes"], os.path.getsize(out_gguf))
 
+    def test_serve_cli_auto_cache_and_mtp_scaling(self):
+        p128 = select_llama_profile(4096, ctx=131072, enable_mtp=True)
+        self.assertEqual(p128["moe_cache_mib"], 350)
+        self.assertAlmostEqual(p128["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p128["mtp_n_max"], 1)
+        self.assertIn("--moe-cache-mib", p128["flags"])
+        self.assertIn("350", p128["flags"])
+        self.assertIn("--moe-cache-cpu-share", p128["flags"])
+        self.assertIn("0.90", p128["flags"])
+
+        p32 = select_llama_profile(4096, ctx=32768, enable_mtp=True)
+        self.assertEqual(p32["moe_cache_mib"], 900)
+        self.assertAlmostEqual(p32["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p32["mtp_n_max"], 2)
+
+        poff = select_llama_profile(4096, ctx=131072, enable_mtp=True, moe_cache_mib=0)
+        self.assertEqual(poff["moe_cache_mib"], 0)
+        self.assertNotIn("--moe-cache-mib", poff["flags"])
+        self.assertNotIn("--moe-cache-cpu-share", poff["flags"])
+
+    def test_serve_cli_autotune_scoring_and_cache_roundtrip(self):
+        from submoe.serve_cli import (
+            load_autotune_cache,
+            make_autotune_key,
+            save_autotune_cache,
+            score_workload_tps,
+        )
+
+        # Balanced geometric mean penalizes lopsided configs vs code/prose modes
+        self.assertAlmostEqual(score_workload_tps(50.0, 20.0, "balanced"), (50.0 * 20.0) ** 0.5, places=4)
+        self.assertGreater(score_workload_tps(45.0, 42.0, "balanced"), score_workload_tps(52.0, 35.0, "balanced"))
+        self.assertGreater(score_workload_tps(52.0, 35.0, "code"), score_workload_tps(45.0, 42.0, "code"))
+        self.assertGreater(score_workload_tps(35.0, 45.0, "prose"), score_workload_tps(45.0, 35.0, "prose"))
+
+        with tempfile.TemporaryDirectory() as tmpd:
+            cache_path = os.path.join(tmpd, "autotune.json")
+            key = make_autotune_key("NVIDIA GeForce RTX 3050 Ti", "kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", 32768, 0.10, "balanced")
+            entry = {"moe_cache_mib": 900, "moe_cache_cpu_share": 0.90, "mtp_n_max": 2, "score": 43.5}
+            save_autotune_cache(cache_path, key, entry)
+            loaded = load_autotune_cache(cache_path)
+            self.assertIn(key, loaded)
+            self.assertEqual(loaded[key]["moe_cache_mib"], 900)
+            self.assertEqual(loaded[key]["mtp_n_max"], 2)
+
+    def test_serve_cli_recommended_warmup_scales_with_cache_and_share(self):
+        from submoe.serve_cli import recommended_warmup_tokens
+
+        self.assertEqual(recommended_warmup_tokens(0, None), (32, 0))
+        w_small = recommended_warmup_tokens(350, 0.80)
+        w_large = recommended_warmup_tokens(1200, 0.80)
+        w_large_strict = recommended_warmup_tokens(1200, 0.95)
+        self.assertLess(w_small[0], w_large[0])
+        self.assertLess(w_small[1], w_large[1])
+        self.assertGreater(w_large_strict[0], w_large[0])
+        self.assertGreater(w_large_strict[1], w_large[1])
+
 
 if __name__ == "__main__":
     unittest.main()
