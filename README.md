@@ -10,7 +10,7 @@
 
 ## What's new (25 December 2026)
 
-- **SubMoE-T2-Fast-v2, preview.** A new splice of the same official files, 15.28 GB, [on Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF). Mean of five zero-shot tasks:
+- **SubMoE-T2-Fast-v2.** A new splice of the same official files, 15.28 GB, [on Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF). Mean of five zero-shot tasks:
 
   | exam | v2 (15.28 GB) | T2 (15.12 GB) | Q3_K_XXS (14.46 GB) | Q4_K_S (20.92 GB) |
   |---|---|---|---|---|

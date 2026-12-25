@@ -19,7 +19,7 @@ pipeline_tag: text-generation
 
 # Qwen4-35B-A3B-SubMoE-T2 (GGUF — Drop-In ~3-bit Mixed-Precision Splice)
 
-## New: SubMoE-T2-Fast-v2 (preview, 25 December 2026)
+## New: SubMoE-T2-Fast-v2 (25 December 2026)
 
 A second build in this repo, for the same cards as T2. T2 is unchanged and still here.
 
