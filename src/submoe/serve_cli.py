@@ -40,20 +40,23 @@ AUTOTUNE_PROMPTS = {
     "prose": "อธิบายเป็นภาษาไทยอย่างละเอียดว่าทำไมน้ำทะเลถึงเค็ม และความเค็มแต่ละที่ต่างกันเพราะอะไร",
 }
 
-# >512 tokens of non-trivial prose so Probe 0 forces llama-server to materialize
-# its full `-b 512` prefill scratch buffer before sampling free VRAM.
-FULL_BATCH_VRAM_PROBE_PROMPT = (
-    "Read the following technical briefing carefully and summarize its core architectural tradeoffs in two short sentences.\n\n"
-    + "\n".join(
-        f"Section {i:02d}: Distributed inference engines balancing sparse Mixture-of-Experts weights across GPU high-bandwidth memory "
-        f"and host DDR5 channels face distinct bottlenecks between prefill and decode. During prefill, large micro-batches saturate "
-        f"attention and dense projection compute graphs, allocating peak temporary scratch buffers proportional to the configured batch size "
-        f"and context window. During autoregressive decode, single-token generation becomes strictly memory-bandwidth bound, where routing "
-        f"skew creates a long tail of cold experts alongside a compact working set of frequently activated hot experts. Effective caching "
-        f"policies must therefore avoid PCIe thrashing under constrained VRAM while warming steadily to reflect realistic multi-turn serving."
-        for i in range(1, 10)
-    )
+_VRAM_PROBE_SECTION = (
+    "Section {i:02d}: Distributed inference engines balancing sparse Mixture-of-Experts weights across GPU high-bandwidth memory "
+    "and host DDR5 channels face distinct bottlenecks between prefill and decode. During prefill, large micro-batches saturate "
+    "attention and dense projection compute graphs, allocating peak temporary scratch buffers proportional to the configured batch size "
+    "and context window. During autoregressive decode, single-token generation becomes strictly memory-bandwidth bound, where routing "
+    "skew creates a long tail of cold experts alongside a compact working set of frequently activated hot experts. Effective caching "
+    "policies must therefore avoid PCIe thrashing under constrained VRAM while warming steadily to reflect realistic multi-turn serving."
 )
+
+
+def vram_probe_prompt(ub_size: int) -> str:
+    """Prose longer than one full ubatch, so Probe 0 samples free VRAM with the whole prefill buffer in use."""
+    n_sections = int(ub_size) // len(_VRAM_PROBE_SECTION.split()) + 2
+    return (
+        "Read the following technical briefing carefully and summarize its core architectural tradeoffs in two short sentences.\n\n"
+        + "\n".join(_VRAM_PROBE_SECTION.format(i=i) for i in range(1, n_sections + 1))
+    )
 
 
 def recommended_warmup_tokens(cache_mib: int, cpu_share: Optional[float] = None) -> Tuple[int, int]:
@@ -86,8 +89,9 @@ def make_autotune_key(
     ctx: int,
     skip_tau: float,
     workload: str = "balanced",
+    ub_size: int = 512,
 ) -> str:
-    """Builds a stable cache key tying tuning results to GPU, model file (+size), ctx, tau, and workload."""
+    """Builds a stable cache key tying tuning results to GPU, model file (+size), ctx, tau, workload, and ubatch."""
     size_tag = ""
     if os.path.isfile(model_or_hf):
         try:
@@ -96,7 +100,7 @@ def make_autotune_key(
             size_tag = ""
     gpu_tag = (gpu_name or "unknown").strip().lower().replace(" ", "_")
     model_tag = os.path.basename(model_or_hf) if os.path.isfile(model_or_hf) else model_or_hf
-    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}"
+    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}|ub={int(ub_size)}"
 
 
 def load_autotune_cache(cache_path: str = DEFAULT_AUTOTUNE_CACHE) -> Dict[str, Dict[str, object]]:
@@ -186,6 +190,20 @@ def detect_gpu_free_vram_mib() -> Optional[int]:
         return int(out.splitlines()[0].strip())
     except Exception:
         return None
+
+
+def batch_sizes_for_vram(vram_mib: float) -> Tuple[str, str]:
+    """Returns (`-b`, `-ub`) for a card of this size.
+
+    With experts in RAM every ubatch streams them to the GPU once, so a larger ubatch reads prompts faster but its
+    buffers take VRAM from the expert cache. Measured on 6 GB (Exp 48); 4 GB has no room for more than 256 plus a
+    cache; 8 GB and up are not measured yet.
+    """
+    if vram_mib <= 4608:
+        return "512", "256"
+    if vram_mib <= 6656:
+        return "1024", "1024"
+    return "1024", "512"
 
 
 def _pick_free_port() -> int:
@@ -299,7 +317,7 @@ def _run_probe(
                 raise RuntimeError("llama-server health check timed out")
 
             if measure_free_vram:
-                _post_chat_tps(url, FULL_BATCH_VRAM_PROBE_PROMPT, 16)
+                _post_chat_tps(url, vram_probe_prompt(int(ub_size)), 16)
                 free_mib = detect_gpu_free_vram_mib()
             else:
                 free_mib = None
@@ -371,7 +389,7 @@ def autotune_llama_server(
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
     kv_q4 = vram_mib < 10000 or ctx >= 65536
     kv_type = "q4_0" if kv_q4 else "q8_0"
-    b_size, ub_size = ("512", "256") if vram_mib <= 4608 else ("1024", "512")
+    b_size, ub_size = batch_sizes_for_vram(vram_mib)
 
     # Probe 0: baseline -cmoe + full-batch prefill scratch + live free VRAM + MTP support detection
     print("[auto-tune] Probe 0: measuring baseline -cmoe & full-batch live VRAM headroom ...", flush=True)
@@ -518,7 +536,7 @@ def autotune_llama_server(
                         "score": sc,
                     }
 
-    key = make_autotune_key(gpu_name, str(hf_repo or model), ctx, skip_tau, workload)
+    key = make_autotune_key(gpu_name, str(hf_repo or model), ctx, skip_tau, workload, ub_size=int(ub_size))
     entry: Dict[str, object] = {
         "probe_protocol": "full_batch_vram+adaptive_steady_state_v2",
         "moe_cache_mib": int(best["cache_mib"]),
@@ -582,7 +600,7 @@ def select_llama_profile(
             mtp_n_max = 1
         elif moe_cache_mib is None:
             moe_flags = ["-cmoe"]
-            eff_cache_mib = 1800 if ctx >= 98304 else (2100 if ctx >= 49152 else 2200)
+            eff_cache_mib = 1400 if ctx >= 98304 else (2100 if ctx >= 49152 else 2200)
             eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
             mtp_n_max = 1 if ctx >= 49152 else 2
         elif int(moe_cache_mib) == 0:
@@ -656,7 +674,7 @@ def select_llama_profile(
     else:
         tier = f"{tier_label} (Full GPU MoE + {kv_type.upper()} KV + MTP n_max={eff_mtp})"
 
-    b_size, ub_size = ("512", "256") if vram_mib <= 4608 else ("1024", "512")
+    b_size, ub_size = batch_sizes_for_vram(vram_mib)
     flags = [
         "-ngl", "99",
         *moe_flags,
@@ -791,7 +809,7 @@ def main() -> None:
     tune_source = "instant-profile"
 
     if args.auto_tune:
-        key = make_autotune_key(smi_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload)
+        key = make_autotune_key(smi_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib)[1]))
         cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
         if key in cached and not args.retune:
             entry = cached[key]

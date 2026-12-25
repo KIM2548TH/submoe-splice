@@ -562,7 +562,7 @@ class TestSubMoESplice(unittest.TestCase):
 
     def test_serve_cli_6gb_8gb_dynamic_cache_and_ncmoe_fallback(self):
         p6 = select_llama_profile(6144, ctx=131072, enable_mtp=True)
-        self.assertEqual(p6["moe_cache_mib"], 1800)
+        self.assertEqual(p6["moe_cache_mib"], 1400)
         self.assertAlmostEqual(p6["moe_cache_cpu_share"], 0.90, places=2)
         self.assertEqual(p6["mtp_n_max"], 1)
         self.assertIn("-cmoe", p6["flags"])
@@ -604,6 +604,63 @@ class TestSubMoESplice(unittest.TestCase):
         rec64 = recommend_shard2_for_ram(64.0)
         self.assertIn("Q8_0", str(rec64["shard2_quant"]))
         self.assertAlmostEqual(rec64["total_gb"], 36.88, places=2)
+
+    def test_serve_cli_vram_probe_prompt_fills_the_ubatch(self):
+        from submoe.serve_cli import vram_probe_prompt
+
+        # A word is at least one token, so the word count is a safe lower bound for the prompt length.
+        for ub in (256, 512, 1024, 2048, 4096):
+            self.assertGreater(len(vram_probe_prompt(ub).split()), ub)
+
+    def test_serve_cli_autotune_key_separates_ubatch_sizes(self):
+        from submoe.serve_cli import make_autotune_key
+
+        # A cache size tuned at a small ubatch can overflow VRAM at a larger one, so results must not be shared.
+        a = make_autotune_key("GPU", "m.gguf", 65536, 0.0, "balanced", ub_size=512)
+        b = make_autotune_key("GPU", "m.gguf", 65536, 0.0, "balanced", ub_size=1024)
+        self.assertNotEqual(a, b)
+
+    def test_serve_cli_autotune_probes_the_same_batch_it_launches(self):
+        from unittest.mock import patch
+        from submoe import serve_cli
+
+        seen = []
+
+        def fake_probe(*args, **kw):
+            seen.append((args[7], args[8]))
+            return {"ok": True, "free_mib": 0, "code_tps": 1.0, "prose_tps": 1.0}
+
+        for vram in (4096, 6144, 8192, 12288):
+            seen.clear()
+            with tempfile.TemporaryDirectory() as d, patch.object(serve_cli, "_run_probe", fake_probe):
+                serve_cli.autotune_llama_server("llama-server", vram, model="m.gguf", ctx=131072,
+                                                cache_path=os.path.join(d, "a.json"))
+            flags = select_llama_profile(vram, ctx=131072)["flags"]
+            launched = (flags[flags.index("-b") + 1], flags[flags.index("-ub") + 1])
+            self.assertEqual(set(seen), {launched})
+
+    def test_serve_cli_6gb_uses_the_measured_ubatch(self):
+        # Exp 48, GTX 1660 SUPER: 1024 is the fastest ubatch that still leaves room for the expert cache.
+        flags = select_llama_profile(6144, ctx=65536)["flags"]
+        self.assertEqual(flags[flags.index("-ub") + 1], "1024")
+        self.assertGreaterEqual(int(flags[flags.index("-b") + 1]), 1024)
+
+    def test_serve_cli_4gb_keeps_the_ubatch_that_leaves_room_for_the_cache(self):
+        # Exp 48: ubatch 1024 needs 306 MiB more than 256, as much as the whole cache of the 4 GB recipe.
+        flags = select_llama_profile(4096, ctx=131072)["flags"]
+        self.assertEqual(flags[flags.index("-ub") + 1], "256")
+
+    def test_ggml_q2_0_type_metadata(self):
+        from submoe.gguf_splicer import GGML_TYPES
+
+        self.assertEqual(GGML_TYPES[40], ("nvfp4", 64, 36))
+        self.assertEqual(GGML_TYPES[41], ("q1_0", 128, 18))
+        self.assertEqual(GGML_TYPES[42], ("q2_0", 32, 9))
+        self.assertEqual(GGML_TYPES[43], ("f8_e4m3", 1, 1))
+        # Qwen4 routed tensor (2048, 512, 256) in Q2_0 must equal exactly 75,497,472 bytes
+        nelem = 2048 * 512 * 256
+        _, bs, ts = GGML_TYPES[42]
+        self.assertEqual((nelem // bs) * ts, 75_497_472)
 
 
 if __name__ == "__main__":
