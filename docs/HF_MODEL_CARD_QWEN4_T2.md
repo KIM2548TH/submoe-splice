@@ -23,15 +23,17 @@ pipeline_tag: text-generation
 
 A second build in this repo, for the same cards as T2. T2 is unchanged and still here.
 
-| | **T2-Fast-v2** | T2 | GSQ-RCO-Q4_K_S |
-|---|---|---|---|
-| Shard 1 | **15.28 GB** | 15.12 GB | 20.92 GB |
-| 1,885 questions, mean of 5 zero-shot tasks | **76.36** | 74.28 | 75.09 |
-| All 29,793 questions | **76.62** | running | running |
-| 123K prompt on a 16 GB RX 9070 XT, reading / writing tok/s | **3,119 / 117** | 3,045 / 116 | 847 / 56 (does not fit, 30 of 40 layers on GPU) |
-| 6 GB GTX 1660 SUPER, 64K context, reading / writing code / writing Thai tok/s | **187 / 48.7 / 41.5** | 175 / 44.0 / 38.6 | not measured |
+| | **T2-Fast-v2** | T2 | GSQ-RCO-Q3_K_XXS | GSQ-RCO-Q4_K_S |
+|---|---|---|---|---|
+| Shard 1 | **15.28 GB** | 15.12 GB | 14.46 GB | 20.92 GB |
+| All 29,793 questions, mean of 5 zero-shot tasks | 76.62 | 76.63 | 75.91 | 76.52 |
+| All 29,793 questions, share answered correctly | 80.58 | 80.77 | 80.32 | **81.37** |
+| 1,885-question subset, mean of 5 tasks | 76.36 | 74.28 | 74.73 | 75.09 |
+| 123K prompt on a 16 GB RX 9070 XT, reading / writing tok/s | **3,119 / 117** | 3,045 / 116 | 3,094 / 105 (earlier run) | 847 / 56 (does not fit, 30 of 40 layers on GPU) |
+| 6 GB GTX 1660 SUPER, 64K context, reading / writing code / writing Thai tok/s | **187 / 48.7 / 41.5** | 175 / 44.0 / 38.6 | not measured | not measured |
 
-- Better than T2 on the 1,885 questions (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077), not a win.
+- On the full exam v2 scores higher than Q3_K_XXS (+0.70 points, p = 0.005) and ties with T2 (-0.01, p = 0.98). Against Q4_K_S the mean of the tasks is a tie (+0.10, p = 0.74), but Q4_K_S answers 0.79 points more of the questions correctly (p < 0.0001). [Details](https://github.com/KIM2548TH/submoe-splice/blob/main/results/exp46_speed/README.md)
+- **Correction:** this card first said v2 is better than T2 (+2.08 points). That came from the 1,885-question subset and the full exam does not confirm it. What v2 has over T2 is writing speed on the 6 GB card.
 - The 6 GB numbers are medians of two runs with one code and one Thai prompt, so read them as "not slower, probably a little faster". A real 120K-token prompt on that card takes 12.1 minutes (165 tok/s), and the next answer comes at 35 tok/s. [Raw data](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp48_gtx1660s_batch)
 - **Not tested yet:** `GSQ-RCO-IQ3_XXS`, which is about the same size; hard reasoning and coding exams; 4 GB and 8 GB cards.
 - It is a splice of ISTA-DASLab's official [GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) files, with no retraining and no new quantization, so the credit for the quantized weights is theirs.

@@ -12,14 +12,17 @@
 
 - **SubMoE-T2-Fast-v2, preview.** A new splice of the same official files, 15.28 GB, [on Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF). Mean of five zero-shot tasks:
 
-  | exam | v2 (15.28 GB) | T2 (15.12 GB) | Q4_K_S (20.92 GB) |
-  |---|---|---|---|
-  | 1,885-question subset | **76.36** | 74.28 | 75.09 |
-  | all 29,793 questions | **76.62** | running | running |
+  | exam | v2 (15.28 GB) | T2 (15.12 GB) | Q3_K_XXS (14.46 GB) | Q4_K_S (20.92 GB) |
+  |---|---|---|---|---|
+  | all 29,793 questions, mean of the five tasks | 76.62 | 76.63 | 75.91 | 76.52 |
+  | all 29,793 questions, share answered correctly | 80.58 | 80.77 | 80.32 | **81.37** |
+  | 1,885-question subset, mean of the five tasks | 76.36 | 74.28 | 74.73 | 75.09 |
 
   On a GTX 1660 SUPER (6 GB, 64K context, experts in RAM) v2 reads 187 and writes 48.7 (code) / 41.5 (Thai) tok/s; T2 does 175 and 44.0 / 38.6 on the same prompts (medians of two runs each, two prompts). [exp48](results/exp48_gtx1660s_batch/README.md)
 
-  v2 is better than T2 (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077) with a 27 % smaller file. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/full_exam).
+  What the full exam says: v2 scores higher than `Q3_K_XXS` (+0.70 points, p = 0.005) and ties with T2 (-0.01, p = 0.98). Against `Q4_K_S` the mean of the tasks is a tie (+0.10, p = 0.74) with a 27 % smaller file, but `Q4_K_S` answers 0.79 points more of the questions correctly (p < 0.0001), mostly in HellaSwag and MMLU.
+
+  **Correction:** we first wrote here that v2 is better than T2 (+2.08 points). That came from the 1,885-question subset, and the full exam does not confirm it. What v2 has over T2 is writing speed in the 6 GB test above. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/README.md).
 - **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). A real 120K-token prompt with v2 takes 12.1 minutes; T2 with the old recipe took 19.6. `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
 - **Tried, not worth it: Triple-Skip.** It was slower than no skipping in all 24 CPU timings (0.75 to 0.92x) and made Thai perplexity 2.3 % worse at 22 % skip and 5.3 % worse at 35 %. Dual-Skip at 35 % gives an estimated 3 to 6 % faster decoding with the experts on the CPU, for about 1 % worse English and Python perplexity. [exp46](results/exp46_speed/README.md)
 

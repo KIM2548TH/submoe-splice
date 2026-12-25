@@ -68,3 +68,18 @@ T2_Fast_v2 ppl exit 0
 Fri Dec 25 06:42:46 +07 2026
 Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 6.2s
 Calibrated MaskedFold static biases (8 chunks) in 5.1s | swiglu_hook=1
+base lm-eval requests scored 360s
+dual22 lm-eval requests scored 770s
+dual22 lm-eval requests scored 742s
+t2b_22 lm-eval requests scored 3784s
+t2b_22 lm-eval requests scored 3751s
+dual35 lm-eval requests scored 731s
+t2b_bp_mf_22 lm-eval requests scored 3043s
+SubMoE_T2 lm exit 0
+Fri Dec 25 08:42:49 +07 2026
+t2b_35 lm-eval requests scored 3860s
+t2b_bp_mf_35 lm-eval requests scored 3018s
+T2_Fast_v2 lm exit 0
+Fri Dec 25 10:10:44 +07 2026
+ALLDONE
+Fri Dec 25 10:10:44 +07 2026
