@@ -9,10 +9,14 @@ Two-layer automatic tuning:
           900 MiB @ 32K -> 51.5 tok/s Code / 42.4 tok/s Thai lossless!)
        - Scales `MTP n_max` automatically with cache headroom (`1` when cache < 700 MiB,
          `2` when cache >= 700 MiB, `3` on 16+ GB full-GPU residency)
-  2. Model-Agnostic Empirical `--auto-tune` (~45-90s once, cached in ~/.cache/submoe/autotune.json):
+  2. Model-Agnostic Empirical `--auto-tune` (a few minutes once, cached in ~/.cache/submoe/autotune.json):
        - Probe 0 measures actual free VRAM after loading the model & KV cache (works for ANY MoE)
          and auto-falls back if the model does not support built-in MTP
        - Sweeps `--moe-cache-cpu-share` against `-cmoe` baseline (never forces cache if slower)
+       - On CUDA builds with enough RAM, also tries `-lm none` with a CPU share of 0: the card then looks up its own
+         expert cache instead of asking the CPU in every layer (Exp 50: +10 % on a GTX 1660 SUPER)
+       - AMD and Intel cards: size and free memory come from `llama-server --list-devices`
+       - 16+ GB cards are tuned with the whole model on the card, the way they are launched
        - Sweeps `MTP n_max` (1 / 2 / 3) using workload-aware scoring (`balanced` geometric mean,
          `code`, or `prose`)
        - Never auto-tunes quality-affecting `--skip-tau` (kept explicitly user-controlled)
@@ -24,8 +28,10 @@ import argparse
 import json
 import math
 import os
+import re
 import shutil
 import socket
+import struct
 import subprocess
 import tempfile
 import time
@@ -90,8 +96,12 @@ def make_autotune_key(
     skip_tau: float,
     workload: str = "balanced",
     ub_size: int = 512,
+    backend: Optional[str] = None,
 ) -> str:
-    """Builds a stable cache key tying tuning results to GPU, model file (+size), ctx, tau, workload, and ubatch."""
+    """Builds a stable cache key tying tuning results to GPU, backend, model file (+size), ctx, tau, workload, and ubatch.
+
+    `p=3` is the version of the tuner: results of versions that did not try the in-graph mode are not reused.
+    """
     size_tag = ""
     if os.path.isfile(model_or_hf):
         try:
@@ -100,7 +110,7 @@ def make_autotune_key(
             size_tag = ""
     gpu_tag = (gpu_name or "unknown").strip().lower().replace(" ", "_")
     model_tag = os.path.basename(model_or_hf) if os.path.isfile(model_or_hf) else model_or_hf
-    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}|ub={int(ub_size)}"
+    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}|ub={int(ub_size)}|be={(backend or 'unknown').lower()}|p=3"
 
 
 def load_autotune_cache(cache_path: str = DEFAULT_AUTOTUNE_CACHE) -> Dict[str, Dict[str, object]]:
@@ -138,8 +148,66 @@ def save_autotune_cache(
         raise
 
 
+def _windows_memory_mib() -> Optional[Tuple[int, int]]:
+    """(total, available) RAM in MiB from the Windows API."""
+    try:
+        import ctypes
+
+        class Status(ctypes.Structure):
+            _fields_ = [("length", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [
+                (n, ctypes.c_ulonglong) for n in ("total", "avail", "total_page", "avail_page", "total_virt", "avail_virt", "avail_ext")
+            ]
+
+        st = Status(length=ctypes.sizeof(Status))
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+            return None
+        return int(st.total >> 20), int(st.avail >> 20)
+    except (AttributeError, OSError):
+        return None
+
+
+def available_ram_mib() -> Optional[int]:
+    """RAM that programs can still use, in MiB (Linux and Windows); None if unknown."""
+    if os.name == "nt":
+        mem = _windows_memory_mib()
+        return mem[1] if mem else None
+    try:
+        with open("/proc/meminfo", "r", encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) // 1024
+    except OSError:
+        pass
+    return None
+
+
+def moe_expert_mib(model_path: Optional[str]) -> Optional[int]:
+    """Size of all expert tensors of a GGUF, over all its parts, in MiB; None if the file cannot be read."""
+    if not model_path or not os.path.isfile(model_path):
+        return None
+    from .gguf_tensor_splicer import parse_gguf_header_raw
+
+    m = re.match(r"(.*-)\d{5}(-of-(\d{5})\.gguf)$", model_path)
+    parts = [f"{m[1]}{i:05d}{m[2]}" for i in range(1, int(m[3]) + 1)] if m else [model_path]
+    total = 0
+    try:
+        for part in parts:
+            total += sum(t.nbytes for name, t in parse_gguf_header_raw(part).tensors.items() if "_exps" in name)
+    except (OSError, ValueError, KeyError, struct.error):
+        return None
+    return total >> 20
+
+
+def can_pin_experts(expert_mib: Optional[int], ram_mib: Optional[int]) -> bool:
+    """Same rule as llama.cpp's `--moe-cache-fit`: the experts and 4 GiB more must fit in the available RAM."""
+    return bool(expert_mib) and ram_mib is not None and expert_mib + 4096 <= ram_mib
+
+
 def detect_system_ram_gib() -> Optional[float]:
-    """Detects total host system RAM in GiB (Linux /proc/meminfo with POSIX sysconf fallback)."""
+    """Detects total host system RAM in GiB (Linux /proc/meminfo, the Windows API, or POSIX sysconf)."""
+    if os.name == "nt":
+        mem = _windows_memory_mib()
+        return round(mem[0] / 1024.0, 1) if mem else None
     try:
         with open("/proc/meminfo", "r", encoding="utf-8") as f:
             for line in f:
@@ -190,6 +258,74 @@ def detect_gpu_free_vram_mib() -> Optional[int]:
         return int(out.splitlines()[0].strip())
     except Exception:
         return None
+
+
+def parse_llama_devices(text: str) -> List[Dict[str, object]]:
+    """Reads `llama-server --list-devices`: id, name, total_mib, free_mib. Works for every vendor."""
+    rows = re.findall(r"^\s+(\w+): (.+) \((\d+) MiB, (\d+) MiB free\)\s*$", text, re.M)
+    return [{"id": i, "name": n, "total_mib": int(t), "free_mib": int(f)} for i, n, t, f in rows]
+
+
+def list_llama_devices(bin_path: str) -> List[Dict[str, object]]:
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = f"{os.path.dirname(os.path.abspath(bin_path))}:{env.get('LD_LIBRARY_PATH', '')}"
+    try:
+        r = subprocess.run([bin_path, "--list-devices"], env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    return parse_llama_devices(r.stdout.decode("utf-8", errors="replace"))
+
+
+def is_integrated_gpu(name: str) -> bool:
+    """Graphics inside the CPU. They report shared system RAM as their own, often more than a real card has."""
+    return bool(re.search(r"Processor|llvmpipe|UHD|HD Graphics|Iris|Radeon(\(TM\))?( Vega( \d+)?)? Graphics|Radeon(\(TM\))? \d{3}M\b", name))
+
+
+def pick_gpu(devices: List[Dict[str, object]], dev: Optional[str] = None) -> Optional[Dict[str, object]]:
+    """The device the user named with `--dev`, else the first real card, else the first device."""
+    if dev:
+        first = dev.split(",")[0].strip().lower()
+        return next((d for d in devices if str(d["id"]).lower() == first), None)
+    return next((d for d in devices if not is_integrated_gpu(str(d["name"]))), devices[0] if devices else None)
+
+
+def detect_gpu(bin_path: str, dev: Optional[str] = None) -> Dict[str, object]:
+    """Card to use: name, total_mib, backend (CUDA, Vulkan, ROCm, ...) and which tool reports its memory.
+
+    nvidia-smi stays first on NVIDIA: on Windows, CUDA and Vulkan report free memory without what other programs use.
+    """
+    smi_name, smi_mib = detect_nvidia_smi()
+    d = pick_gpu(list_llama_devices(bin_path), dev)
+    backend = re.sub(r"\d+$", "", str(d["id"]) if d else (dev or "").split(",")[0].strip()) or None
+    smi_fits = smi_mib is not None and (d is None or ("nvidia" in str(d["name"]).lower() and str(d["id"]).endswith("0")))
+    if smi_fits:
+        return {"name": smi_name, "total_mib": smi_mib, "backend": backend, "source": "nvidia-smi"}
+    if d:
+        return {"name": d["name"], "total_mib": d["total_mib"], "backend": backend, "source": "llama-server"}
+    return {"name": None, "total_mib": None, "backend": backend, "source": None}
+
+
+def gpu_free_mib(bin_path: str, dev: Optional[str], gpu: Optional[Dict[str, object]]) -> Optional[int]:
+    if gpu is None or gpu.get("source") != "llama-server":
+        return detect_gpu_free_vram_mib()
+    d = pick_gpu(list_llama_devices(bin_path), dev)
+    return int(d["free_mib"]) if d else None
+
+
+def autotune_cache_mib(
+    free_mib: Optional[int], total_mib: Optional[float], vram_mib: float, table_mib: int, trusted: bool = True,
+) -> int:
+    """Expert cache that fits next to the loaded model, keeping 250 MiB free.
+
+    `vram_mib` below `total_mib` (`--vram-gb`) counts the difference as used. If the free memory is unknown, use the size
+    of the instant profile; if it may miss what other programs use (not `trusted`), never go above that size.
+    """
+    if free_mib is None:
+        return table_mib
+    cache = ((int(free_mib) - max(0, int((total_mib or vram_mib) - vram_mib)) - 250) // 50) * 50
+    if not trusted:
+        cache = min(cache, table_mib)
+    return cache if cache >= 150 else 0
 
 
 def batch_sizes_for_vram(vram_mib: float) -> Tuple[str, str]:
@@ -250,6 +386,8 @@ def _run_probe(
     eval_tokens: int = 160,
     measure_free_vram: bool = False,
     ncmoe: Optional[int] = None,
+    load_mode: Optional[str] = None,
+    gpu: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
     port = _pick_free_port()
     url = f"http://127.0.0.1:{port}"
@@ -261,9 +399,11 @@ def _run_probe(
     if dev:
         cmd.extend(["-dev", dev])
     if cache_mib == 0 and ncmoe is not None:
-        moe_mode_flags = ["-ncmoe", str(ncmoe)]
+        moe_mode_flags = ["-ncmoe", str(ncmoe)] if ncmoe > 0 else []
     else:
         moe_mode_flags = ["-cmoe"]
+    if load_mode:
+        moe_mode_flags += ["-lm", load_mode]
     cmd.extend([
         "-ngl", "99",
         *moe_mode_flags,
@@ -307,7 +447,9 @@ def _run_probe(
             proc = subprocess.Popen(cmd, env=env, stdout=lf, stderr=lf)
             for _ in range(240):
                 if proc.poll() is not None:
-                    raise RuntimeError(f"llama-server exited rc={proc.returncode}")
+                    with open(log_path, "r", encoding="utf-8", errors="replace") as log:
+                        why = [ln.strip() for ln in log if re.search(r"error|failed", ln, re.I)][:2]
+                    raise RuntimeError(f"llama-server exited rc={proc.returncode}" + "".join(f"\n  {ln}" for ln in why))
                 try:
                     with urllib.request.urlopen(f"{url}/health", timeout=1):
                         break
@@ -318,7 +460,7 @@ def _run_probe(
 
             if measure_free_vram:
                 _post_chat_tps(url, vram_probe_prompt(int(ub_size)), 16)
-                free_mib = detect_gpu_free_vram_mib()
+                free_mib = gpu_free_mib(bin_path, dev, gpu)
             else:
                 free_mib = None
             if warmup_code_tokens > 0:
@@ -327,8 +469,12 @@ def _run_probe(
                 _post_chat_tps(url, AUTOTUNE_PROMPTS["prose"], warmup_prose_tokens)
             code_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["code"], eval_tokens)
             prose_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["prose"], eval_tokens)
+            with open(log_path, "r", encoding="utf-8", errors="replace") as log:
+                loaded = re.search(r"loading model '([^']+)'", log.read())
             return {
                 "ok": True,
+                "model_path": loaded[1] if loaded else None,
+                "load_mode": load_mode,
                 "cache_mib": cache_mib,
                 "cpu_share": cpu_share,
                 "ncmoe": ncmoe if cache_mib == 0 else None,
@@ -343,6 +489,7 @@ def _run_probe(
         except Exception as e:
             return {
                 "ok": False,
+                "load_mode": load_mode,
                 "cache_mib": cache_mib,
                 "cpu_share": cpu_share,
                 "ncmoe": ncmoe if cache_mib == 0 else None,
@@ -378,170 +525,119 @@ def autotune_llama_server(
     workload: str = "balanced",
     gpu_name: Optional[str] = None,
     cache_path: str = DEFAULT_AUTOTUNE_CACHE,
+    gpu: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
     """
     Model-agnostic empirical auto-tuner for hybrid CPU/GPU MoE serving:
-      0. Measures actual free VRAM after loading the model & KV cache (`-cmoe`) + checks MTP support.
-      1. Sweeps `--moe-cache-cpu-share` candidates vs `-cmoe` baseline (keeps `-cmoe` if faster).
-      2. Sweeps `MTP n_max` (1 / 2 / 3) with the winning cache configuration.
+      0. Loads the model the plain way (all on the card for 16+ GB, else `-cmoe`), measures free VRAM + checks MTP support.
+      1. Sweeps the expert cache: `--moe-cache-cpu-share`, and on CUDA the in-graph mode (`-lm none`, share 0).
+      2. Sweeps `MTP n_max` (1 / 2 / 3) with the winning configuration.
       3. Persists winning entry atomically to `cache_path`.
+    `gpu` is the result of `detect_gpu`.
     """
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
     kv_q4 = vram_mib < 10000 or ctx >= 65536
     kv_type = "q4_0" if kv_q4 else "q8_0"
     b_size, ub_size = batch_sizes_for_vram(vram_mib)
+    gpu = gpu or {}
+    probes: List[Dict[str, object]] = []
 
-    # Probe 0: baseline -cmoe + full-batch prefill scratch + live free VRAM + MTP support detection
-    print("[auto-tune] Probe 0: measuring baseline -cmoe & full-batch live VRAM headroom ...", flush=True)
-    mtp_supported = enable_mtp
-    p0 = _run_probe(
-        bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
-        skip_tau, cache_mib=0, cpu_share=None, enable_mtp=enable_mtp, mtp_n_max=1,
-        warmup_code_tokens=32, warmup_prose_tokens=0, eval_tokens=160, measure_free_vram=True,
-    )
-    if not p0["ok"] and enable_mtp:
-        print("[auto-tune]   MTP startup failed; retrying baseline without MTP ...", flush=True)
-        mtp_supported = False
-        p0 = _run_probe(
+    def probe(label: str, cache_mib: int = 0, cpu_share: Optional[float] = None, ncmoe: Optional[int] = None,
+              load_mode: Optional[str] = None, n_max: int = 1, free: bool = False) -> Dict[str, object]:
+        w_code, w_prose = recommended_warmup_tokens(cache_mib, cpu_share)
+        print(f"[auto-tune] {label} ...", flush=True)
+        r = _run_probe(
             bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
-            skip_tau, cache_mib=0, cpu_share=None, enable_mtp=False, mtp_n_max=0,
-            warmup_code_tokens=32, warmup_prose_tokens=0, eval_tokens=160, measure_free_vram=True,
+            skip_tau, cache_mib=cache_mib, cpu_share=cpu_share, enable_mtp=n_max > 0, mtp_n_max=n_max,
+            warmup_code_tokens=w_code, warmup_prose_tokens=w_prose, eval_tokens=160,
+            measure_free_vram=free, ncmoe=ncmoe, load_mode=load_mode, gpu=gpu,
         )
-    if not p0["ok"]:
-        raise RuntimeError(f"auto-tune baseline probe failed: {p0.get('error')}")
+        r = {**r, "cache_mib": cache_mib, "cpu_share": cpu_share, "ncmoe": ncmoe, "load_mode": load_mode, "mtp_n_max": n_max}
+        if r["ok"]:
+            r["score"] = round(score_workload_tps(float(r["code_tps"]), float(r["prose_tps"]), workload), 2)
+            print(f"[auto-tune]   code={r['code_tps']} prose={r['prose_tps']} score={r['score']}", flush=True)
+        else:
+            print(f"[auto-tune]   failed: {r.get('error')}", flush=True)
+        probes.append(r)
+        return r
 
-    free_mib = p0.get("free_mib")
-    if isinstance(free_mib, int):
-        auto_cache_mib = max(0, ((free_mib - 250) // 50) * 50)
-        if auto_cache_mib < 150:
-            auto_cache_mib = 0
-    else:
-        auto_cache_mib = 0
+    # Probe 0: baseline + full-batch prefill scratch + live free VRAM + MTP support detection
+    n1 = 1 if enable_mtp else 0
+    placements = [(0, "whole model on the card")] if vram_mib > 13312 else []
+    placements.append((None, "experts in RAM (-cmoe)"))
+    best: Dict[str, object] = {"ok": False}
+    for ncmoe, what in placements:
+        for n in dict.fromkeys((n1, 0)):
+            best = probe(f"Probe 0: {what}, {'MTP' if n else 'no MTP'}, measuring free VRAM", ncmoe=ncmoe, n_max=n, free=True)
+            if best["ok"]:
+                break
+        if best["ok"]:
+            break
+    if not best["ok"]:
+        raise RuntimeError(f"auto-tune baseline probe failed: {best.get('error')}")
+    mtp_supported = int(best["mtp_n_max"]) > 0
+    n1 = 1 if mtp_supported else 0
+    free_mib = best.get("free_mib")
+    all_on_card = best["ncmoe"] == 0
 
-    best = {
-        "cache_mib": 0,
-        "cpu_share": None,
-        "ncmoe": None,
-        "mtp_n_max": 1 if mtp_supported else 0,
-        "code_tps": p0["code_tps"],
-        "prose_tps": p0["prose_tps"],
-        "score": round(score_workload_tps(float(p0["code_tps"]), float(p0["prose_tps"]), workload), 2),
-    }
-    probes: List[Dict[str, object]] = [p0]
-    print(
-        f"[auto-tune]   baseline -cmoe: free_vram={free_mib} MiB -> auto_cache_mib={auto_cache_mib} MiB | "
-        f"code={p0['code_tps']} prose={p0['prose_tps']} score={best['score']}",
-        flush=True,
-    )
+    def keep_faster(r: Dict[str, object]) -> None:
+        nonlocal best
+        if r["ok"] and float(r["score"]) > float(best["score"]):
+            best = r
 
-    # Step 1a: On 6-12 GB GPUs, also benchmark static layer-split `-ncmoe` vs `-cmoe` & dynamic cache
-    if 4608 < vram_mib <= 13312:
-        cand_ncmoe = 34 if vram_mib <= 6656 else (24 if vram_mib <= 9216 else 12)
-        print(f"[auto-tune] Step 1a: static layer-split -ncmoe {cand_ncmoe} ...", flush=True)
-        pn = _run_probe(
-            bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
-            skip_tau, cache_mib=0, cpu_share=None,
-            enable_mtp=mtp_supported, mtp_n_max=1 if mtp_supported else 0,
-            warmup_code_tokens=32, warmup_prose_tokens=0, eval_tokens=160,
-            ncmoe=cand_ncmoe,
+    if not all_on_card:
+        table_mib = int(select_llama_profile(vram_mib, ctx=ctx)["moe_cache_mib"])
+        # Windows gives each program its own memory budget, which leaves out what other programs use.
+        trusted = gpu.get("source") != "llama-server" or os.name != "nt"
+        auto_cache_mib = autotune_cache_mib(
+            free_mib if isinstance(free_mib, int) else None, gpu.get("total_mib"), vram_mib, table_mib, trusted,
         )
-        probes.append(pn)
-        if pn["ok"]:
-            sc = round(score_workload_tps(float(pn["code_tps"]), float(pn["prose_tps"]), workload), 2)
-            print(
-                f"[auto-tune]   code={pn['code_tps']} prose={pn['prose_tps']} score={sc}",
-                flush=True,
-            )
-            if sc > float(best["score"]):
-                best = {
-                    "cache_mib": 0,
-                    "cpu_share": None,
-                    "ncmoe": cand_ncmoe,
-                    "mtp_n_max": 1 if mtp_supported else 0,
-                    "code_tps": pn["code_tps"],
-                    "prose_tps": pn["prose_tps"],
-                    "score": sc,
-                }
+        print(f"[auto-tune]   free VRAM {free_mib} MiB -> expert cache {auto_cache_mib} MiB", flush=True)
 
-    # Step 1b: cpu-share sweep (keep -cmoe or -ncmoe if it beats every cache config)
-    if auto_cache_mib >= 150:
-        share_candidates = [0.80, 0.90, 0.95]
-        if auto_cache_mib >= 800:
-            share_candidates.insert(0, 0.0)
-        for sh in share_candidates:
-            w_code, w_prose = recommended_warmup_tokens(auto_cache_mib, sh)
-            print(
-                f"[auto-tune] Step 1b: cache={auto_cache_mib} MiB, cpu-share={sh:.2f} "
-                f"(warmup={w_code}/{w_prose}, eval=160) ...",
-                flush=True,
-            )
-            pr = _run_probe(
-                bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
-                skip_tau, cache_mib=auto_cache_mib, cpu_share=sh,
-                enable_mtp=mtp_supported, mtp_n_max=1 if mtp_supported else 0,
-                warmup_code_tokens=w_code, warmup_prose_tokens=w_prose, eval_tokens=160,
-            )
-            probes.append(pr)
-            if pr["ok"]:
-                sc = round(score_workload_tps(float(pr["code_tps"]), float(pr["prose_tps"]), workload), 2)
-                print(
-                    f"[auto-tune]   code={pr['code_tps']} prose={pr['prose_tps']} score={sc}",
-                    flush=True,
-                )
-                if sc > float(best["score"]):
-                    best = {
-                        "cache_mib": auto_cache_mib,
-                        "cpu_share": sh,
-                        "ncmoe": None,
-                        "mtp_n_max": 1 if mtp_supported else 0,
-                        "code_tps": pr["code_tps"],
-                        "prose_tps": pr["prose_tps"],
-                        "score": sc,
-                    }
+        # Step 1a: static layer split. On 6 GB the cache won every time it was measured, so only try it without a cache there.
+        if 6656 < vram_mib <= 13312 or (4608 < vram_mib and auto_cache_mib == 0):
+            cand_ncmoe = 34 if vram_mib <= 6656 else (24 if vram_mib <= 9216 else 12)
+            keep_faster(probe(f"Step 1a: static layer-split -ncmoe {cand_ncmoe}", ncmoe=cand_ncmoe, n_max=n1))
 
-    # Step 2: MTP n_max sweep with winning (cache_mib, cpu_share, ncmoe)
+        # Step 1b: expert cache (keep -cmoe or -ncmoe if it beats every cache config)
+        if auto_cache_mib > 0:
+            def cache_probe(share: float, lm: Optional[str] = None) -> Dict[str, object]:
+                r = probe(f"Step 1b: cache={auto_cache_mib} MiB, cpu-share={share:.2f}{', -lm ' + lm if lm else ''}",
+                          cache_mib=auto_cache_mib, cpu_share=share, load_mode=lm, n_max=n1)
+                keep_faster(r)
+                return r
+
+            in_graph: Dict[str, object] = {"ok": False}
+            if gpu.get("backend") == "CUDA":
+                if can_pin_experts(moe_expert_mib(model or best.get("model_path")), available_ram_mib()):
+                    in_graph = cache_probe(0.0, "none")
+                else:
+                    print("[auto-tune]   skipping -lm none: needs free RAM for all experts plus 4 GiB", flush=True)
+            r90 = cache_probe(0.90)
+            clear = in_graph["ok"] and (not r90["ok"] or float(in_graph["score"]) > 1.05 * float(r90["score"]))
+            if not clear:
+                cache_probe(0.95)
+                cache_probe(0.80)
+
+    # Step 2: MTP n_max sweep with the winning placement
     if mtp_supported:
-        nmax_candidates = [2]
-        if workload == "code" or int(best["cache_mib"]) >= 700:
-            nmax_candidates.append(3)
-        for n_max in nmax_candidates:
-            w_code, w_prose = recommended_warmup_tokens(int(best["cache_mib"]), best["cpu_share"])
-            print(
-                f"[auto-tune] Step 2: MTP n_max={n_max} (cache={best['cache_mib']} MiB, share={best['cpu_share']}, "
-                f"ncmoe={best.get('ncmoe')}, warmup={w_code}/{w_prose}, eval=160) ...",
-                flush=True,
+        base = dict(best)
+        for n_max in (2, 3):
+            r = probe(
+                f"Step 2: MTP n_max={n_max}", cache_mib=int(base["cache_mib"]), cpu_share=base["cpu_share"],
+                ncmoe=base["ncmoe"], load_mode=base["load_mode"], n_max=n_max,
             )
-            pr = _run_probe(
-                bin_path, model, hf_repo, dev, ctx, n_threads, kv_type, b_size, ub_size,
-                skip_tau, cache_mib=int(best["cache_mib"]), cpu_share=best["cpu_share"],
-                enable_mtp=True, mtp_n_max=n_max,
-                warmup_code_tokens=w_code, warmup_prose_tokens=w_prose, eval_tokens=160,
-                ncmoe=best.get("ncmoe"),
-            )
-            probes.append(pr)
-            if pr["ok"]:
-                sc = round(score_workload_tps(float(pr["code_tps"]), float(pr["prose_tps"]), workload), 2)
-                print(
-                    f"[auto-tune]   code={pr['code_tps']} prose={pr['prose_tps']} score={sc}",
-                    flush=True,
-                )
-                if sc > float(best["score"]):
-                    best = {
-                        "cache_mib": best["cache_mib"],
-                        "cpu_share": best["cpu_share"],
-                        "ncmoe": best.get("ncmoe"),
-                        "mtp_n_max": n_max,
-                        "code_tps": pr["code_tps"],
-                        "prose_tps": pr["prose_tps"],
-                        "score": sc,
-                    }
+            keep_faster(r)
+            if best is not r:  # two words did not help, so three will not either
+                break
 
-    key = make_autotune_key(gpu_name, str(hf_repo or model), ctx, skip_tau, workload, ub_size=int(ub_size))
+    key = make_autotune_key(gpu_name, str(hf_repo or model), ctx, skip_tau, workload, ub_size=int(ub_size), backend=gpu.get("backend"))
     entry: Dict[str, object] = {
-        "probe_protocol": "full_batch_vram+adaptive_steady_state_v2",
+        "probe_protocol": "full_batch_vram+adaptive_steady_state_v3",
         "moe_cache_mib": int(best["cache_mib"]),
         "moe_cache_cpu_share": best["cpu_share"],
-        "ncmoe": best.get("ncmoe"),
+        "load_mode": best["load_mode"],
+        "ncmoe": best["ncmoe"],
         "mtp_n_max": int(best["mtp_n_max"]),
         "mtp_supported": mtp_supported,
         "free_vram_mib_baseline": free_mib,
@@ -555,8 +651,8 @@ def autotune_llama_server(
     save_autotune_cache(cache_path, key, entry)
     print(
         f"[auto-tune] Winner saved to {cache_path}: cache={entry['moe_cache_mib']} MiB, "
-        f"cpu-share={entry['moe_cache_cpu_share']}, ncmoe={entry['ncmoe']}, mtp_n_max={entry['mtp_n_max']} "
-        f"(code={entry['code_tps']}, prose={entry['prose_tps']}, score={entry['score']})",
+        f"cpu-share={entry['moe_cache_cpu_share']}, load-mode={entry['load_mode'] or 'default'}, ncmoe={entry['ncmoe']}, "
+        f"mtp_n_max={entry['mtp_n_max']} (code={entry['code_tps']}, prose={entry['prose_tps']}, score={entry['score']})",
         flush=True,
     )
     return entry
@@ -570,6 +666,7 @@ def select_llama_profile(
     moe_cache_cpu_share: Optional[float] = None,
     mtp_n_max_override: Optional[int] = None,
     ncmoe_override: Optional[int] = None,
+    load_mode: Optional[str] = None,
 ) -> Dict[str, object]:
     """Selects empirically optimal llama.cpp offload, MoE cache & MTP flags."""
     kv_q4 = vram_mib < 10000 or ctx >= 65536
@@ -622,7 +719,7 @@ def select_llama_profile(
             moe_flags = ["-cmoe"]
             eff_cache_mib = 3800 if ctx >= 98304 else (4200 if ctx >= 49152 else 4600)
             eff_cpu_share = moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90
-            mtp_n_max = 2
+            mtp_n_max = 1  # not measured on 8 GB; two words crash on some CUDA PCs (llama.cpp issue 33673)
         elif int(moe_cache_mib) == 0:
             eff_ncmoe = 24
             moe_flags = ["-ncmoe", "24"]
@@ -649,7 +746,7 @@ def select_llama_profile(
             mtp_n_max = 2
     else:
         tier_label = "16+ GB VRAM Tier"
-        moe_flags = []
+        moe_flags = ["-cmoe"] if moe_cache_mib else []  # a cache only makes sense for experts in RAM
         eff_cache_mib = max(0, int(moe_cache_mib)) if moe_cache_mib else 0
         eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
         mtp_n_max = 3
@@ -686,6 +783,8 @@ def select_llama_profile(
         "-b", b_size,
         "-ub", ub_size,
     ]
+    if load_mode:
+        flags.extend(["-lm", load_mode])
     if eff_cache_mib > 0:
         flags.extend(["--moe-cache-mib", str(eff_cache_mib)])
         if eff_cpu_share is not None:
@@ -705,6 +804,7 @@ def select_llama_profile(
         "moe_cache_cpu_share": eff_cpu_share,
         "ncmoe": eff_ncmoe,
         "mtp_n_max": eff_mtp,
+        "load_mode": load_mode,
         "flags": flags,
     }
 
@@ -743,6 +843,7 @@ def build_llama_command(
     moe_cache_cpu_share: Optional[float] = None,
     mtp_n_max_override: Optional[int] = None,
     ncmoe_override: Optional[int] = None,
+    load_mode: Optional[str] = None,
 ) -> Tuple[List[str], Dict[str, object], str]:
     """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
     if bool(model) == bool(hf_repo):
@@ -755,6 +856,7 @@ def build_llama_command(
         moe_cache_cpu_share=moe_cache_cpu_share,
         mtp_n_max_override=mtp_n_max_override,
         ncmoe_override=ncmoe_override,
+        load_mode=load_mode,
     )
     bin_path = find_llama_server(llama_server) or "llama-server"
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
@@ -784,8 +886,9 @@ def main() -> None:
     parser.add_argument("--skip-tau", type=float, default=0.0, help="Optional SUBMOE_SKIP_TAU for patched libggml-cpu.so (recommended: 0.10)")
     parser.add_argument("--moe-cache-mib", type=int, default=None, help="Override --moe-cache-mib (0 disables cache)")
     parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (default 0.90 when cache enabled)")
+    parser.add_argument("--load-mode", default=None, help="Override -lm. 'none' keeps the experts in RAM; on CUDA use it with --moe-cache-cpu-share 0")
     parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max")
-    parser.add_argument("--auto-tune", action="store_true", help="Empirically tune cache size, cpu-share & MTP n_max (~45-90s once, cached)")
+    parser.add_argument("--auto-tune", action="store_true", help="Empirically tune cache size, cpu-share & MTP n_max (a few minutes once, cached)")
     parser.add_argument("--retune", action="store_true", help="Force re-running --auto-tune even if a cached entry exists")
     parser.add_argument("--workload", choices=["balanced", "code", "prose"], default="balanced", help="Scoring target for --auto-tune (default: balanced)")
     parser.add_argument("--autotune-cache", default=DEFAULT_AUTOTUNE_CACHE, help="Path to persistent auto-tune JSON cache")
@@ -795,21 +898,24 @@ def main() -> None:
     parser.add_argument("--dry-run", action="store_true", help="Print tuned command without launching")
     args = parser.parse_args()
 
-    smi_name, smi_mib = detect_nvidia_smi()
-    vram_mib = (args.vram_gb * 1024.0) if args.vram_gb is not None else (smi_mib or 4096.0)
+    bin_path = find_llama_server(args.llama_server) or "llama-server"
+    gpu = detect_gpu(bin_path, args.dev)
+    gpu_name, backend = gpu["name"], gpu["backend"]
+    is_nvidia = bool(gpu_name) and any(x in str(gpu_name).lower() for x in ("nvidia", "rtx", "gtx"))
+    vram_mib = (args.vram_gb * 1024.0) if args.vram_gb is not None else float(gpu["total_mib"] or 4096.0)
     ram_gib = args.ram_gb if args.ram_gb is not None else detect_system_ram_gib()
     shard2_rec = recommend_shard2_for_ram(ram_gib)
-    bin_path = find_llama_server(args.llama_server) or "llama-server"
 
     cache_mib = args.moe_cache_mib
     cpu_share = args.moe_cache_cpu_share
     mtp_override = args.mtp_n_max
+    load_mode = args.load_mode
     ncmoe_override: Optional[int] = None
     enable_mtp = not args.no_mtp
     tune_source = "instant-profile"
 
     if args.auto_tune:
-        key = make_autotune_key(smi_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib)[1]))
+        key = make_autotune_key(gpu_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib)[1]), backend=backend)
         cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
         if key in cached and not args.retune:
             entry = cached[key]
@@ -818,25 +924,31 @@ def main() -> None:
         else:
             if not os.path.isfile(bin_path) and shutil.which(bin_path) is None:
                 raise SystemExit(f"Error: llama-server binary not found ({bin_path}). Pass --llama-server /path/to/llama-server.")
-            entry = autotune_llama_server(
-                bin_path=bin_path,
-                vram_mib=vram_mib,
-                model=args.model,
-                hf_repo=args.hf,
-                dev=args.dev,
-                ctx=args.ctx,
-                threads=args.threads,
-                skip_tau=args.skip_tau,
-                enable_mtp=enable_mtp,
-                workload=args.workload,
-                gpu_name=smi_name,
-                cache_path=args.autotune_cache,
-            )
+            try:
+                entry = autotune_llama_server(
+                    bin_path=bin_path,
+                    vram_mib=vram_mib,
+                    model=args.model,
+                    hf_repo=args.hf,
+                    dev=args.dev,
+                    ctx=args.ctx,
+                    threads=args.threads,
+                    skip_tau=args.skip_tau,
+                    enable_mtp=enable_mtp,
+                    workload=args.workload,
+                    gpu_name=gpu_name,
+                    cache_path=args.autotune_cache,
+                    gpu=gpu,
+                )
+            except RuntimeError as e:
+                raise SystemExit(f"Error: {e}")
             tune_source = f"autotune-fresh ({args.autotune_cache})"
         if cache_mib is None:
             cache_mib = int(entry.get("moe_cache_mib", 0))
         if cpu_share is None and entry.get("moe_cache_cpu_share") is not None:
             cpu_share = float(entry["moe_cache_cpu_share"])
+        if load_mode is None and args.moe_cache_mib is None and args.moe_cache_cpu_share is None:
+            load_mode = entry.get("load_mode")  # tuned together with the cache size and the CPU share
         if entry.get("ncmoe") is not None and cache_mib == 0:
             ncmoe_override = int(entry["ncmoe"])
         if mtp_override is None:
@@ -859,15 +971,22 @@ def main() -> None:
         moe_cache_cpu_share=cpu_share,
         mtp_n_max_override=mtp_override,
         ncmoe_override=ncmoe_override,
+        load_mode=load_mode,
     )
 
-    print(f"GPU Detected : {smi_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")
+    print(f"GPU Detected : {gpu_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")
+    if gpu["total_mib"] is None and args.vram_gb is None:
+        print("               No card found, so this assumes 4 GB. Pass --vram-gb with the size of your card.")
     print(f"RAM Detected : {f'{ram_gib:.1f} GB' if ram_gib is not None else 'Unknown'}")
     print(f"Shard-2 Tip  : {shard2_rec['shard2_quant']} (~{shard2_rec['total_gb']} GB total) — {shard2_rec['reason']}")
     print(f"Tuning Mode  : {tune_source}")
     print(f"Profile      : {prof['tier']}")
-    if smi_name and ("nvidia" in smi_name.lower() or "rtx" in smi_name.lower() or "gtx" in smi_name.lower()):
+    if is_nvidia and backend != "CUDA":
         print("Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!")
+    if is_nvidia and backend == "CUDA" and prof["moe_cache_mib"] and not args.auto_tune:
+        print("Tip (NVIDIA) : --auto-tune also tries -lm none, which was 10 % faster on a GTX 1660 SUPER")
+    if is_nvidia and backend != "Vulkan" and int(prof["mtp_n_max"]) >= 2:
+        print("Note         : some NVIDIA PCs crash when MTP guesses 2 or more words (llama.cpp issue 33673). If yours does, add --mtp-n-max 1")
     if args.skip_tau > 0:
         print(f"Skip Env     : SUBMOE_SKIP_TAU={args.skip_tau:.2f} (requires patched libggml-cpu.so)")
     print(f"Command      : {' '.join(cmd)}")

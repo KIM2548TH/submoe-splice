@@ -1,0 +1,20 @@
+Fri Dec 25 13:38:58 +07 2026
+== CUDA
+[auto-tune] Probe 0: experts in RAM (-cmoe), MTP, measuring free VRAM ...
+[auto-tune]   code=30.74 prose=30.42 score=30.58
+[auto-tune]   free VRAM 7937 MiB -> expert cache 2550 MiB
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.00, -lm none ...
+[auto-tune]   code=56.34 prose=57.41 score=56.87
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.90 ...
+[auto-tune]   code=39.42 prose=38.08 score=38.74
+[auto-tune] Step 2: MTP n_max=2 ...
+[auto-tune]   code=55.64 prose=56.47 score=56.05
+[auto-tune] Winner saved to out/cuda.json: cache=2550 MiB, cpu-share=0.0, load-mode=none, ncmoe=None, mtp_n_max=1 (code=56.34, prose=57.41, score=56.87)
+GPU Detected : NVIDIA GeForce RTX 2080 Ti (6.0 GB VRAM)
+RAM Detected : 93.0 GB
+Shard-2 Tip  : Q8_0 (or IQ4_NL) (~36.88 GB total) — Sufficient host RAM for default Q8_0 shard-2 (or use IQ4_NL 26.64 GB to save 10.24 GB RAM)
+Tuning Mode  : autotune-fresh (out/cuda.json)
+Profile      : 6 GB VRAM Tier (CPU-MoE + 2550 MiB Cache @ share=0.00 + Q4_0 KV + MTP n_max=1)
+Command      : ~/submoe_bench/exp35_cuda_dualskip/bin/llama-server -m /var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 1024 -ub 1024 -lm none --moe-cache-mib 2550 --moe-cache-cpu-share 0.00 --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 -t 8 --host 127.0.0.1 --port 8080 --alias qwen4-35b-a3b
+Fri Dec 25 13:40:54 +07 2026
+JOBDONE

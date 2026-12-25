@@ -131,14 +131,17 @@ Because Unsloth's `11.52 GB` `IQ4_NL` shard-2 contains the **exact same `per_lay
 
 ## Quickstart Commands — Reproduce Our Exact Speeds (`llama.cpp`)
 
-> **⚠️ 4 Critical Rules to Match Our Measured Speeds (Read First!):**
+> **⚠️ Rules to Match Our Measured Speeds (Read First!):**
 > - **NVIDIA GPUs — ALWAYS use an official `llama.cpp` CUDA build (`-dev CUDA0`), NEVER Vulkan!** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`19.1–22.2 → 31.1–31.6 tok/s`).
 > - **Physical CPU cores only (`-t`):** Use `-t 6` on a 6C/12T Ryzen 5 6600H — passing hyperthreads (`-t 12`) **drops decode speed by `-30%`** (`33.4 → 23.5 tok/s`).
-> - **ALWAYS pair `--moe-cache-mib` with `--moe-cache-cpu-share 0.80–0.98`:** Leaving `cpu-share` at `0.0` causes PCIe thrashing (`31.35 tok/s`, slower than `-cmoe`). On **4 GB @ 128K**, keep `MTP n_max=1`; on **4 GB @ 32K or 6–8 GB GPUs** with larger caches, use **`MTP n_max=2`**.
-> - **1-Command Auto-Tuner (Recommended):** [`submoe-serve`](https://github.com/KIM2548TH/submoe-splice/blob/main/src/submoe/serve_cli.py) auto-detects VRAM + System RAM (recommending `IQ4_NL` `26.64 GB` on `<= 40 GB` RAM) and runs steady-state `--auto-tune` with full-batch prefill VRAM headroom check:
+> - **`--moe-cache-cpu-share` depends on how the experts are loaded.** With default loading use **`0.80–0.98`**: `0.0` was slower than no cache at all on a 4 GB card (`31.35 tok/s`). With `-lm none` on a CUDA build use **`0`**: 10 % faster on a GTX 1660 SUPER with 32 GB RAM ([data](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp50_gtx1660s_in_graph)). It needs free RAM for all experts (about 12 GB) plus 4 GB, and has not been tested on 4 GB cards.
+> - **MTP:** start with `--spec-draft-n-max 1`. `2` or `3` is faster for code, but some NVIDIA PCs crash with it ([llama.cpp issue 33673](https://github.com/ggml-org/llama.cpp/issues/33673)).
+> - **1-Command Auto-Tuner (Recommended):** [`submoe-serve`](https://github.com/KIM2548TH/submoe-splice/blob/main/src/submoe/serve_cli.py) auto-detects VRAM + System RAM (recommending `IQ4_NL` `26.64 GB` on `<= 40 GB` RAM) and `--auto-tune` measures which settings are fastest on your PC. It takes a few minutes once ([data](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp55_auto_tuner)), and has not been run on a real AMD or Intel card yet:
 >   ```bash
+>   pip install git+https://github.com/KIM2548TH/submoe-splice
 >   submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF --ctx 131072 --auto-tune
 >   ```
+>   It needs `llama-server` on your PATH (or `--llama-server /path/to/llama-server`): a CUDA build for NVIDIA, a Vulkan build for AMD and Intel.
 > - **Optional Live SwiGLU Gate-Skip (`SUBMOE_SKIP_TAU=0.10`):** ~22% lossless row-skip (`llama-perplexity` `7.0322` vs `7.0444`, `+10%–21%` prefill and `+5.5%` CUDA decode on 4 GB) via our 60-line [`libggml-cpu.so` patch](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch). **Do not exceed `0.14`** on 2-bit layers.
 
 ### 1. 16 GB GPU (RX 9070 XT / RTX 4060 Ti 16 GB / T4) — 100% VRAM @ Full 128K (`138 tok/s`!)
@@ -153,8 +156,9 @@ llama-server \
 ```bash
 # 6 GB VRAM @ 124K: --moe-cache-mib 1400 --spec-draft-n-max 1 (44.6 Code / 38.0 Thai @ 0K; prefill 175 tok/s, was 118 with -ub 256 and a 1800 MiB cache)
 # 6 GB VRAM @ 64K : --moe-cache-mib 2100 --spec-draft-n-max 1 (46.2 Code / 41.7 Thai; prefill 176 tok/s)
+# 6 GB NVIDIA @ 64K, 10 % faster than the line above (Exp 50, one GTX 1660 SUPER PC with 32 GB RAM): --moe-cache-mib 2500 --moe-cache-cpu-share 0 -lm none
 # 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
-# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 -ub 512, not measured on an 8 GB card (or run `submoe-serve --auto-tune`!)
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 1 -ub 512, not measured on an 8 GB card (or run `submoe-serve --auto-tune`!)
 # For 32 GB RAM, pair shard-1 (15.12 GB) with Unsloth's 11.52 GB IQ4_NL shard-2 -> 26.64 GB total (zero swap!).
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \

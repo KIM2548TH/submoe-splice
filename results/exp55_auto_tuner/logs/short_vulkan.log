@@ -1,0 +1,25 @@
+Fri Dec 25 13:40:55 +07 2026
+== Vulkan without nvidia-smi
+[auto-tune] Probe 0: experts in RAM (-cmoe), MTP, measuring free VRAM ...
+[auto-tune]   code=18.07 prose=18.38 score=18.22
+[auto-tune]   free VRAM 8391 MiB -> expert cache 2750 MiB
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.90 ...
+[auto-tune]   code=22.04 prose=23.22 score=22.62
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.95 ...
+[auto-tune]   code=23.99 prose=22.97 score=23.47
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.80 ...
+[auto-tune]   code=24.49 prose=23.59 score=24.04
+[auto-tune] Step 2: MTP n_max=2 ...
+[auto-tune]   code=26.18 prose=28.04 score=27.09
+[auto-tune] Step 2: MTP n_max=3 ...
+[auto-tune]   code=26.58 prose=27.02 score=26.8
+[auto-tune] Winner saved to out/vulkan.json: cache=2750 MiB, cpu-share=0.8, load-mode=default, ncmoe=None, mtp_n_max=2 (code=26.18, prose=28.04, score=27.09)
+GPU Detected : NVIDIA GeForce RTX 2080 Ti (6.0 GB VRAM)
+RAM Detected : 93.0 GB
+Shard-2 Tip  : Q8_0 (or IQ4_NL) (~36.88 GB total) — Sufficient host RAM for default Q8_0 shard-2 (or use IQ4_NL 26.64 GB to save 10.24 GB RAM)
+Tuning Mode  : autotune-fresh (out/vulkan.json)
+Profile      : 6 GB VRAM Tier (CPU-MoE + 2750 MiB Cache @ share=0.80 + Q4_0 KV + MTP n_max=2)
+Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!
+Command      : ~/submoe_bench/e2e/llama-server -m /var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf -dev Vulkan0 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 1024 -ub 1024 --moe-cache-mib 2750 --moe-cache-cpu-share 0.80 --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 2 -t 8 --host 127.0.0.1 --port 8080 --alias qwen4-35b-a3b
+Fri Dec 25 13:45:10 +07 2026
+JOBDONE

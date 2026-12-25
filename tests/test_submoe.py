@@ -583,7 +583,7 @@ class TestSubMoESplice(unittest.TestCase):
         p8 = select_llama_profile(8192, ctx=131072, enable_mtp=True)
         self.assertEqual(p8["moe_cache_mib"], 3800)
         self.assertAlmostEqual(p8["moe_cache_cpu_share"], 0.90, places=2)
-        self.assertEqual(p8["mtp_n_max"], 2)
+        self.assertEqual(p8["mtp_n_max"], 1)
 
         p8_nc = select_llama_profile(8192, ctx=131072, enable_mtp=True, ncmoe_override=22)
         self.assertEqual(p8_nc["moe_cache_mib"], 0)

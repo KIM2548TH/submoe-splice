@@ -1,0 +1,83 @@
+{
+  "gpu=nvidia_geforce_rtx_2080_ti|model=Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf:sz=15275925792|ctx=65536|tau=0.00|wl=balanced|ub=1024|be=cuda|p=3": {
+    "probe_protocol": "full_batch_vram+adaptive_steady_state_v3",
+    "moe_cache_mib": 2550,
+    "moe_cache_cpu_share": 0.0,
+    "load_mode": "none",
+    "ncmoe": null,
+    "mtp_n_max": 1,
+    "mtp_supported": true,
+    "free_vram_mib_baseline": 7937,
+    "code_tps": 56.34,
+    "prose_tps": 57.41,
+    "score": 56.87,
+    "workload": "balanced",
+    "tuned_at": "2026-12-25T13:40:54+0700",
+    "probes": [
+      {
+        "ok": true,
+        "model_path": "/var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf",
+        "load_mode": null,
+        "cache_mib": 0,
+        "cpu_share": null,
+        "ncmoe": null,
+        "mtp_n_max": 1,
+        "free_mib": 7937,
+        "warmup_code_tokens": 32,
+        "warmup_prose_tokens": 0,
+        "eval_tokens": 160,
+        "code_tps": 30.74,
+        "prose_tps": 30.42,
+        "score": 30.58
+      },
+      {
+        "ok": true,
+        "model_path": "/var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf",
+        "load_mode": "none",
+        "cache_mib": 2550,
+        "cpu_share": 0.0,
+        "ncmoe": null,
+        "mtp_n_max": 1,
+        "free_mib": null,
+        "warmup_code_tokens": 192,
+        "warmup_prose_tokens": 144,
+        "eval_tokens": 160,
+        "code_tps": 56.34,
+        "prose_tps": 57.41,
+        "score": 56.87
+      },
+      {
+        "ok": true,
+        "model_path": "/var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf",
+        "load_mode": null,
+        "cache_mib": 2550,
+        "cpu_share": 0.9,
+        "ncmoe": null,
+        "mtp_n_max": 1,
+        "free_mib": null,
+        "warmup_code_tokens": 256,
+        "warmup_prose_tokens": 192,
+        "eval_tokens": 160,
+        "code_tps": 39.42,
+        "prose_tps": 38.08,
+        "score": 38.74
+      },
+      {
+        "ok": true,
+        "model_path": "/var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf",
+        "load_mode": "none",
+        "cache_mib": 2550,
+        "cpu_share": 0.0,
+        "ncmoe": null,
+        "mtp_n_max": 2,
+        "free_mib": null,
+        "warmup_code_tokens": 192,
+        "warmup_prose_tokens": 144,
+        "eval_tokens": 160,
+        "code_tps": 55.64,
+        "prose_tps": 56.47,
+        "score": 56.05
+      }
+    ]
+  }
+}

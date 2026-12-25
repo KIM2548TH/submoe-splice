@@ -19,7 +19,7 @@ Prefill: two different 8,192-token pieces of the Exp 42b text, one request each.
 
 - 6 GB: `-ub 1024` is the best setting that keeps the cache. At 124K, 256 with a 1,800 MiB cache reads 118 tok/s, 1024 with 1,400 MiB reads 175.
 - `-ub 2048` is only faster with the cache off, which halves decode. With a cache the card is nearly full (5.9 of 6 GB) and prefill does not improve.
-- `-lm none` (experts in plain RAM) made decode about 20 % slower here at `-ub 1024`, the opposite of Exp 47 on Linux. The cause was not checked. Do not recommend it for Windows.
+- `-lm none` (experts in plain RAM) made decode about 20 % slower here at `-ub 1024`, the opposite of Exp 47 on Linux. **Corrected by [Exp 50](../exp50_gtx1660s_in_graph/README.md):** the CPU share of 0.90 was the wrong setting for this mode. With a share of 0 and a 2,500 MiB cache it is 10 % faster than the default loading.
 - 4 GB: `-ub 1024` needs 306 MiB more than 256, as much as the whole cache in the 4 GB recipe. Not changed.
 - Answers: with the same cache, `-ub 256` and `2048` gave identical text for both prompts. Different cache sizes give different wording, because other experts run on the CPU.
 

@@ -1,0 +1,55 @@
+Fri Dec 25 13:28:09 +07 2026
+== CUDA
+[auto-tune] Probe 0: experts in RAM (-cmoe), MTP, measuring free VRAM ...
+[auto-tune]   code=31.9 prose=31.62 score=31.76
+[auto-tune]   free VRAM 7937 MiB -> expert cache 2550 MiB
+[auto-tune] Step 1a: static layer-split -ncmoe 34 ...
+[auto-tune]   code=37.5 prose=35.15 score=36.31
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.00, -lm none ...
+[auto-tune]   code=58.72 prose=59.16 score=58.94
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.80 ...
+[auto-tune]   code=46.79 prose=45.86 score=46.32
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.90 ...
+[auto-tune]   code=40.35 prose=38.07 score=39.19
+[auto-tune] Step 1b: cache=2550 MiB, cpu-share=0.95 ...
+[auto-tune]   code=43.17 prose=41.13 score=42.14
+[auto-tune] Step 2: MTP n_max=2 ...
+[auto-tune]   code=56.43 prose=56.5 score=56.46
+[auto-tune] Step 2: MTP n_max=3 ...
+[auto-tune]   code=50.73 prose=53.39 score=52.04
+[auto-tune] Winner saved to out/cuda.json: cache=2550 MiB, cpu-share=0.0, load-mode=none, ncmoe=None, mtp_n_max=1 (code=58.72, prose=59.16, score=58.94)
+GPU Detected : NVIDIA GeForce RTX 2080 Ti (6.0 GB VRAM)
+RAM Detected : 93.0 GB
+Shard-2 Tip  : Q8_0 (or IQ4_NL) (~36.88 GB total) — Sufficient host RAM for default Q8_0 shard-2 (or use IQ4_NL 26.64 GB to save 10.24 GB RAM)
+Tuning Mode  : autotune-fresh (out/cuda.json)
+Profile      : 6 GB VRAM Tier (CPU-MoE + 2550 MiB Cache @ share=0.00 + Q4_0 KV + MTP n_max=1)
+Command      : ~/submoe_bench/exp35_cuda_dualskip/bin/llama-server -m /var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 1024 -ub 1024 -lm none --moe-cache-mib 2550 --moe-cache-cpu-share 0.00 --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 -t 8 --host 127.0.0.1 --port 8080 --alias qwen4-35b-a3b
+Fri Dec 25 13:31:48 +07 2026
+== Vulkan without nvidia-smi
+[auto-tune] Probe 0: experts in RAM (-cmoe), MTP, measuring free VRAM ...
+[auto-tune]   code=14.13 prose=16.62 score=15.32
+[auto-tune]   free VRAM 8391 MiB -> expert cache 2750 MiB
+[auto-tune] Step 1a: static layer-split -ncmoe 34 ...
+[auto-tune]   code=22.66 prose=22.04 score=22.35
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.00 ...
+[auto-tune]   code=23.26 prose=24.57 score=23.91
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.80 ...
+[auto-tune]   code=24.48 prose=23.59 score=24.03
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.90 ...
+[auto-tune]   code=23.4 prose=24.63 score=24.01
+[auto-tune] Step 1b: cache=2750 MiB, cpu-share=0.95 ...
+[auto-tune]   code=27.8 prose=26.37 score=27.08
+[auto-tune] Step 2: MTP n_max=2 ...
+[auto-tune]   code=24.16 prose=25.6 score=24.87
+[auto-tune] Step 2: MTP n_max=3 ...
+[auto-tune]   code=23.68 prose=26.61 score=25.1
+[auto-tune] Winner saved to out/vulkan.json: cache=2750 MiB, cpu-share=0.95, load-mode=default, ncmoe=None, mtp_n_max=1 (code=27.8, prose=26.37, score=27.08)
+GPU Detected : NVIDIA GeForce RTX 2080 Ti (6.0 GB VRAM)
+RAM Detected : 93.0 GB
+Shard-2 Tip  : Q8_0 (or IQ4_NL) (~36.88 GB total) — Sufficient host RAM for default Q8_0 shard-2 (or use IQ4_NL 26.64 GB to save 10.24 GB RAM)
+Tuning Mode  : autotune-fresh (out/vulkan.json)
+Profile      : 6 GB VRAM Tier (CPU-MoE + 2750 MiB Cache @ share=0.95 + Q4_0 KV + MTP n_max=1)
+Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!
+Command      : ~/submoe_bench/e2e/llama-server -m /var/tmp/submoe_$USER/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf -dev Vulkan0 -ngl 99 -cmoe -lzm auto -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 1024 -ub 1024 --moe-cache-mib 2750 --moe-cache-cpu-share 0.95 --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 -t 8 --host 127.0.0.1 --port 8080 --alias qwen4-35b-a3b
+Fri Dec 25 13:38:57 +07 2026
+JOBDONE

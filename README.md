@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 29/29 Passing](https://img.shields.io/badge/tests-29%2F29%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 61/61 Passing](https://img.shields.io/badge/tests-61%2F61%20passing-brightgreen.svg)](tests)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
@@ -24,6 +24,7 @@
 
   **Correction:** we first wrote here that v2 is better than T2 (+2.08 points). That came from the 1,885-question subset, and the full exam does not confirm it. What v2 has over T2 is writing speed in the 6 GB test above. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/README.md).
 - **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). A real 120K-token prompt with v2 takes 12.1 minutes; T2 with the old recipe took 19.6. `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
+- **`submoe-serve --auto-tune` finds better settings on more cards.** On NVIDIA it now also tries `-lm none` with the card looking up its own expert cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). On an RTX 2080 Ti limited to 6 GB it picked that by itself: 58.9 tok/s against 46.3 for the best older setting, one run each. It stops once the winner is clear, so that run now takes 1 min 56 s instead of 3 min 39 s ([exp55](results/exp55_auto_tuner/README.md)). It also reads AMD and Intel cards without `nvidia-smi`, but no real AMD or Intel card has been tuned yet. The default for 8 GB cards now guesses 1 word ahead, not 2, because of [crash reports](https://github.com/ggml-org/llama.cpp/issues/33673).
 - **Tried, not worth it: Triple-Skip.** It was slower than no skipping in all 24 CPU timings (0.75 to 0.92x) and made Thai perplexity 2.3 % worse at 22 % skip and 5.3 % worse at 35 %. Dual-Skip at 35 % gives an estimated 3 to 6 % faster decoding with the experts on the CPU, for about 1 % worse English and Python perplexity. [exp46](results/exp46_speed/README.md)
 
 > **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 42.4 / 52.4 tok/s` + Real Filled 120K `30.74 tok/s` + `125B` Cross-Model, Exp 26–40):**
@@ -501,10 +502,10 @@ submoe-bench --vram-gb 4 --ctx 131072
 
 ### How to Reproduce Our Exact Speeds (`llama.cpp` + `submoe-serve`)
 
-> **4 Mandatory Rules to Match Our Measured Speeds (Read First!):**
+> **Rules to Match Our Measured Speeds (Read First!):**
 > 1. **NVIDIA GPUs: ALWAYS use a CUDA build (`-dev CUDA0`), NEVER Vulkan.** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`19.1–22.2 → 31.1–31.6 tok/s`).
 > 2. **Physical CPU cores only (`-t`).** On a 6C/12T Ryzen 5 6600H, `-t 6` is fastest; `-t 12` (hyperthreads) **drops speed `-30%`** (`33.4 → 23.5 tok/s`).
-> 3. **NEVER leave `--moe-cache-cpu-share 0.0` on 4 GB GPUs.** `0.0` causes PCIe thrashing (`31.35 tok/s`, slower than `-cmoe`). Use **`0.80–0.98`** (or let `--auto-tune` pick it).
+> 3. **`--moe-cache-cpu-share` depends on how the experts are loaded.** With default loading use **`0.80–0.98`**: `0.0` was slower than no cache at all on a 4 GB card (`31.35 tok/s`). With `-lm none` on a CUDA build use **`0`**: the card then looks up its own cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). That needs free RAM for all experts (about 12 GB) plus 4 GB, and has not been tested on 4 GB cards. `--auto-tune` tries both.
 > 4. **32 GB RAM laptops:** Pair `SubMoE-T2` shard-1 (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` shard-2 = **`26.64 GB` total** (`Exp 38`, zero SSD swap, `lm-eval 74.39%` vs `74.28%`, `p=0.822`).
 
 #### 1. Easiest: 1-Command Auto-Tuned Server (`4 GB` / `6 GB` / `8 GB` / `12 GB` / `16+ GB` + RAM Detection)
@@ -512,15 +513,17 @@ submoe-bench --vram-gb 4 --ctx 131072
 # Instant profile (0s) — auto-enables dynamic MoE cache on 4 / 6 / 8 GB + detects RAM for shard-2 tip:
 submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF --ctx 131072 --dry-run
 
-# Empirical steady-state auto-tune (~2 min once, cached in ~/.cache/submoe/autotune.json):
-# Probes full-batch (>512 tok) prefill scratch VRAM, compares -ncmoe vs dynamic cache (6-12 GB),
-# sweeps cpu-share (0.0/0.80/0.90/0.95) with adaptive warmup, and sweeps MTP n_max (1/2/3).
+# Empirical steady-state auto-tune (a few minutes once, cached in ~/.cache/submoe/autotune.json):
+# Measures free VRAM after a long prompt, then compares the expert cache (cpu-share 0.90/0.95/0.80, and 0 with -lm none
+# on CUDA if RAM allows), a static layer split (8-12 GB cards) and MTP n_max (1/2/3). Stops early once the winner is clear.
 submoe-serve \
   --model /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
   --llama-server /path/to/cuda/llama-server \
   --dev CUDA0 --ctx 131072 --threads 6 --skip-tau 0.10 --auto-tune
 ```
 *(Use `--workload code`, `prose`, or `balanced` [default]; add `--retune` to refresh cached measurements.)*
+
+**AMD and Intel cards:** use a Vulkan build of `llama-server`. The size of the card and its free memory are read from `llama-server --list-devices`, so no extra tool is needed. If the wrong card is picked, name it with `--dev Vulkan1`; `--vram-gb 6` makes the tuner leave the rest of a larger card free.
 
 #### 2. Exact Recipe — 4 GB NVIDIA Laptop @ **128K Context** (`39.6–42.4 tok/s` burst / `30.74 tok/s` @ filled 120K, `3,678 MiB` peak)
 ```bash
@@ -550,8 +553,10 @@ llama-server \
 ```bash
 # 6 GB VRAM @ 124K: --moe-cache-mib 1400 --spec-draft-n-max 1 (44.6 Code / 38.0 Thai @ 0K; prefill 175 tok/s, was 118 with -ub 256 and a 1800 MiB cache)
 # 6 GB VRAM @ 64K : --moe-cache-mib 2100 --spec-draft-n-max 1 (46.2 Code / 41.7 Thai; prefill 176 tok/s)
+# 6 GB NVIDIA @ 64K, 10 % faster than the line above (Exp 50, one GTX 1660 SUPER PC with 32 GB RAM): --moe-cache-mib 2500 --moe-cache-cpu-share 0 -lm none
 # 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
-# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 -ub 512 (not measured on an 8 GB card)
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 1 -ub 512 (not measured on an 8 GB card)
+# --spec-draft-n-max 2 or 3 is faster for code, but some NVIDIA PCs crash with it (llama.cpp issue 33673).
 # Symlink Unsloth's 11.52 GB IQ4_NL shard-2 as `...-00002-of-00002.gguf` so total RAM stays 26.64 GB.
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
@@ -645,7 +650,8 @@ submoe-splice/
 ├── experiments/              # Reproducible Modal H200 / L4 experiment scripts (01..15)
 ├── results/                  # Complete raw JSON logs, full text generations & operating-point guide
 ├── scripts/generate_charts.py# Rebuilds all SVG charts directly from results/*.json
-└── tests/test_submoe.py      # 23/23 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI, RAM check & auto-tuner)
+├── tests/test_serve_tuning.py # `submoe-serve` on AMD, Intel and Windows, and the choice of load mode
+└── tests/test_submoe.py      # 0-skip unit tests (synthetic GGUF v3 tensor/row splice, compatibility guard, cache, budget, dispatch, serve CLI, RAM check & auto-tuner)
 ```
 
 ---
