@@ -1,0 +1,35 @@
+[
+  {
+    "out": "Qwen4-35B-A3B-T2-Fast-Lite-00001-of-00002.gguf",
+    "bytes": 13856153888,
+    "gib": 12.905,
+    "gb": 13.856,
+    "nonmoe_replaced": 80,
+    "nonmoe_delta_mib": -576.4,
+    "routed_replaced": 0,
+    "routed_delta_mib": 0.0,
+    "routed_bpw": 2.6657
+  },
+  {
+    "out": "Qwen4-35B-A3B-T2-Fast-18-00001-of-00002.gguf",
+    "bytes": 14825038112,
+    "gib": 13.807,
+    "gb": 14.825,
+    "nonmoe_replaced": 80,
+    "nonmoe_delta_mib": -576.4,
+    "routed_replaced": 18,
+    "routed_delta_mib": 924.0,
+    "routed_bpw": 2.9004
+  },
+  {
+    "out": "Qwen4-35B-A3B-T2-Fast-25-00001-of-00002.gguf",
+    "bytes": 15206719776,
+    "gib": 14.162,
+    "gb": 15.207,
+    "nonmoe_replaced": 80,
+    "nonmoe_delta_mib": -576.4,
+    "routed_replaced": 25,
+    "routed_delta_mib": 1288.0,
+    "routed_bpw": 2.9929
+  }
+]

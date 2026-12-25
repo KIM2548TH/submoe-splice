@@ -1,0 +1,33 @@
+CPU(s):                                  32
+Model name:                              AMD Ryzen 9 9950X 16-Core Processor
+Socket(s):                               1
+CPU(s) scaling MHz:                      57%
+{"threads":8,"tokens_per_expert":1,"mode":"dense","ms_per_token":7.170,"min":7.147,"max":7.224,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":1,"mode":"dual22_ideal","ms_per_token":6.961,"min":6.957,"max":6.987,"speedup_vs_dense":1.030}
+{"threads":8,"tokens_per_expert":1,"mode":"triple22_ideal","ms_per_token":8.361,"min":8.348,"max":8.411,"speedup_vs_dense":0.858}
+{"threads":8,"tokens_per_expert":1,"mode":"triple22_nested_ideal","ms_per_token":6.893,"min":6.882,"max":6.904,"speedup_vs_dense":1.040}
+{"threads":8,"tokens_per_expert":1,"mode":"dual35_ideal","ms_per_token":6.510,"min":6.503,"max":6.533,"speedup_vs_dense":1.101}
+{"threads":8,"tokens_per_expert":1,"mode":"triple35_ideal","ms_per_token":7.850,"min":7.846,"max":7.852,"speedup_vs_dense":0.913}
+{"threads":8,"tokens_per_expert":1,"mode":"triple35_nested_ideal","ms_per_token":6.458,"min":6.452,"max":6.468,"speedup_vs_dense":1.110}
+{"threads":8,"tokens_per_expert":4,"mode":"dense","ms_per_token":3.476,"min":3.470,"max":3.484,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":4,"mode":"dual22_ideal","ms_per_token":3.555,"min":3.555,"max":3.571,"speedup_vs_dense":0.978}
+{"threads":8,"tokens_per_expert":4,"mode":"triple22_ideal","ms_per_token":4.181,"min":4.173,"max":4.186,"speedup_vs_dense":0.831}
+{"threads":8,"tokens_per_expert":4,"mode":"triple22_nested_ideal","ms_per_token":3.571,"min":3.562,"max":3.572,"speedup_vs_dense":0.973}
+{"threads":8,"tokens_per_expert":4,"mode":"dual35_ideal","ms_per_token":3.264,"min":3.260,"max":3.268,"speedup_vs_dense":1.065}
+{"threads":8,"tokens_per_expert":4,"mode":"triple35_ideal","ms_per_token":3.894,"min":3.886,"max":3.905,"speedup_vs_dense":0.893}
+{"threads":8,"tokens_per_expert":4,"mode":"triple35_nested_ideal","ms_per_token":3.282,"min":3.281,"max":3.289,"speedup_vs_dense":1.059}
+{"threads":8,"tokens_per_expert":16,"mode":"dense","ms_per_token":2.638,"min":2.623,"max":2.871,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":16,"mode":"dual22_ideal","ms_per_token":2.703,"min":2.701,"max":2.707,"speedup_vs_dense":0.976}
+{"threads":8,"tokens_per_expert":16,"mode":"triple22_ideal","ms_per_token":3.377,"min":3.372,"max":3.463,"speedup_vs_dense":0.781}
+{"threads":8,"tokens_per_expert":16,"mode":"triple22_nested_ideal","ms_per_token":2.804,"min":2.802,"max":2.857,"speedup_vs_dense":0.941}
+{"threads":8,"tokens_per_expert":16,"mode":"dual35_ideal","ms_per_token":2.468,"min":2.447,"max":2.538,"speedup_vs_dense":1.069}
+{"threads":8,"tokens_per_expert":16,"mode":"triple35_ideal","ms_per_token":3.065,"min":3.063,"max":3.066,"speedup_vs_dense":0.861}
+{"threads":8,"tokens_per_expert":16,"mode":"triple35_nested_ideal","ms_per_token":2.538,"min":2.532,"max":2.549,"speedup_vs_dense":1.040}
+{"threads":8,"tokens_per_expert":64,"mode":"dense","ms_per_token":2.445,"min":2.423,"max":2.458,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":64,"mode":"dual22_ideal","ms_per_token":2.501,"min":2.498,"max":2.547,"speedup_vs_dense":0.977}
+{"threads":8,"tokens_per_expert":64,"mode":"triple22_ideal","ms_per_token":3.181,"min":3.162,"max":3.299,"speedup_vs_dense":0.768}
+{"threads":8,"tokens_per_expert":64,"mode":"triple22_nested_ideal","ms_per_token":2.614,"min":2.613,"max":2.637,"speedup_vs_dense":0.935}
+{"threads":8,"tokens_per_expert":64,"mode":"dual35_ideal","ms_per_token":2.256,"min":2.255,"max":2.272,"speedup_vs_dense":1.084}
+{"threads":8,"tokens_per_expert":64,"mode":"triple35_ideal","ms_per_token":2.847,"min":2.845,"max":2.853,"speedup_vs_dense":0.859}
+{"threads":8,"tokens_per_expert":64,"mode":"triple35_nested_ideal","ms_per_token":2.344,"min":2.342,"max":2.345,"speedup_vs_dense":1.043}
+DONE

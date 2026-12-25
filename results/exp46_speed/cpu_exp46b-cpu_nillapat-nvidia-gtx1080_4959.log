@@ -1,0 +1,21 @@
+CPU(s):                                  36
+Model name:                              Intel(R) Core(TM) i9-7980XE CPU @ 2.60GHz
+Socket(s):                               1
+CPU(s) scaling MHz:                      32%
+{"threads":8,"mode":"dense","ms_per_token":9.160,"min":9.132,"max":9.175,"speedup_vs_dense":1.000}
+{"threads":8,"mode":"up_only22 (works on today's file)","ms_per_token":9.731,"min":9.711,"max":9.968,"speedup_vs_dense":0.941}
+{"threads":8,"mode":"dual22_ideal","ms_per_token":8.977,"min":8.944,"max":8.997,"speedup_vs_dense":1.020}
+{"threads":8,"mode":"triple22_ideal (2-bit plane + exact gate of kept rows)","ms_per_token":11.882,"min":11.863,"max":11.903,"speedup_vs_dense":0.771}
+{"threads":8,"mode":"triple22_nested_ideal (hypothetical new gate format)","ms_per_token":9.645,"min":9.611,"max":9.697,"speedup_vs_dense":0.950}
+{"threads":8,"mode":"dual35_ideal","ms_per_token":8.283,"min":8.281,"max":8.304,"speedup_vs_dense":1.106}
+{"threads":8,"mode":"triple35_ideal","ms_per_token":11.130,"min":11.120,"max":11.143,"speedup_vs_dense":0.823}
+{"threads":8,"mode":"triple35_nested_ideal","ms_per_token":8.898,"min":8.877,"max":8.951,"speedup_vs_dense":1.029}
+{"threads":16,"mode":"dense","ms_per_token":9.446,"min":9.431,"max":9.462,"speedup_vs_dense":1.000}
+{"threads":16,"mode":"up_only22 (works on today's file)","ms_per_token":10.058,"min":10.005,"max":10.173,"speedup_vs_dense":0.939}
+{"threads":16,"mode":"dual22_ideal","ms_per_token":9.246,"min":9.227,"max":9.275,"speedup_vs_dense":1.022}
+{"threads":16,"mode":"triple22_ideal (2-bit plane + exact gate of kept rows)","ms_per_token":12.227,"min":12.215,"max":12.243,"speedup_vs_dense":0.773}
+{"threads":16,"mode":"triple22_nested_ideal (hypothetical new gate format)","ms_per_token":9.926,"min":9.902,"max":9.938,"speedup_vs_dense":0.952}
+{"threads":16,"mode":"dual35_ideal","ms_per_token":8.526,"min":8.520,"max":8.532,"speedup_vs_dense":1.108}
+{"threads":16,"mode":"triple35_ideal","ms_per_token":11.437,"min":11.423,"max":11.490,"speedup_vs_dense":0.826}
+{"threads":16,"mode":"triple35_nested_ideal","ms_per_token":9.158,"min":9.134,"max":9.194,"speedup_vs_dense":1.031}
+DONE

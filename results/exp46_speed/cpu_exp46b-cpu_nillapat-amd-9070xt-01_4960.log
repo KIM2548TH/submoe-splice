@@ -1,0 +1,21 @@
+CPU(s):                                  32
+Model name:                              AMD Ryzen 9 9950X 16-Core Processor
+Socket(s):                               1
+CPU(s) scaling MHz:                      55%
+{"threads":8,"mode":"dense","ms_per_token":7.174,"min":7.114,"max":7.295,"speedup_vs_dense":1.000}
+{"threads":8,"mode":"up_only22 (works on today's file)","ms_per_token":7.505,"min":7.478,"max":7.536,"speedup_vs_dense":0.956}
+{"threads":8,"mode":"dual22_ideal","ms_per_token":6.977,"min":6.935,"max":7.029,"speedup_vs_dense":1.028}
+{"threads":8,"mode":"triple22_ideal (2-bit plane + exact gate of kept rows)","ms_per_token":8.354,"min":8.336,"max":8.420,"speedup_vs_dense":0.859}
+{"threads":8,"mode":"triple22_nested_ideal (hypothetical new gate format)","ms_per_token":6.905,"min":6.885,"max":6.963,"speedup_vs_dense":1.039}
+{"threads":8,"mode":"dual35_ideal","ms_per_token":6.511,"min":6.505,"max":6.535,"speedup_vs_dense":1.102}
+{"threads":8,"mode":"triple35_ideal","ms_per_token":7.843,"min":7.818,"max":7.891,"speedup_vs_dense":0.915}
+{"threads":8,"mode":"triple35_nested_ideal","ms_per_token":6.493,"min":6.453,"max":6.532,"speedup_vs_dense":1.105}
+{"threads":16,"mode":"dense","ms_per_token":6.567,"min":6.446,"max":6.595,"speedup_vs_dense":1.000}
+{"threads":16,"mode":"up_only22 (works on today's file)","ms_per_token":6.783,"min":6.737,"max":6.796,"speedup_vs_dense":0.968}
+{"threads":16,"mode":"dual22_ideal","ms_per_token":6.284,"min":6.243,"max":6.304,"speedup_vs_dense":1.045}
+{"threads":16,"mode":"triple22_ideal (2-bit plane + exact gate of kept rows)","ms_per_token":7.749,"min":7.649,"max":7.763,"speedup_vs_dense":0.847}
+{"threads":16,"mode":"triple22_nested_ideal (hypothetical new gate format)","ms_per_token":6.279,"min":6.265,"max":6.286,"speedup_vs_dense":1.046}
+{"threads":16,"mode":"dual35_ideal","ms_per_token":5.855,"min":5.849,"max":5.895,"speedup_vs_dense":1.122}
+{"threads":16,"mode":"triple35_ideal","ms_per_token":7.245,"min":7.195,"max":7.352,"speedup_vs_dense":0.906}
+{"threads":16,"mode":"triple35_nested_ideal","ms_per_token":5.865,"min":5.843,"max":5.889,"speedup_vs_dense":1.120}
+DONE

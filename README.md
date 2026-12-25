@@ -3,10 +3,23 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 23/23 Passing](https://img.shields.io/badge/tests-23%2F23%20passing-brightgreen.svg)](tests/test_submoe.py)
+[![Tests: 29/29 Passing](https://img.shields.io/badge/tests-29%2F29%20passing-brightgreen.svg)](tests/test_submoe.py)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
+
+## What's new (25 December 2026)
+
+- **SubMoE-T2-Fast-v2, preview.** A new splice of the same official files, 15.28 GB. Mean of five zero-shot tasks:
+
+  | exam | v2 (15.28 GB) | T2 (15.12 GB) | Q4_K_S (20.92 GB) |
+  |---|---|---|---|
+  | 1,885-question subset | **76.36** | 74.28 | 75.09 |
+  | all 29,793 questions | **76.62** | running | running |
+
+  v2 is better than T2 (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077) with a 27 % smaller file. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/full_exam).
+- **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
+- **Tried, not worth it: Triple-Skip.** It was slower than no skipping in all 24 CPU timings (0.75 to 0.92x) and made Thai perplexity 2.3 % worse at 22 % skip and 5.3 % worse at 35 %. Dual-Skip at 35 % gives an estimated 3 to 6 % faster decoding with the experts on the CPU, for about 1 % worse English and Python perplexity. [exp46](results/exp46_speed/README.md)
 
 > **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 42.4 / 52.4 tok/s` + Real Filled 120K `30.74 tok/s` + `125B` Cross-Model, Exp 26–40):**
 > 1. **Path A — Drop-In Today (`v2.6 SubMoE-T2.gguf` + Lossless MoE VRAM Cache + `submoe-serve --auto-tune`):** Zero-requantize whole-tensor splicing builds a **100% standard `15.12 GB` `.gguf`** (`-27.7%` vs `Q4_K_S`) that runs **unmodified** in stock `llama.cpp` / Ollama / LM Studio — fitting **100% on 16 GB RX 9070 XT @ 123K (`138.0 tok/s` = `2.10×` vs spilled `Q4_K_S`, `3,038 tok/s` 123K prefill = `3.59×`, `+10.5%` faster than `Q3_K_XXS` while beating it on EN & Thai PPL!)**, **`53.18 tok/s` (`+29.7%`) on 16 GB T4**, and **`30.2 tok/s` (`+24%` vs `Q4_K_S`) independently reproduced on RTX 5060 8 GB ([PR #2](results/independent_rtx5060_t2/README.md))**. On a real **4 GB RTX 3050 Ti laptop**, combining **CUDA + built-in `--moe-cache-mib` + `--moe-cache-cpu-share 0.80–0.98` + `SUBMOE_SKIP_TAU=0.10` + MTP** reaches **`42.44 Code / 38.75–39.34 Thai tok/s` @ 128K** (`+27%` vs CUDA `-cmoe`, **`+91%` vs Vulkan stock**), **`51.47–55.42 Code / 42.35–47.21 Thai tok/s` @ 32K** (cache unlocks `MTP n_max=2..3`), and **`30.74 tok/s` at real filled `120,036`-token context** (100% needle pass, `3,678 MiB` peak VRAM, zero OOM, lossless). Pairing shard-1 with the `11.52 GB` `IQ4_NL` n-gram shard-2 (`Exp 38`) shrinks total size **`36.88 → 26.64 GB` (`-10.24 GB` RAM)** for 32 GB laptops with statistically identical `1,885Q lm-eval` (`74.39%` vs `74.28%`, `p=0.822`). On **`Qwen3.8-Flash-Next 125B`** (`2× RX 9070 XT` 32 GB, `Exp 37/37c`), dynamic 20 GB MoE cache (`cpu-share=0.90`) boosts `SubMoE-T2-42GB` **`+12.2%`** vs `-ncmoe 22` (`27.54 tok/s`) and `IQ3_S` **`+62.0%`** vs `-ncmoe 30` (`26.69 tok/s`).
@@ -530,15 +543,16 @@ llama-server \
 
 #### 4. Exact Recipe — **6 GB / 8 GB GPU + 32 GB RAM** (Dynamic MoE Cache + `IQ4_NL` Shard-2 = `26.64 GB` Total)
 ```bash
-# 6 GB VRAM @ 124K: --moe-cache-mib 1800 --spec-draft-n-max 1 (37.70 Code / 35.77 Thai @ 0K; 34.64 tok/s @ filled 120K!)
+# 6 GB VRAM @ 124K: --moe-cache-mib 1400 --spec-draft-n-max 1 (44.6 Code / 38.0 Thai @ 0K; prefill 175 tok/s, was 118 with -ub 256 and a 1800 MiB cache)
+# 6 GB VRAM @ 64K : --moe-cache-mib 2100 --spec-draft-n-max 1 (46.2 Code / 41.7 Thai; prefill 176 tok/s)
 # 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
-# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 -ub 512 (not measured on an 8 GB card)
 # Symlink Unsloth's 11.52 GB IQ4_NL shard-2 as `...-00002-of-00002.gguf` so total RAM stays 26.64 GB.
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
   -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
-  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 8 -np 1 \
-  --moe-cache-mib 1800 --moe-cache-cpu-share 0.90 \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 1024 -ub 1024 -t 8 -np 1 \
+  --moe-cache-mib 1400 --moe-cache-cpu-share 0.90 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
   --port 8080
 ```

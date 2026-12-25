@@ -1,0 +1,2 @@
+laptop cpu only prefill 59.13 [59.6531, 58.8241, 58.9197] none
+laptop cpu only decode 14.07 [14.3463, 13.6499, 14.2265] none

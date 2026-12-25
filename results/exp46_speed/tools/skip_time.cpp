@@ -1,0 +1,72 @@
+// Exp 46b: wall-clock of the expert work of one token on a CPU, real GGUF tensors, llama.cpp's own vec_dot kernels.
+// skip_time CPU_LIB.so MODEL.gguf THREADS TOKENS ; every "token" = 40 layers x 8 random experts, one expert per task.
+// down is stored row-major in GGUF, so skipping its inputs is not possible without a new file layout: the *_ideal rows below
+// charge only (1-skip) of down's time, i.e. a perfect column-major kernel with zero overhead. That favours skipping.
+#include "ggml.h"
+#include "ggml-cpu.h"
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <sys/stat.h>
+#include <omp.h>
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <map>
+#include <random>
+#include <string>
+#include <vector>
+typedef const ggml_type_traits_cpu * (*tt_t)(ggml_type); static tt_t TT;
+struct Ten { const char * p; ggml_type t; size_t row; int nin, nout; };
+static std::map<std::string, Ten> load(const char * path) {
+    int fd = open(path, O_RDONLY); struct stat st; fstat(fd, &st); char * b = (char *) mmap(0, st.st_size, PROT_READ, MAP_SHARED, fd, 0); size_t o = 4; auto u32 = [&] { uint32_t v; memcpy(&v, b + o, 4); o += 4; return v; }; auto u64 = [&] { uint64_t v; memcpy(&v, b + o, 8); o += 8; return v; };
+    auto str = [&] { uint64_t n = u64(); std::string s(b + o, n); o += n; return s; }; u32(); uint64_t nt = u64(), nk = u64(); uint64_t align = 32;
+    const int sz[] = {1, 1, 2, 2, 4, 4, 4, 1, 0, 0, 8, 8, 8}; for (uint64_t i = 0; i < nk; ++i) { std::string k = str(); uint32_t t = u32(); if (t == 8) str(); else if (t == 9) { uint32_t e = u32(); uint64_t n = u64(); if (e == 8) for (uint64_t j = 0; j < n; ++j) str(); else o += n * sz[e]; } else { if (k == "general.alignment") memcpy(&align, b + o, 4), align &= 0xffffffff; o += sz[t]; } }
+    struct H { std::string n; uint64_t d[4]; uint32_t t; uint64_t off; }; std::vector<H> h(nt); for (auto & x : h) { x.n = str(); uint32_t d = u32(); for (int i = 0; i < 4; ++i) x.d[i] = i < (int) d ? u64() : 1; x.t = u32(); x.off = u64(); }
+    size_t base = (o + align - 1) / align * align; std::map<std::string, Ten> m; for (auto & x : h) if (x.n.find("_exps.weight") != std::string::npos) m[x.n] = {b + base + x.off, (ggml_type) x.t, ggml_row_size((ggml_type) x.t, x.d[0]), (int) x.d[0], (int) x.d[1]};
+    return m;
+}
+static inline void dot(const Ten & w, size_t e, int r, const char * x, float * out) { TT(w.t)->vec_dot(w.nin, out, 0, w.p + (e * w.nout + r) * w.row, 0, x, 0, 1); }
+int main(int c, char ** a) {
+    void * L = dlopen(a[1], RTLD_NOW | RTLD_GLOBAL); if (!L) { fprintf(stderr, "%s\n", dlerror()); return 1; } TT = (tt_t) dlsym(L, "ggml_get_type_traits_cpu"); ((void (*)()) dlsym(L, "ggml_cpu_init"))();
+    auto M = load(a[2]); const int T = atoi(a[3]), N = atoi(a[4]); omp_set_num_threads(T); std::vector<Ten> G(40), U(40), D(40), P(40);
+    for (int l = 0; l < 40; ++l) { auto k = "blk." + std::to_string(l) + "."; G[l] = M.at(k + "ffn_gate_exps.weight"); U[l] = M.at(k + "ffn_up_exps.weight"); D[l] = M.at(k + "ffn_down_exps.weight"); GGML_ASSERT(G[l].nin == 2048 && G[l].nout == 512 && D[l].nin == 512 && D[l].nout == 2048); }
+    // separate 2-bit screening plane, stored as Q2_0 so it uses llama.cpp's fastest 2-bit kernel (the simulator's 512 KB lookup table is slower)
+    const ggml_type Q2 = (ggml_type) 42; const size_t rq = ggml_row_size(Q2, 2048), tot = rq * 512 * 256 * 40; char * pl = (char *) mmap(0, tot, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    { std::vector<float> f(2048 * 512); std::mt19937 g(1); std::normal_distribution<float> n; for (auto & x : f) x = n(g); std::vector<char> q(rq * 512); ggml_quantize_chunk(Q2, f.data(), q.data(), 0, 512, 2048, nullptr);
+#pragma omp parallel for
+      for (int i = 0; i < 256 * 40; ++i) memcpy(pl + rq * 512 * i, q.data(), rq * 512); }
+    for (int l = 0; l < 40; ++l) P[l] = {pl + rq * 512 * 256 * l, Q2, rq, 2048, 512};
+    { volatile char s = 0;
+#pragma omp parallel for schedule(dynamic)
+      for (int l = 0; l < 120; ++l) { const Ten & t = (l < 40 ? G : l < 80 ? U : D)[l % 40]; size_t n = t.row * t.nout * 256; for (size_t i = 0; i < n; i += 4096) s += t.p[i]; } }
+    std::mt19937 g(7); std::normal_distribution<float> nd; std::vector<float> x(2048), h(512); for (auto & v : x) v = nd(g); for (auto & v : h) v = nd(g);
+    std::map<int, std::vector<char>> X, H; for (auto * W : {&G, &U, &P}) for (auto & t : *W) { auto q = TT(t.t)->vec_dot_type; if (!X.count(q)) { X[q].resize(ggml_row_size(q, 2048)); TT(q)->from_float(x.data(), X[q].data(), 2048); } } for (auto & t : D) { auto q = TT(t.t)->vec_dot_type; if (!H.count(q)) { H[q].resize(ggml_row_size(q, 512)); TT(q)->from_float(h.data(), H[q].data(), 512); } }
+    enum { DENSE, UP22, DUAL22, TRI22, NEST22, DUAL35, TRI35, NEST35, NM }; const char * nm[] = {"dense", "up_only22 (works on today's file)", "dual22_ideal", "triple22_ideal (2-bit plane + exact gate of kept rows)", "triple22_nested_ideal (hypothetical new gate format)", "dual35_ideal", "triple35_ideal", "triple35_nested_ideal"};
+    std::vector<double> best(NM, 1e9); std::vector<std::vector<double>> all(NM); std::vector<int> ex(size_t(N) * 40 * 8);
+    for (int rep = 0; rep < 7; ++rep) for (int m = 0; m < NM; ++m) {
+        for (size_t i = 0; i < ex.size(); ++i) ex[i] = g() % 256; const float sk = m == DENSE ? 0 : m >= DUAL35 ? .35f : .22f; const int K = 512 - int(512 * sk + .5f), KD = 2048 - int(2048 * sk + .5f); double sink = 0; auto t0 = std::chrono::steady_clock::now();
+#pragma omp parallel reduction(+ : sink)
+        {
+            float z[512], u[512]; float o; std::vector<std::pair<float, int>> q(512); std::vector<int> id(512);
+            auto pick = [&] { for (int j = 0; j < 512; ++j) { float v = z[j]; q[j] = {std::fabs(v / (1 + std::exp(-std::clamp(v, -30.f, 30.f)))), j}; } std::nth_element(q.begin(), q.begin() + K, q.end(), [](auto & a, auto & b) { return a.first > b.first; }); for (int j = 0; j < K; ++j) id[j] = q[j].second; std::sort(id.begin(), id.begin() + K); };
+            for (int s = 0; s < N * 40; ++s) {
+                const int l = s % 40;
+#pragma omp for schedule(static)
+                for (int k = 0; k < 8; ++k) {
+                    const size_t e = ex[size_t(s) * 8 + k]; const char * xg = X[TT(G[l].t)->vec_dot_type].data(), * xu = X[TT(U[l].t)->vec_dot_type].data(), * xp = X[TT(Q2)->vec_dot_type].data(), * xd = H[TT(D[l].t)->vec_dot_type].data(); const bool q4 = G[l].row > ggml_row_size(GGML_TYPE_Q3_K, 2048); const bool tri = m == TRI22 || m == TRI35, nest = (m == NEST22 || m == NEST35) && q4;
+                    if (tri || nest) { for (int j = 0; j < 512; ++j) dot(P[l], e, j, xp, z + j); pick(); if (tri) for (int j = 0; j < K; ++j) dot(G[l], e, id[j], xg, u + j); else for (int j = 0; j < K; ++j) dot(P[l], (e + 128) % 256, id[j], xp, u + j); sink += u[0]; }
+                    else { for (int j = 0; j < 512; ++j) dot(G[l], e, j, xg, z + j); if (m != DENSE) pick(); }
+                    if (m == DENSE) for (int j = 0; j < 512; ++j) dot(U[l], e, j, xu, u + j); else for (int j = 0; j < K; ++j) dot(U[l], e, id[j], xu, u + j);
+                    const int nr = m == DENSE || m == UP22 ? 2048 : KD; for (int j = 0; j < nr; ++j) { dot(D[l], e, j, xd, &o); sink += o; } sink += u[1] + z[2];
+                }
+            }
+        }
+        double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count() / N; if (rep) all[m].push_back(ms); if (sink == 12345.678) puts("");
+    }
+    std::sort(all[0].begin(), all[0].end()); const double d = all[0][3];
+    for (int m = 0; m < NM; ++m) { std::sort(all[m].begin(), all[m].end()); printf("{\"threads\":%d,\"mode\":\"%s\",\"ms_per_token\":%.3f,\"min\":%.3f,\"max\":%.3f,\"speedup_vs_dense\":%.3f}\n", T, nm[m], all[m][3], all[m][0], all[m].back(), d / all[m][3]); }
+}

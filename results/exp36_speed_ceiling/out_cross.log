@@ -1,0 +1,6 @@
+{"file": "Qwen4-35B-A3B", "experts_used": 8, "tok_s": [46.13, 46.08, 46.85]}
+{"file": "HALF", "experts_used": 8, "tok_s": [55.42, 55.91, 55.39]}
+{"file": "Qwen4-35B-A3B", "experts_used": 4, "tok_s": [57.76, 58.02, 58.18]}
+{"file": "Qwen4-35B-A3B", "experts_used": 6, "tok_s": [50.81, 51.03, 51.01]}
+{"file": "Qwen4-35B-A3B", "experts_used": 8, "tok_s": [45.97, 46.03, 46.25]}
+ALLDONE

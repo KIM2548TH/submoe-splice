@@ -1,0 +1,75 @@
+=== CPU INFO ===
+CPU(s):                             16
+Model name:                         11th Gen Intel(R) Core(TM) i7-11700 @ 2.50GHz
+Core(s) per socket:                 8
+
+=== e29_avx2 (t=6, DRAM cold) ===
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=6
+Q4 dense, Exp 27 kernel         |  566.2 MB |  27.65 ms |  20.5 GB/s | 0.84x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  23.28 ms |  24.3 GB/s | 1.00x vs best Q4
+Q2 dense, fast                  |  314.6 MB |  13.53 ms |  23.2 GB/s | 1.72x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |  15.91 ms |  19.1 GB/s | 1.46x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  17.75 ms |  17.1 GB/s | 1.31x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |  15.85 ms |  18.9 GB/s | 1.47x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  17.83 ms |  16.8 GB/s | 1.31x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |  14.84 ms |  17.5 GB/s | 1.57x vs best Q4
+
+=== e29_avx2 (t=8, DRAM cold) ===
+check Q4 fast                cos=0.999950  relative error=1.003%
+check v4.0 fast (2-bit GU)   cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense, Exp 27 kernel         |  566.2 MB |  23.09 ms |  24.5 GB/s | 1.00x vs best Q4
+Q4 dense, fast                  |  566.2 MB |  23.15 ms |  24.5 GB/s | 1.00x vs best Q4
+Q2 dense, fast                  |  314.6 MB |  13.75 ms |  22.9 GB/s | 1.68x vs best Q4
+v4.0 T2, skip 12/43             |  303.9 MB |  15.53 ms |  19.6 GB/s | 1.49x vs best Q4
+v4.0 T2, skip 12/43, prefetch   |  303.9 MB |  17.88 ms |  17.0 GB/s | 1.29x vs best Q4
+v4.0 T2, skip 35/35             |  299.8 MB |  15.27 ms |  19.6 GB/s | 1.51x vs best Q4
+v4.0 T2, skip 35/35, prefetch   |  299.8 MB |  17.83 ms |  16.8 GB/s | 1.30x vs best Q4
+v4.0 2-bit GU, 12/43, prefetch  |  259.1 MB |  15.37 ms |  16.9 GB/s | 1.50x vs best Q4
+
+=== e29b_avx512 (t=6, DRAM cold) ===
+check Q4 AVX2                cos=0.999950  relative error=1.003%
+check Q4 AVX-512             cos=0.999950  relative error=1.003%
+check v4.0 AVX2              cos=0.999948  relative error=1.018%
+check v4.0 AVX-512           cos=0.999948  relative error=1.018%
+threads=6
+Q4 dense (AVX2 fast)            |  566.2 MB |  26.17 ms |  21.6 GB/s | 0.87x vs best Q4
+Q4 dense (AVX-512)              |  566.2 MB |  22.79 ms |  24.8 GB/s | 1.00x vs best Q4
+Q2 dense (AVX-512)              |  314.6 MB |  13.06 ms |  24.1 GB/s | 1.75x vs best Q4
+v4.0 T2 12/43 (AVX2)            |  303.9 MB |  15.80 ms |  19.2 GB/s | 1.44x vs best Q4
+v4.0 T2 12/43 (AVX-512)         |  303.9 MB |  17.83 ms |  17.0 GB/s | 1.28x vs best Q4
+v4.0 T2 35/35 (AVX2)            |  299.8 MB |  17.83 ms |  16.8 GB/s | 1.28x vs best Q4
+v4.0 T2 35/35 (AVX-512)         |  299.8 MB |  15.80 ms |  19.0 GB/s | 1.44x vs best Q4
+v4.0 2-bit GU 12/43 (AVX-512)   |  259.1 MB |  17.24 ms |  15.0 GB/s | 1.32x vs best Q4
+
+=== e29b_avx512 (t=8, DRAM cold) ===
+check Q4 AVX2                cos=0.999950  relative error=1.003%
+check Q4 AVX-512             cos=0.999950  relative error=1.003%
+check v4.0 AVX2              cos=0.999948  relative error=1.018%
+check v4.0 AVX-512           cos=0.999948  relative error=1.018%
+threads=8
+Q4 dense (AVX2 fast)            |  566.2 MB |  23.21 ms |  24.4 GB/s | 0.98x vs best Q4
+Q4 dense (AVX-512)              |  566.2 MB |  22.80 ms |  24.8 GB/s | 1.00x vs best Q4
+Q2 dense (AVX-512)              |  314.6 MB |  14.36 ms |  21.9 GB/s | 1.59x vs best Q4
+v4.0 T2 12/43 (AVX2)            |  303.9 MB |  15.88 ms |  19.1 GB/s | 1.44x vs best Q4
+v4.0 T2 12/43 (AVX-512)         |  303.9 MB |  15.85 ms |  19.2 GB/s | 1.44x vs best Q4
+v4.0 T2 35/35 (AVX2)            |  299.8 MB |  15.79 ms |  19.0 GB/s | 1.44x vs best Q4
+v4.0 T2 35/35 (AVX-512)         |  299.8 MB |  15.74 ms |  19.1 GB/s | 1.45x vs best Q4
+v4.0 2-bit GU 12/43 (AVX-512)   |  259.1 MB |  13.92 ms |  18.6 GB/s | 1.64x vs best Q4
+
+=== e29b_avx512 (t=8, L2 cached compute-only) ===
+check Q4 AVX2                cos=0.999950  relative error=1.003%
+check Q4 AVX-512             cos=0.999950  relative error=1.003%
+check v4.0 AVX2              cos=0.999948  relative error=1.018%
+check v4.0 AVX-512           cos=0.999948  relative error=1.018%
+threads=8 (data in cache; GB/s is not memory speed)
+Q4 dense (AVX2 fast)            |  566.2 MB |   9.13 ms |  62.0 GB/s | 0.94x vs best Q4
+Q4 dense (AVX-512)              |  566.2 MB |   8.57 ms |  66.1 GB/s | 1.00x vs best Q4
+Q2 dense (AVX-512)              |  314.6 MB |   8.55 ms |  36.8 GB/s | 1.00x vs best Q4
+v4.0 T2 12/43 (AVX2)            |  303.9 MB |   6.79 ms |  44.8 GB/s | 1.26x vs best Q4
+v4.0 T2 12/43 (AVX-512)         |  303.9 MB |   5.94 ms |  51.1 GB/s | 1.44x vs best Q4
+v4.0 T2 35/35 (AVX2)            |  299.8 MB |   6.61 ms |  45.3 GB/s | 1.29x vs best Q4
+v4.0 T2 35/35 (AVX-512)         |  299.8 MB |   5.89 ms |  50.9 GB/s | 1.45x vs best Q4
+v4.0 2-bit GU 12/43 (AVX-512)   |  259.1 MB |   6.00 ms |  43.2 GB/s | 1.43x vs best Q4

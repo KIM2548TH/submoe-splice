@@ -1,0 +1,66 @@
+{"tag": "warmup", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 0, "n": 128, "depth": 0, "ts": 46.04, "samples": [46.04]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 0, "n": 32, "depth": 0, "ts": 46.11, "samples": [46.11]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 2048, "n": 0, "depth": 0, "ts": 611.51, "samples": [612.39, 607.47, 614.68]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 0, "n": 256, "depth": 0, "ts": 46.71, "samples": [46.6, 46.84, 46.69]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 38, "p": 2048, "n": 0, "depth": 0, "ts": 814.63, "samples": [835.88, 794.24, 813.79]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 38, "p": 0, "n": 256, "depth": 0, "ts": 55.21, "samples": [55.19, 55.17, 55.28]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 38, "p": 2048, "n": 0, "depth": 0, "ts": 853.17, "samples": [850.18, 857.93, 851.41]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 38, "p": 0, "n": 256, "depth": 0, "ts": 56.21, "samples": [56.16, 56.4, 56.09]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 2048, "n": 0, "depth": 0, "ts": 630.43, "samples": [631.08, 628.21, 632]}
+{"tag": "4GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 0, "n": 256, "depth": 0, "ts": 47.1, "samples": [47.18, 46.87, 47.24]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 32, "depth": 0, "ts": 44.41, "samples": [44.41]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 615.57, "samples": [615.53, 619.6, 611.57]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 45.62, "samples": [45.42, 45.68, 45.75]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 832.95, "samples": [815.78, 844.51, 838.54]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 53.93, "samples": [53.54, 54.12, 54.12]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 839.83, "samples": [826.27, 849.64, 843.57]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 53.34, "samples": [52.99, 53.53, 53.49]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 621.7, "samples": [618.06, 628.27, 618.76]}
+{"tag": "4GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 45.78, "samples": [45.76, 45.82, 45.77]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 32, "depth": 0, "ts": 38.06, "samples": [38.06]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 498.87, "samples": [480.16, 512.93, 503.5]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 39.14, "samples": [39.11, 39.2, 39.11]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 725.14, "samples": [733.27, 736.75, 705.41]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 48.14, "samples": [48.08, 48.2, 48.14]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 748.32, "samples": [740.71, 754.01, 750.23]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 48.89, "samples": [48.65, 49.19, 48.82]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 2048, "n": 0, "depth": 0, "ts": 512.73, "samples": [505.27, 516.23, 516.7]}
+{"tag": "4GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 40, "p": 0, "n": 256, "depth": 0, "ts": 39.43, "samples": [39.41, 39.37, 39.52]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 25, "p": 0, "n": 32, "depth": 0, "ts": 54.08, "samples": [54.08]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 25, "p": 2048, "n": 0, "depth": 0, "ts": 858.22, "samples": [859.19, 863.09, 852.38]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 25, "p": 0, "n": 256, "depth": 0, "ts": 55.77, "samples": [55.83, 55.72, 55.76]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 25, "p": 2048, "n": 0, "depth": 0, "ts": 1148.35, "samples": [1146.55, 1142.28, 1156.22]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 25, "p": 0, "n": 256, "depth": 0, "ts": 65.36, "samples": [65.1, 65.47, 65.52]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 25, "p": 2048, "n": 0, "depth": 0, "ts": 1153.45, "samples": [1159.23, 1157.72, 1143.39]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 25, "p": 0, "n": 256, "depth": 0, "ts": 65.59, "samples": [65.37, 65.68, 65.7]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 25, "p": 2048, "n": 0, "depth": 0, "ts": 857.91, "samples": [858.19, 859.67, 855.86]}
+{"tag": "8GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 25, "p": 0, "n": 256, "depth": 0, "ts": 55.86, "samples": [56.03, 55.65, 55.89]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 32, "depth": 0, "ts": 104.44, "samples": [104.44]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 3896.67, "samples": [3428.92, 4141, 4120.08]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 138.91, "samples": [133.07, 141.78, 141.88]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4894.99, "samples": [4373.29, 5166.66, 5145.01]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 144.17, "samples": [135.87, 148.16, 148.47]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4869.71, "samples": [4264.08, 5188.09, 5156.96]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 145.8, "samples": [140.6, 148.36, 148.43]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4017.05, "samples": [3845.26, 4105.81, 4100.1]}
+{"tag": "16GB", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 139.5, "samples": [134.51, 141.92, 142.07]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 32, "depth": 0, "ts": 101.67, "samples": [101.67]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4007.25, "samples": [3899.98, 4060.89, 4060.89]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 125.14, "samples": [122.32, 126.53, 126.58]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 5038.94, "samples": [4687.06, 5216.78, 5212.97]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 131.3, "samples": [127.05, 133.33, 133.52]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4901.9, "samples": [4279.44, 5225.15, 5201.09]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "HALF", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 132.24, "samples": [129.88, 133.33, 133.5]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 2048, "n": 0, "depth": 0, "ts": 4043.01, "samples": [3842.53, 4155.56, 4130.93]}
+{"tag": "16GB", "model": "GSQ-RCO-Q3_K_XXS", "size": "Qwen4-35B-A3B", "ncmoe": 0, "p": 0, "n": 256, "depth": 0, "ts": 127.22, "samples": [124.8, 128.35, 128.49]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 10, "p": 0, "n": 32, "depth": 0, "ts": 66.58, "samples": [66.58]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 10, "p": 2048, "n": 0, "depth": 0, "ts": 1121.51, "samples": [1124.32, 1121.3, 1118.91]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 10, "p": 0, "n": 256, "depth": 0, "ts": 66.7, "samples": [66.51, 66.51, 67.08]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 10, "p": 2048, "n": 0, "depth": 0, "ts": 1516.74, "samples": [1518.09, 1513.52, 1518.6]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 10, "p": 0, "n": 256, "depth": 0, "ts": 75.05, "samples": [74.82, 75.04, 75.28]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 10, "p": 2048, "n": 0, "depth": 0, "ts": 1511.05, "samples": [1518.36, 1510.18, 1504.63]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "HALF", "ncmoe": 10, "p": 0, "n": 256, "depth": 0, "ts": 74.78, "samples": [75.03, 74.37, 74.95]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 10, "p": 2048, "n": 0, "depth": 0, "ts": 1122.83, "samples": [1126.13, 1120.75, 1121.61]}
+{"tag": "16GB", "model": "GSQ-RCO-Q4_K_S", "size": "Qwen4-35B-A3B", "ncmoe": 10, "p": 0, "n": 256, "depth": 0, "ts": 66.54, "samples": [66.75, 66.5, 66.39]}
+{"tag": "4GB_long", "model": "SubMoE-T2", "size": "Qwen4-35B-A3B", "ncmoe": 38, "p": 0, "n": 128, "depth": 122880, "ts": 42.09, "samples": [42.09]}
+{"tag": "4GB_long", "model": "SubMoE-T2", "size": "HALF", "ncmoe": 38, "p": 0, "n": 128, "depth": 122880, "ts": 50.25, "samples": [50.25]}

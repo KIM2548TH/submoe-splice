@@ -1,0 +1,5 @@
+{"model": "T2_Fast_v2", "probe": "all experts on CPU", "threads": 8, "vram_mib": 3049, "tok_s": 44.39}
+{"model": "T2_Fast_v2", "probe": "all experts on CPU", "threads": 16, "vram_mib": 3049, "tok_s": 45.61}
+{"model": "T2_Fast_v2", "tier_mib": 4096, "expert_layers_on_gpu": 2, "threads": 16, "code_tok_s": [46.86, 47.53, 47.46], "thai_tok_s": [46.83, 47.32, 47.2], "long_prompt_tokens": 122880, "prefill_tok_s": 483.6, "prefill_s": 254.1, "long_decode_tok_s": 38.61, "vram_mib": 4032}
+{"model": "T2_Fast_v2", "tier_mib": 6144, "expert_layers_on_gpu": 8, "threads": 16, "code_tok_s": [51.98, 52.45, 52.63], "thai_tok_s": [52.23, 52.95, 52.77], "long_prompt_tokens": 122880, "prefill_tok_s": 551.9, "prefill_s": 222.7, "long_decode_tok_s": 45.51, "vram_mib": 6064}
+{"model": "T2_Fast_v2", "tier_mib": 16200, "expert_layers_on_gpu": 40, "threads": 16, "code_tok_s": [128.51, 139.1, 140.11], "thai_tok_s": [139.18, 140.2, 140.06], "long_prompt_tokens": 122880, "prefill_tok_s": 3118.9, "prefill_s": 39.4, "long_decode_tok_s": 117.06, "vram_mib": 14643}

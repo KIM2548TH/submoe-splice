@@ -1,0 +1,5 @@
+{"model": "T2_full", "experts": "gpu", "decode_total_b1": [67.6, 71.0], "decode_total_b8": [111.2, 115.2], "decode_total_b32": [118.8, 118.9], "prefill": [527.3, 526.7]}
+{"model": "T2_half", "experts": "gpu", "decode_total_b1": [110.0, 135.9], "decode_total_b8": [358.5, 367.5], "decode_total_b32": [495.6, 498.5], "prefill": [4091.1, 4277.2]}
+{"model": "T2_full", "experts": "gpu", "decode_total_b1": [67.0, 71.0], "decode_total_b8": [118.1, 117.0], "decode_total_b32": [125.4, 125.5], "prefill": [564.1, 563.9]}
+{"model": "T2_full", "experts": "cpu", "decode_total_b1": [45.1, 44.6], "decode_total_b8": [106.9, 106.8], "decode_total_b32": [43.1, 43.2], "prefill": [491.9, 488.7]}
+[2026-12-25T05:27:34.458] error: *** JOB 4964 ON nillapat-amd-9070xt-01 CANCELLED AT 2026-12-25T05:27:34 DUE to SIGNAL Terminated ***

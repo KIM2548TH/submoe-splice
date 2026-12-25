@@ -1,0 +1,10 @@
+requests 5937 questions 1885
+out/lm_T2_Fast_Lite_base.scores {'arc_challenge': 60.4, 'winogrande': 72.6, 'hellaswag': 72.33, 'boolq': 86.33, 'mmlu': 83.86, 'macro': 75.1, 'micro': 73.21}
+requests 5937 questions 1885
+out/lm_T2-Fast-18_base.scores {'arc_challenge': 60.0, 'winogrande': 74.6, 'hellaswag': 72.67, 'boolq': 84.67, 'mmlu': 83.86, 'macro': 75.16, 'micro': 73.42}
+requests 5937 questions 1885
+out/lm_T2-Fast-18_skip22.scores {'arc_challenge': 61.4, 'winogrande': 72.6, 'hellaswag': 73.0, 'boolq': 85.0, 'mmlu': 84.21, 'macro': 75.24, 'micro': 73.42}
+requests 5937 questions 1885
+out/lm_T2-Fast-v2_base.scores {'arc_challenge': 60.8, 'winogrande': 75.4, 'hellaswag': 73.0, 'boolq': 87.0, 'mmlu': 85.61, 'macro': 76.36, 'micro': 74.54}
+requests 5937 questions 1885
+out/lm_T2-Fast-v2_skip22.scores {'arc_challenge': 61.2, 'winogrande': 72.6, 'hellaswag': 72.0, 'boolq': 86.0, 'mmlu': 84.91, 'macro': 75.34, 'micro': 73.47}

@@ -1,0 +1,70 @@
+Fri Dec 25 05:26:22 +07 2026
+Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 7.0s
+Calibrated MaskedFold static biases (8 chunks) in 159.1s | swiglu_hook=1
+  base          en ppl=4.7218 kept=512.0/512 (skip 0.0%)
+  base          py ppl=2.0226 kept=512.0/512 (skip 0.0%)
+  base          th ppl=16.1681 kept=512.0/512 (skip 0.0%)
+  -> base finished in 55.4s
+  dual22        en ppl=4.7533 kept=399.0/512 (skip 22.1%)
+  dual22        py ppl=2.0289 kept=399.0/512 (skip 22.1%)
+  dual22        th ppl=16.3239 kept=399.0/512 (skip 22.1%)
+  -> dual22 finished in 3.4s
+  t2b_22        en ppl=4.6644 kept=399.0/512 (skip 22.1%) | r=0.9552 sign=91.7% fn_pos=14.0% top_ov=89.4%
+  t2b_22        py ppl=2.0456 kept=399.0/512 (skip 22.1%) | r=0.9547 sign=91.9% fn_pos=13.2% top_ov=89.5%
+  t2b_22        th ppl=16.2484 kept=399.0/512 (skip 22.1%) | r=0.9512 sign=91.7% fn_pos=13.8% top_ov=89.2%
+  -> t2b_22 finished in 19.6s
+SMOKE OK
+Fri Dec 25 05:30:33 +07 2026
+Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 7.2s
+Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 7.8s
+Calibrated MaskedFold static biases (8 chunks) in 5.7s | swiglu_hook=1
+Calibrated MaskedFold static biases (8 chunks) in 4.8s | swiglu_hook=1
+  base          en ppl=8.5743 kept=512.0/512 (skip 0.0%)
+  base          en ppl=8.6171 kept=512.0/512 (skip 0.0%)
+  base          py ppl=2.1581 kept=512.0/512 (skip 0.0%)
+  base          py ppl=2.1623 kept=512.0/512 (skip 0.0%)
+  base          th ppl=17.3836 kept=512.0/512 (skip 0.0%)
+  base          th ppl=17.7371 kept=512.0/512 (skip 0.0%)
+  -> base finished in 1613.6s
+  -> base finished in 1613.5s
+  dual22        en ppl=8.6092 kept=399.0/512 (skip 22.1%)
+  dual22        en ppl=8.5894 kept=399.0/512 (skip 22.1%)
+  dual22        py ppl=2.1604 kept=399.0/512 (skip 22.1%)
+  dual22        py ppl=2.1658 kept=399.0/512 (skip 22.1%)
+  dual22        th ppl=17.6829 kept=399.0/512 (skip 22.1%)
+  -> dual22 finished in 414.0s
+  dual22        th ppl=17.3758 kept=399.0/512 (skip 22.1%)
+  -> dual22 finished in 414.0s
+  t2b_22        en ppl=8.6667 kept=399.0/512 (skip 22.1%) | r=0.9556 sign=91.7% fn_pos=13.9% top_ov=89.3%
+  t2b_22        en ppl=8.6624 kept=399.0/512 (skip 22.1%) | r=0.9594 sign=92.4% fn_pos=13.2% top_ov=90.1%
+  t2b_22        py ppl=2.1652 kept=399.0/512 (skip 22.1%) | r=0.9544 sign=91.8% fn_pos=13.3% top_ov=89.4%
+  t2b_22        py ppl=2.1720 kept=399.0/512 (skip 22.1%) | r=0.9580 sign=92.6% fn_pos=12.8% top_ov=90.2%
+  t2b_22        th ppl=17.7839 kept=399.0/512 (skip 22.1%) | r=0.9514 sign=91.7% fn_pos=13.9% top_ov=89.2%
+  -> t2b_22 finished in 852.2s
+  t2b_22        th ppl=18.0284 kept=399.0/512 (skip 22.1%) | r=0.9549 sign=92.5% fn_pos=13.7% top_ov=90.1%
+  -> t2b_22 finished in 852.3s
+  dual35        en ppl=8.6608 kept=333.0/512 (skip 35.0%)
+  dual35        py ppl=2.1785 kept=333.0/512 (skip 35.0%)
+  dual35        th ppl=17.4750 kept=333.0/512 (skip 35.0%)
+  -> dual35 finished in 110.5s
+  t2b_bp_mf_22  en ppl=8.6742 kept=399.0/512 (skip 22.1%)
+  t2b_bp_mf_22  py ppl=2.1733 kept=399.0/512 (skip 22.1%)
+  t2b_35        en ppl=8.7519 kept=333.0/512 (skip 35.0%) | r=0.9556 sign=91.7% fn_pos=13.9% top_ov=86.7%
+  t2b_bp_mf_22  th ppl=17.6213 kept=399.0/512 (skip 22.1%)
+  -> t2b_bp_mf_22 finished in 597.1s
+SubMoE_T2 ppl exit 0
+Fri Dec 25 06:28:52 +07 2026
+Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 6.9s
+Calibrated MaskedFold static biases (8 chunks) in 5.4s | swiglu_hook=1
+  t2b_35        py ppl=2.1834 kept=333.0/512 (skip 35.0%) | r=0.9543 sign=91.8% fn_pos=13.3% top_ov=86.7%
+  t2b_35        th ppl=18.3077 kept=333.0/512 (skip 35.0%) | r=0.9515 sign=91.7% fn_pos=13.9% top_ov=86.4%
+  -> t2b_35 finished in 758.1s
+base lm-eval requests scored 424s
+  t2b_bp_mf_35  en ppl=8.7589 kept=333.0/512 (skip 35.0%)
+  t2b_bp_mf_35  py ppl=2.1853 kept=333.0/512 (skip 35.0%)
+  t2b_bp_mf_35  th ppl=17.7150 kept=333.0/512 (skip 35.0%)
+  -> t2b_bp_mf_35 finished in 561.0s
+T2_Fast_v2 ppl exit 0
+Fri Dec 25 06:42:46 +07 2026
+Packed Lloyd-Max 2-bit W_gate planes (2.68 GB) in 6.2s
+Calibrated MaskedFold static biases (8 chunks) in 5.1s | swiglu_hook=1

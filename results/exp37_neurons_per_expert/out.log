@@ -1,0 +1,34 @@
+Thu Dec 24 01:06:04 +07 2026
+stats en ppl 4.509 kept 512.0/512 | gate>0 134.3 | neurons for 50/90/95/99%: 19.0 128.6 181.6 288.4
+stats py ppl 2.037 kept 512.0/512 | gate>0 136.6 | neurons for 50/90/95/99%: 20.1 129.0 181.6 288.1
+stats th ppl 14.309 kept 512.0/512 | gate>0 138.9 | neurons for 50/90/95/99%: 18.6 128.2 181.3 288.6
+stats 3s
+keep:1.0 en ppl 4.509 kept 512.0/512 | gate>0 134.3 | neurons for 50/90/95/99%: 19.0 128.6 181.6 288.4
+keep:1.0 py ppl 2.037 kept 512.0/512 | gate>0 136.6 | neurons for 50/90/95/99%: 20.1 129.0 181.6 288.1
+keep:1.0 th ppl 14.309 kept 512.0/512 | gate>0 138.9 | neurons for 50/90/95/99%: 18.6 128.2 181.3 288.6
+keep:1.0 2s
+smoke exit 0
+Thu Dec 24 01:06:14 +07 2026
+stats en ppl 8.429 kept 512.0/512 | gate>0 141.7 | neurons for 50/90/95/99%: 18.2 126.3 179.3 286.5
+stats py ppl 2.160 kept 512.0/512 | gate>0 140.1 | neurons for 50/90/95/99%: 19.6 127.9 180.5 287.1
+stats th ppl 17.402 kept 512.0/512 | gate>0 138.3 | neurons for 50/90/95/99%: 18.7 128.0 181.0 288.2
+stats 70s
+pos en ppl 15.524 kept 140.4/512 | gate>0 140.4 | neurons for 50/90/95/99%: 18.6 127.9 181.1 288.3
+pos py ppl 3.035 kept 143.7/512 | gate>0 143.7 | neurons for 50/90/95/99%: 18.7 127.0 180.1 287.2
+pos th ppl 31.891 kept 134.4/512 | gate>0 134.4 | neurons for 50/90/95/99%: 19.6 131.1 184.3 291.1
+pos 72s
+keep:0.99 en ppl 8.504 kept 286.4/512 | gate>0 141.7 | neurons for 50/90/95/99%: 18.2 126.3 179.2 286.4
+keep:0.99 py ppl 2.167 kept 287.0/512 | gate>0 140.2 | neurons for 50/90/95/99%: 19.5 127.8 180.4 287.0
+keep:0.99 th ppl 17.436 kept 288.3/512 | gate>0 138.1 | neurons for 50/90/95/99%: 18.7 128.1 181.2 288.3
+keep:0.99 72s
+keep:0.95 en ppl 8.828 kept 179.2/512 | gate>0 141.6 | neurons for 50/90/95/99%: 18.2 126.3 179.2 286.5
+keep:0.95 py ppl 2.197 kept 180.2/512 | gate>0 140.6 | neurons for 50/90/95/99%: 19.4 127.5 180.2 286.9
+keep:0.95 th ppl 17.972 kept 181.5/512 | gate>0 137.5 | neurons for 50/90/95/99%: 18.8 128.5 181.5 288.6
+keep:0.95 72s
+keep:0.90 en ppl 9.389 kept 126.3/512 | gate>0 141.5 | neurons for 50/90/95/99%: 18.2 126.3 179.3 286.6
+keep:0.90 py ppl 2.254 kept 127.3/512 | gate>0 141.2 | neurons for 50/90/95/99%: 19.3 127.3 180.0 286.7
+keep:0.90 th ppl 18.766 kept 128.8/512 | gate>0 136.9 | neurons for 50/90/95/99%: 18.9 128.8 181.8 288.9
+keep:0.90 72s
+exit 0
+Thu Dec 24 01:12:19 +07 2026
+ALLDONE

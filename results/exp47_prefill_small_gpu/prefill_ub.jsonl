@@ -1,0 +1,7 @@
+{"ubatch": 512, "perf_logger": 0, "prompt_n": 8192, "prefill_tok_s": 113.2, "decode_tok_s": 16.51, "vram_mib": 3085}
+{"ubatch": 2048, "perf_logger": 0, "prompt_n": 8192, "prefill_tok_s": 251.7, "decode_tok_s": 16.82, "vram_mib": 3467}
+{"ubatch": 256, "perf_logger": 0, "prompt_n": 4096, "prefill_tok_s": 71.5, "decode_tok_s": 13.26, "vram_mib": 3044}
+{"ubatch": 1024, "perf_logger": 0, "prompt_n": 8192, "prefill_tok_s": 175.1, "decode_tok_s": 16.26, "vram_mib": 3164}
+{"ubatch": 4096, "perf_logger": 0, "prompt_n": 8192, "prefill_tok_s": 326.5, "decode_tok_s": 17.55, "vram_mib": 4270}
+{"ubatch": 512, "perf_logger": 1, "prompt_n": 8192, "prefill_tok_s": 99.3, "decode_tok_s": 11.22, "vram_mib": 3085}
+{"ubatch": 2048, "perf_logger": 1, "prompt_n": 8192, "prefill_tok_s": 229.4, "decode_tok_s": 12.0, "vram_mib": 3467}

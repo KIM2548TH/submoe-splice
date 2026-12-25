@@ -1,0 +1,24 @@
+[
+  {
+    "out": "Qwen4-35B-A3B-T2-Fast-18-D2-00001-of-00002.gguf",
+    "bytes": 14959255840,
+    "gib": 13.932,
+    "gb": 14.959,
+    "nonmoe_replaced": 80,
+    "nonmoe_delta_mib": -576.4,
+    "routed_replaced": 20,
+    "routed_delta_mib": 1052.0,
+    "routed_bpw": 2.9329
+  },
+  {
+    "out": "Qwen4-35B-A3B-T2-Fast-18-D8-00001-of-00002.gguf",
+    "bytes": 15275925792,
+    "gib": 14.227,
+    "gb": 15.276,
+    "nonmoe_replaced": 80,
+    "nonmoe_delta_mib": -576.4,
+    "routed_replaced": 26,
+    "routed_delta_mib": 1354.0,
+    "routed_bpw": 3.0097
+  }
+]

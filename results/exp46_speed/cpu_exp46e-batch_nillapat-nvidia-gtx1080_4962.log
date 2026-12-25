@@ -1,0 +1,33 @@
+CPU(s):                                  36
+Model name:                              Intel(R) Core(TM) i9-7980XE CPU @ 2.60GHz
+Socket(s):                               1
+CPU(s) scaling MHz:                      31%
+{"threads":8,"tokens_per_expert":1,"mode":"dense","ms_per_token":9.231,"min":9.206,"max":9.351,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":1,"mode":"dual22_ideal","ms_per_token":9.004,"min":9.001,"max":9.021,"speedup_vs_dense":1.025}
+{"threads":8,"tokens_per_expert":1,"mode":"triple22_ideal","ms_per_token":11.898,"min":11.894,"max":11.901,"speedup_vs_dense":0.776}
+{"threads":8,"tokens_per_expert":1,"mode":"triple22_nested_ideal","ms_per_token":9.639,"min":9.629,"max":9.640,"speedup_vs_dense":0.958}
+{"threads":8,"tokens_per_expert":1,"mode":"dual35_ideal","ms_per_token":8.305,"min":8.304,"max":8.311,"speedup_vs_dense":1.112}
+{"threads":8,"tokens_per_expert":1,"mode":"triple35_ideal","ms_per_token":11.153,"min":11.143,"max":11.158,"speedup_vs_dense":0.828}
+{"threads":8,"tokens_per_expert":1,"mode":"triple35_nested_ideal","ms_per_token":8.895,"min":8.894,"max":8.903,"speedup_vs_dense":1.038}
+{"threads":8,"tokens_per_expert":4,"mode":"dense","ms_per_token":8.111,"min":8.111,"max":8.119,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":4,"mode":"dual22_ideal","ms_per_token":7.784,"min":7.775,"max":7.788,"speedup_vs_dense":1.042}
+{"threads":8,"tokens_per_expert":4,"mode":"triple22_ideal","ms_per_token":10.757,"min":10.736,"max":10.765,"speedup_vs_dense":0.754}
+{"threads":8,"tokens_per_expert":4,"mode":"triple22_nested_ideal","ms_per_token":8.505,"min":8.493,"max":8.505,"speedup_vs_dense":0.954}
+{"threads":8,"tokens_per_expert":4,"mode":"dual35_ideal","ms_per_token":7.057,"min":7.052,"max":7.065,"speedup_vs_dense":1.149}
+{"threads":8,"tokens_per_expert":4,"mode":"triple35_ideal","ms_per_token":9.904,"min":9.903,"max":9.922,"speedup_vs_dense":0.819}
+{"threads":8,"tokens_per_expert":4,"mode":"triple35_nested_ideal","ms_per_token":7.714,"min":7.709,"max":7.719,"speedup_vs_dense":1.052}
+{"threads":8,"tokens_per_expert":16,"mode":"dense","ms_per_token":7.601,"min":7.601,"max":7.607,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":16,"mode":"dual22_ideal","ms_per_token":7.250,"min":7.240,"max":7.256,"speedup_vs_dense":1.048}
+{"threads":8,"tokens_per_expert":16,"mode":"triple22_ideal","ms_per_token":10.180,"min":10.179,"max":10.198,"speedup_vs_dense":0.747}
+{"threads":8,"tokens_per_expert":16,"mode":"triple22_nested_ideal","ms_per_token":8.040,"min":8.039,"max":8.060,"speedup_vs_dense":0.945}
+{"threads":8,"tokens_per_expert":16,"mode":"dual35_ideal","ms_per_token":6.526,"min":6.525,"max":6.528,"speedup_vs_dense":1.165}
+{"threads":8,"tokens_per_expert":16,"mode":"triple35_ideal","ms_per_token":9.233,"min":9.228,"max":9.248,"speedup_vs_dense":0.823}
+{"threads":8,"tokens_per_expert":16,"mode":"triple35_nested_ideal","ms_per_token":7.230,"min":7.225,"max":7.231,"speedup_vs_dense":1.051}
+{"threads":8,"tokens_per_expert":64,"mode":"dense","ms_per_token":7.462,"min":7.461,"max":7.465,"speedup_vs_dense":1.000}
+{"threads":8,"tokens_per_expert":64,"mode":"dual22_ideal","ms_per_token":7.089,"min":7.087,"max":7.090,"speedup_vs_dense":1.053}
+{"threads":8,"tokens_per_expert":64,"mode":"triple22_ideal","ms_per_token":10.004,"min":10.003,"max":10.006,"speedup_vs_dense":0.746}
+{"threads":8,"tokens_per_expert":64,"mode":"triple22_nested_ideal","ms_per_token":7.917,"min":7.917,"max":7.919,"speedup_vs_dense":0.943}
+{"threads":8,"tokens_per_expert":64,"mode":"dual35_ideal","ms_per_token":6.371,"min":6.369,"max":6.373,"speedup_vs_dense":1.171}
+{"threads":8,"tokens_per_expert":64,"mode":"triple35_ideal","ms_per_token":9.017,"min":9.017,"max":9.018,"speedup_vs_dense":0.827}
+{"threads":8,"tokens_per_expert":64,"mode":"triple35_nested_ideal","ms_per_token":7.088,"min":7.086,"max":7.089,"speedup_vs_dense":1.053}
+DONE

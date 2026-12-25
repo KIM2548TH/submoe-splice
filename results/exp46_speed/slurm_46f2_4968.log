@@ -1,0 +1,4 @@
+{"model": "T2_full", "experts": "gpu", "decode_total_b1": [107.4, 132.3], "decode_total_b4": [253.2, 298.3], "decode_total_b16": [342.6, 341.0], "prefill": [3361.8, 3718.6], "vram_mib": 14402, "gtt_mib": 186}
+{"model": "T2_half", "experts": "gpu", "decode_total_b1": [111.6, 137.0], "decode_total_b4": [314.8, 309.7], "decode_total_b16": [392.1, 390.5], "prefill": [3936.6, 4503.8], "vram_mib": 8774, "gtt_mib": 186}
+{"model": "T2_full", "experts": "gpu", "decode_total_b1": [107.6, 132.4], "decode_total_b4": [304.2, 326.6], "decode_total_b16": [352.3, 341.9], "prefill": [3348.9, 3720.8], "vram_mib": 14402, "gtt_mib": 186}
+ALLDONE

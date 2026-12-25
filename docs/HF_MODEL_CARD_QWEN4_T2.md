@@ -19,6 +19,30 @@ pipeline_tag: text-generation
 
 # Qwen4-35B-A3B-SubMoE-T2 (GGUF — Drop-In ~3-bit Mixed-Precision Splice)
 
+## New: SubMoE-T2-Fast-v2 (preview, 25 December 2026)
+
+A second build in this repo, for the same cards as T2. T2 is unchanged and still here.
+
+| | **T2-Fast-v2** | T2 | GSQ-RCO-Q4_K_S |
+|---|---|---|---|
+| Shard 1 | **15.28 GB** | 15.12 GB | 20.92 GB |
+| 1,885 questions, mean of 5 zero-shot tasks | **76.36** | 74.28 | 75.09 |
+| All 29,793 questions | **76.62** | running | running |
+| 123K prompt on a 16 GB RX 9070 XT, reading / writing tok/s | **3,119 / 117** | 3,045 / 116 | 847 / 56 (does not fit, 30 of 40 layers on GPU) |
+
+- Better than T2 on the 1,885 questions (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077), not a win.
+- **Not tested yet:** `GSQ-RCO-IQ3_XXS`, which is about the same size; hard reasoning and coding exams; 4 GB and 8 GB cards.
+- It is a splice of ISTA-DASLab's official [GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) files, with no retraining and no new quantization, so the credit for the quantized weights is theirs.
+
+```bash
+# 16 GB card
+llama-server -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
+  --hf-file Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
+  -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
+```
+For 4 to 8 GB cards use the recipes below with this file name.
+
+
 > **⚡ Two Ways to Run SubMoE-Splice (Important!):**
 > | Mode | Where to Get It | Key Highlights |
 > | :--- | :--- | :--- |
@@ -116,15 +140,16 @@ llama-server \
 
 ### 2. 6 GB / 8 GB GPU + 32 GB RAM — Dynamic MoE Cache (`34.64 tok/s` @ Filled 120K on GTX 1660 SUPER!)
 ```bash
-# 6 GB VRAM @ 124K: --moe-cache-mib 1800 --spec-draft-n-max 1 (37.70/35.77 @ 0K, 34.64 tok/s @ 120K filled!)
+# 6 GB VRAM @ 124K: --moe-cache-mib 1400 --spec-draft-n-max 1 (44.6 Code / 38.0 Thai @ 0K; prefill 175 tok/s, was 118 with -ub 256 and a 1800 MiB cache)
+# 6 GB VRAM @ 64K : --moe-cache-mib 2100 --spec-draft-n-max 1 (46.2 Code / 41.7 Thai; prefill 176 tok/s)
 # 6 GB VRAM @ 32K : --moe-cache-mib 2200 --spec-draft-n-max 2 (42.39 Code / 37.09 Thai)
-# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 (or run `submoe-serve --auto-tune`!)
+# 8 GB VRAM @ 124K: --moe-cache-mib 3800 --spec-draft-n-max 2 -ub 512, not measured on an 8 GB card (or run `submoe-serve --auto-tune`!)
 # For 32 GB RAM, pair shard-1 (15.12 GB) with Unsloth's 11.52 GB IQ4_NL shard-2 -> 26.64 GB total (zero swap!).
 llama-server \
   -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
   -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
-  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 8 -np 1 \
-  --moe-cache-mib 1800 --moe-cache-cpu-share 0.90 \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 1024 -ub 1024 -t 8 -np 1 \
+  --moe-cache-mib 1400 --moe-cache-cpu-share 0.90 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
   --port 8080
 ```

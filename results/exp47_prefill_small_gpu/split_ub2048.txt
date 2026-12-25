@@ -1,0 +1,44 @@
+== prefill, per ubatch (4) 6119.57 ms GPU per unit
+    3458.05 ms  56.5% expert MUL_MAT_ID
+    1424.38 ms  23.3% plain matmul (projections/router/shared expert/HC/head)
+     744.86 ms  12.2% attention core (10 layers)
+     217.44 ms   3.6% DeltaNet core (30 layers)
+     192.46 ms   3.1% small ops
+      62.59 ms   1.0% hyper-connection ops
+      19.78 ms   0.3% sparse-attn indexer
+== decode, per token (64) 21.78 ms GPU per unit
+      11.23 ms  51.6% plain matmul (projections/router/shared expert/HC/head)
+       7.80 ms  35.8% small ops
+       1.07 ms   4.9% DeltaNet core (30 layers)
+       0.66 ms   3.0% attention core (10 layers)
+       0.54 ms   2.5% hyper-connection ops
+       0.47 ms   2.2% sparse-attn indexer
+-- decode top ops
+     1.478 ms/token     64x MUL_MAT_VEC q5_K m=248320 n=1 k=2048
+     1.456 ms/token   5041x MUL_MAT_VEC q8_0 m=8192 n=1 k=256
+     1.364 ms/token   5041x MUL_MAT_VEC q8_0 m=260 n=1 k=8192
+     1.204 ms/token   1134x MUL_MAT_VEC iq4_xs m=12288 n=1 k=2048
+     0.956 ms/token   5294x RMS_NORM_MUL RMS_NORM(2048,4,1,1)
+     0.955 ms/token   5312x MUL
+     0.915 ms/token   1920x GATED_DELTA_NET
+     0.842 ms/token   9792x SCALE
+     0.717 ms/token   5042x MUL_MAT_VEC q8_0 m=512 n=1 k=2048
+     0.688 ms/token   2560x TOPK_MOE_EARLY_SOFTMAX_NORM SOFT_MAX
+     0.637 ms/token    630x FLASH_ATTN_EXT dst(256,16,1,1),  q(256,1,16,1),  k(256,8448,2,1),  v(256,8448,2,1),  m(2304,1,1,1)
+     0.609 ms/token    882x MUL_MAT_VEC q5_K m=2048 n=1 k=4096
+     0.560 ms/token    441x MUL_MAT_VEC q5_K m=12288 n=1 k=2048
+     0.470 ms/token   3904x CPY
+     0.439 ms/token   2521x MUL_MAT_VEC f32 m=256 n=1 k=2048
+     0.383 ms/token    756x MUL_MAT_VEC iq4_xs m=2048 n=1 k=4096
+     0.370 ms/token   5120x ADD
+     0.368 ms/token   3328x MULTI_ADD ADD
+     0.352 ms/token    756x MUL_MAT_VEC q4_K m=2048 n=1 k=4096
+     0.344 ms/token   2521x MUL_MAT_VEC q8_0 m=2048 n=1 k=512
+     0.331 ms/token   2624x SIGMOID_MUL SIGMOID
+     0.311 ms/token    378x MUL_MAT_VEC iq4_xs m=8192 n=1 k=2048
+     0.297 ms/token   5248x SILU
+     0.293 ms/token   5120x HC_POST_SIGMOID_GATE SIGMOID
+     0.293 ms/token   1890x MUL_MAT_VEC bf16 m=512 n=1 k=2048
+     0.288 ms/token   2521x MUL_MAT_VEC f32 m=1 n=1 k=2048
+al time =   35713.07 ms /  8192 tokens (    4.36 ms per token,   229.38 tokens per second)
+al time =    5248.51 ms /    64 tokens (   83.31 ms per token,    12.00 tokens per second)
