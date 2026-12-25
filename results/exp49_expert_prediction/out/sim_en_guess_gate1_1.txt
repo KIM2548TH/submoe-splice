@@ -1,0 +1,12 @@
+cache 544 uploads/layer 0.5 hit 41.5 full 5.5 uploads/word 20 unused 23% guesses 8
+cache 544 uploads/layer 1.0 hit 55.1 full 3.9 uploads/word 40 unused 21% guesses 8
+cache 544 uploads/layer 2.0 hit 63.3 full 7.0 uploads/word 80 unused 31% guesses 8
+cache 544 uploads/layer 4.0 hit 71.7 full 10.5 uploads/word 160 unused 44% guesses 8
+cache 1269 uploads/layer 0.5 hit 64.4 full 16.4 uploads/word 20 unused 26% guesses 8
+cache 1269 uploads/layer 1.0 hit 73.5 full 18.2 uploads/word 40 unused 27% guesses 8
+cache 1269 uploads/layer 2.0 hit 78.7 full 23.6 uploads/word 79 unused 38% guesses 8
+cache 1269 uploads/layer 4.0 hit 84.6 full 34.8 uploads/word 146 unused 49% guesses 12
+cache 1903 uploads/layer 0.5 hit 76.3 full 28.0 uploads/word 20 unused 27% guesses 8
+cache 1903 uploads/layer 1.0 hit 82.1 full 31.6 uploads/word 40 unused 32% guesses 8
+cache 1903 uploads/layer 2.0 hit 85.9 full 40.5 uploads/word 76 unused 41% guesses 12
+cache 1903 uploads/layer 4.0 hit 89.7 full 50.7 uploads/word 136 unused 52% guesses 16

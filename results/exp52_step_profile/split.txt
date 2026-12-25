@@ -1,0 +1,58 @@
+# cache 2100, MTP 1
+== request 1: 29.95 ms of card time per step, 84 hand-overs to the card per step
+    14.07 ms  47.0% plain multiply
+     9.04 ms  30.2% small ops
+     4.83 ms  16.1% experts (cached on the card)
+     0.99 ms   3.3% DeltaNet core
+     0.51 ms   1.7% hyper-connection ops
+     0.50 ms   1.7% attention core
+       1.643 ms   1.0x MUL_MAT_VEC q5_K m=248320 n=2 k=2048
+       1.426 ms  78.4x MUL_MAT_VEC q8_0 m=8192 n=2 k=256
+       1.376 ms  17.6x MUL_MAT_VEC iq4_xs m=12288 n=2 k=2048
+       1.282 ms  78.4x MUL_MAT_VEC q8_0 m=260 n=2 k=8192
+       1.251 ms   1.0x MUL_MAT_VEC q5_K m=248320 n=1 k=2048
+       0.860 ms  27.5x MUL_MAT_ID q2_K m=512 n=8 k=2048 n_expert=634 batch=2
+       0.849 ms  29.7x GATED_DELTA_NET
+       0.844 ms 179.2x CPY
+       0.810 ms 158.4x SCALE
+       0.772 ms 122.8x ADD
+       0.771 ms 187.1x GET_ROWS
+       0.770 ms  78.4x MUL_MAT_VEC q8_0 m=512 n=2 k=2048
+       0.687 ms  13.7x MUL_MAT_ID q2_K m=2048 n=8 k=512 n_expert=634 batch=2
+       0.676 ms  13.7x MUL_MAT_VEC q5_K m=2048 n=2 k=4096
+== request 2: 29.98 ms of card time per step, 84 hand-overs to the card per step
+    14.11 ms  47.1% plain multiply
+     9.05 ms  30.2% small ops
+     4.82 ms  16.1% experts (cached on the card)
+     0.98 ms   3.3% DeltaNet core
+     0.52 ms   1.7% hyper-connection ops
+     0.50 ms   1.7% attention core
+# cache 2100, MTP off
+== request 1: 22.11 ms of card time per step, 81 hand-overs to the card per step
+     9.70 ms  43.9% plain multiply
+     7.43 ms  33.6% small ops
+     3.15 ms  14.2% experts (cached on the card)
+     1.02 ms   4.6% DeltaNet core
+     0.46 ms   2.1% hyper-connection ops
+     0.34 ms   1.5% attention core
+       1.279 ms   1.0x MUL_MAT_VEC q5_K m=248320 n=1 k=2048
+       1.253 ms  79.6x MUL_MAT_VEC q8_0 m=8192 n=1 k=256
+       1.206 ms  79.6x MUL_MAT_VEC q8_0 m=260 n=1 k=8192
+       1.046 ms  17.9x MUL_MAT_VEC iq4_xs m=12288 n=1 k=2048
+       0.889 ms  29.8x GATED_DELTA_NET
+       0.832 ms  83.6x RMS_NORM_MUL RMS_NORM(2048,4,1,1)
+       0.736 ms 119.4x ADD
+       0.724 ms 152.2x SCALE
+       0.678 ms  39.8x TOPK_MOE_EARLY_SOFTMAX_NORM SOFT_MAX
+       0.629 ms  79.6x MUL_MAT_VEC q8_0 m=512 n=1 k=2048
+       0.615 ms  82.6x MUL
+       0.568 ms  27.9x MUL_MAT_ID_VEC q2_K m=512 n=8 k=2048 n_expert=658
+       0.535 ms  13.9x MUL_MAT_VEC q5_K m=2048 n=1 k=4096
+       0.524 ms   7.0x MUL_MAT_VEC q5_K m=12288 n=1 k=2048
+== request 2: 23.12 ms of card time per step, 81 hand-overs to the card per step
+    10.13 ms  43.8% plain multiply
+     7.76 ms  33.6% small ops
+     3.29 ms  14.3% experts (cached on the card)
+     1.08 ms   4.7% DeltaNet core
+     0.49 ms   2.1% hyper-connection ops
+     0.36 ms   1.5% attention core
