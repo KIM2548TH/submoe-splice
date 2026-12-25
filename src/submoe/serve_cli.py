@@ -4,9 +4,9 @@
 Two-layer automatic tuning:
   1. Instant Auto-Profile (0s):
        - Prevents 256 MiB MTP draft KV OOM on 4 GB GPUs via `-ctkd q4_0 -ctvd q4_0`
-       - Auto-enables `--moe-cache-mib` + `--moe-cache-cpu-share 0.90` on 4 GB VRAM
-         (Exp 39/39b: 350 MiB @ 128K -> 42.4 tok/s Code / 38.8 tok/s Thai;
-          900 MiB @ 32K -> 51.5 tok/s Code / 42.4 tok/s Thai lossless!)
+       - 4 GB VRAM: `--moe-cache-mib` + `--moe-cache-cpu-share 0.90` up to 64K context. At 124K there is no room for a
+         cache, so the free VRAM goes to `-ub 1024`, which reads prompts twice as fast (Exp 56, RTX 3050 Ti laptop:
+         a real 120K-token prompt at 480 tok/s, then 37-38 tok/s)
        - Scales `MTP n_max` automatically with cache headroom (`1` when cache < 700 MiB,
          `2` when cache >= 700 MiB, `3` on 16+ GB full-GPU residency)
   2. Model-Agnostic Empirical `--auto-tune` (a few minutes once, cached in ~/.cache/submoe/autotune.json):
@@ -328,15 +328,17 @@ def autotune_cache_mib(
     return cache if cache >= 150 else 0
 
 
-def batch_sizes_for_vram(vram_mib: float) -> Tuple[str, str]:
+def batch_sizes_for_vram(vram_mib: float, ctx: int = 0, cache_mib: int = 0) -> Tuple[str, str]:
     """Returns (`-b`, `-ub`) for a card of this size.
 
     With experts in RAM every ubatch streams them to the GPU once, so a larger ubatch reads prompts faster but its
-    buffers take VRAM from the expert cache. Measured on 6 GB (Exp 48); 4 GB has no room for more than 256 plus a
-    cache; 8 GB and up are not measured yet.
+    buffers take VRAM from the expert cache. Measured on 6 GB (Exp 48) and on 4 GB at 64K and 124K (Exp 56); 8 GB and
+    up are not measured yet.
     """
     if vram_mib <= 4608:
-        return "512", "256"
+        if ctx >= 98304:
+            return ("512", "256") if cache_mib > 0 else ("1024", "1024")
+        return ("512", "512") if ctx >= 49152 else ("512", "256")
     if vram_mib <= 6656:
         return "1024", "1024"
     return "1024", "512"
@@ -538,7 +540,7 @@ def autotune_llama_server(
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
     kv_q4 = vram_mib < 10000 or ctx >= 65536
     kv_type = "q4_0" if kv_q4 else "q8_0"
-    b_size, ub_size = batch_sizes_for_vram(vram_mib)
+    b_size, ub_size = batch_sizes_for_vram(vram_mib, ctx)
     gpu = gpu or {}
     probes: List[Dict[str, object]] = []
 
@@ -592,6 +594,8 @@ def autotune_llama_server(
         auto_cache_mib = autotune_cache_mib(
             free_mib if isinstance(free_mib, int) else None, gpu.get("total_mib"), vram_mib, table_mib, trusted,
         )
+        if vram_mib <= 4608 and table_mib == 0:
+            auto_cache_mib = 0  # Room that looks free here is needed later, see select_llama_profile
         print(f"[auto-tune]   free VRAM {free_mib} MiB -> expert cache {auto_cache_mib} MiB", flush=True)
 
         # Step 1a: static layer split. On 6 GB the cache won every time it was measured, so only try it without a cache there.
@@ -680,15 +684,15 @@ def select_llama_profile(
         moe_flags = ["-cmoe"]
         if moe_cache_mib is None:
             if ctx >= 98304:
-                eff_cache_mib = 350
+                eff_cache_mib = 0  # Exp 56: a 300 or 350 MiB cache ran out of VRAM every time; -ub 1024 uses the room better
             elif ctx >= 49152:
-                eff_cache_mib = 600
+                eff_cache_mib = 700
             else:
                 eff_cache_mib = 900
         else:
             eff_cache_mib = max(0, int(moe_cache_mib))
         eff_cpu_share = (moe_cache_cpu_share if moe_cache_cpu_share is not None else 0.90) if eff_cache_mib > 0 else None
-        mtp_n_max = 2 if eff_cache_mib >= 700 else 1
+        mtp_n_max = 2 if eff_cache_mib >= 700 and ctx < 49152 else 1
     elif vram_mib <= 6656:
         tier_label = "6 GB VRAM Tier"
         if ncmoe_override is not None:
@@ -771,7 +775,7 @@ def select_llama_profile(
     else:
         tier = f"{tier_label} (Full GPU MoE + {kv_type.upper()} KV + MTP n_max={eff_mtp})"
 
-    b_size, ub_size = batch_sizes_for_vram(vram_mib)
+    b_size, ub_size = batch_sizes_for_vram(vram_mib, ctx, eff_cache_mib)
     flags = [
         "-ngl", "99",
         *moe_flags,
@@ -844,6 +848,7 @@ def build_llama_command(
     mtp_n_max_override: Optional[int] = None,
     ncmoe_override: Optional[int] = None,
     load_mode: Optional[str] = None,
+    parallel: int = 1,
 ) -> Tuple[List[str], Dict[str, object], str]:
     """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
     if bool(model) == bool(hf_repo):
@@ -868,6 +873,8 @@ def build_llama_command(
     if dev:
         cmd.extend(["-dev", dev])
     cmd.extend(prof["flags"])
+    # One user, like the auto-tune probes. Left out, llama-server reserves room for several (+220 MiB at 64K, Exp 56).
+    cmd.extend(["-np", str(max(1, int(parallel)))])
     cmd.extend(["-t", str(n_threads), "--host", host, "--port", str(port), "--alias", "qwen4-35b-a3b"])
     return cmd, prof, bin_path
 
@@ -892,6 +899,7 @@ def main() -> None:
     parser.add_argument("--retune", action="store_true", help="Force re-running --auto-tune even if a cached entry exists")
     parser.add_argument("--workload", choices=["balanced", "code", "prose"], default="balanced", help="Scoring target for --auto-tune (default: balanced)")
     parser.add_argument("--autotune-cache", default=DEFAULT_AUTOTUNE_CACHE, help="Path to persistent auto-tune JSON cache")
+    parser.add_argument("--parallel", type=int, default=1, help="Requests served at the same time (-np). Each one needs more VRAM; tuning assumes 1")
     parser.add_argument("--port", type=int, default=8080, help="HTTP server port")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host")
     parser.add_argument("--no-mtp", action="store_true", help="Disable built-in MTP speculative decoding")
@@ -915,7 +923,7 @@ def main() -> None:
     tune_source = "instant-profile"
 
     if args.auto_tune:
-        key = make_autotune_key(gpu_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib)[1]), backend=backend)
+        key = make_autotune_key(gpu_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib, args.ctx)[1]), backend=backend)
         cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
         if key in cached and not args.retune:
             entry = cached[key]
@@ -964,6 +972,7 @@ def main() -> None:
         ctx=args.ctx,
         threads=args.threads,
         dev=args.dev,
+        parallel=args.parallel,
         host=args.host,
         port=args.port,
         enable_mtp=enable_mtp,

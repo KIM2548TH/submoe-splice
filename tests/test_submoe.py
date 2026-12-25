@@ -506,13 +506,16 @@ class TestSubMoESplice(unittest.TestCase):
 
     def test_serve_cli_auto_cache_and_mtp_scaling(self):
         p128 = select_llama_profile(4096, ctx=131072, enable_mtp=True)
-        self.assertEqual(p128["moe_cache_mib"], 350)
-        self.assertAlmostEqual(p128["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertEqual(p128["moe_cache_mib"], 0)  # Exp 56: no room for a cache next to a 124K context on 4 GB
         self.assertEqual(p128["mtp_n_max"], 1)
-        self.assertIn("--moe-cache-mib", p128["flags"])
-        self.assertIn("350", p128["flags"])
-        self.assertIn("--moe-cache-cpu-share", p128["flags"])
-        self.assertIn("0.90", p128["flags"])
+        self.assertNotIn("--moe-cache-mib", p128["flags"])
+
+        p64 = select_llama_profile(4096, ctx=65536, enable_mtp=True)
+        self.assertEqual(p64["moe_cache_mib"], 700)
+        self.assertAlmostEqual(p64["moe_cache_cpu_share"], 0.90, places=2)
+        self.assertIn("--moe-cache-mib", p64["flags"])
+        self.assertIn("--moe-cache-cpu-share", p64["flags"])
+        self.assertIn("0.90", p64["flags"])
 
         p32 = select_llama_profile(4096, ctx=32768, enable_mtp=True)
         self.assertEqual(p32["moe_cache_mib"], 900)
@@ -645,10 +648,11 @@ class TestSubMoESplice(unittest.TestCase):
         self.assertEqual(flags[flags.index("-ub") + 1], "1024")
         self.assertGreaterEqual(int(flags[flags.index("-b") + 1]), 1024)
 
-    def test_serve_cli_4gb_keeps_the_ubatch_that_leaves_room_for_the_cache(self):
-        # Exp 48: ubatch 1024 needs 306 MiB more than 256, as much as the whole cache of the 4 GB recipe.
-        flags = select_llama_profile(4096, ctx=131072)["flags"]
-        self.assertEqual(flags[flags.index("-ub") + 1], "256")
+    def test_serve_cli_4gb_grows_the_ubatch_where_the_cache_shrinks(self):
+        # Exp 56, RTX 3050 Ti: no cache fits at 124K, and there 1024 reads prompts twice as fast as 256.
+        for ctx, ub in ((32768, "256"), (65536, "512"), (131072, "1024")):
+            flags = select_llama_profile(4096, ctx=ctx)["flags"]
+            self.assertEqual(flags[flags.index("-ub") + 1], ub, ctx)
 
     def test_ggml_q2_0_type_metadata(self):
         from submoe.gguf_splicer import GGML_TYPES

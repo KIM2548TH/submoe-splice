@@ -116,7 +116,7 @@ class PinnedExperts(unittest.TestCase):
 
 
 class AutoTune(unittest.TestCase):
-    def tune(self, backend, vram=6144, pin=True, best=None, free=2371, **kw):
+    def tune(self, backend, vram=6144, pin=True, best=None, free=2371, ctx=65536, **kw):
         """Runs the tuner with fake probes. best(kw) -> tok/s. Returns (entry, probes seen)."""
         seen = []
 
@@ -127,7 +127,7 @@ class AutoTune(unittest.TestCase):
         gpu = dict(name="GPU", total_mib=vram, backend=backend, source="nvidia-smi")
         with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_probe", fake), patch.object(S, "moe_expert_mib", return_value=11413), \
              patch.object(S, "available_ram_mib", return_value=24 * GIB if pin else 8 * GIB), redirect_stdout(io.StringIO()):
-            e = S.autotune_llama_server("llama-server", vram, model="m.gguf", ctx=65536, gpu=gpu, cache_path=os.path.join(d, "a.json"), **kw)
+            e = S.autotune_llama_server("llama-server", vram, model="m.gguf", ctx=ctx, gpu=gpu, cache_path=os.path.join(d, "a.json"), **kw)
         return e, seen
 
     in_graph = staticmethod(lambda k: k.get("load_mode") == "none" and k["cpu_share"] == 0.0 and k["cache_mib"] > 0)
@@ -182,6 +182,42 @@ class AutoTune(unittest.TestCase):
         for vram, free, tried in ((6144, 2371, False), (6144, 300, True), (8192, 2371, True)):
             _, seen = self.tune("Vulkan", vram=vram, free=free)
             self.assertEqual(any(k["ncmoe"] for k in seen), tried, (vram, free))
+
+    def test_4gb_long_context_tries_no_cache(self):
+        # 461 MiB looks free at 124K, but on a real RTX 3050 Ti a 300 MiB cache crashed every time (Exp 56).
+        e, seen = self.tune("CUDA", vram=4096, pin=False, free=461, ctx=126976, best=lambda k: 10.0 + k["cache_mib"])
+        self.assertTrue(all(k["cache_mib"] == 0 and k["ub"] == "1024" for k in seen), seen)
+        self.assertEqual(e["moe_cache_mib"], 0)
+
+
+class FourGbCard(unittest.TestCase):
+    """Exp 56: SubMoE-T2-Fast-v2 on a real 4 GB RTX 3050 Ti laptop."""
+
+    @staticmethod
+    def value(cmd, flag):
+        return cmd[cmd.index(flag) + 1] if flag in cmd else None
+
+    def test_long_context_uses_the_room_for_a_big_batch_and_no_cache(self):
+        for ctx in (126976, 131072):
+            cmd, prof, _ = S.build_llama_command(4096, model="m.gguf", ctx=ctx)
+            self.assertEqual((prof["moe_cache_mib"], self.value(cmd, "--moe-cache-mib")), (0, None), ctx)
+            self.assertEqual((self.value(cmd, "-b"), self.value(cmd, "-ub"), self.value(cmd, "--spec-draft-n-max")), ("1024", "1024", "1"), ctx)
+
+    def test_64k_gets_a_cache_a_medium_batch_and_one_guessed_word(self):
+        cmd, _, _ = S.build_llama_command(4096, model="m.gguf", ctx=65536)
+        self.assertEqual([self.value(cmd, f) for f in ("--moe-cache-mib", "-ub", "--spec-draft-n-max")], ["700", "512", "1"])
+
+    def test_short_context_is_unchanged(self):
+        cmd, _, _ = S.build_llama_command(4096, model="m.gguf", ctx=32768)
+        self.assertEqual([self.value(cmd, f) for f in ("--moe-cache-mib", "-ub", "--spec-draft-n-max")], ["900", "256", "2"])
+
+    def test_a_cache_asked_for_at_long_context_gets_the_small_batch(self):
+        cmd, _, _ = S.build_llama_command(4096, model="m.gguf", ctx=126976, moe_cache_mib=450)
+        self.assertEqual([self.value(cmd, f) for f in ("--moe-cache-mib", "-ub")], ["450", "256"])
+
+    def test_other_cards_keep_their_batch(self):
+        for vram, ub in ((6144, "1024"), (8192, "512"), (16384, "512")):
+            self.assertEqual(self.value(S.build_llama_command(vram, model="m.gguf", ctx=126976)[0], "-ub"), ub)
 
 
 FAKE_SERVER = """#!%s
@@ -252,6 +288,12 @@ class LaunchCommand(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-lm") + 1], "none")
         self.assertEqual(cmd[cmd.index("--moe-cache-cpu-share") + 1], "0.00")
         self.assertNotIn("-lm", S.build_llama_command(6144, model="m.gguf", ctx=65536)[0])
+
+    def test_starts_with_one_user_like_the_probes(self):
+        # Without -np 1 llama-server reserves room for several users: 220 MiB more at 64K, and no start at 124K on 4 GB (Exp 56).
+        gpu = dict(name="NVIDIA GeForce RTX 3050 Ti", total_mib=4096, backend="CUDA", source="nvidia-smi")
+        self.assertIn(" -np 1 ", self.run_main("--ctx", "126976", gpu=gpu))
+        self.assertIn(" -np 3 ", self.run_main("--ctx", "65536", "--parallel", "3", gpu=gpu))
 
     def test_old_results_are_tuned_again_and_backends_do_not_share(self):
         old = "gpu=gpu|model=m.gguf|ctx=65536|tau=0.00|wl=balanced|ub=1024"
