@@ -40,7 +40,13 @@ llama-server -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
   --hf-file Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
   -ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 131072 --port 8080
 ```
-For 4 to 8 GB cards use the recipes below with this file name.
+For 4 to 8 GB cards use the recipes below with this file name. The plain `-hf` command without `--hf-file` still gives you T2.
+
+**Save a 21.76 GB download.** Shard 2 is the n-gram table and is the same file for T2 and v2. If you already have T2, download only shard 1 of v2 and link the old shard 2 to the new name:
+```bash
+ln Qwen4-35B-A3B-SubMoE-T2-00002-of-00002.gguf Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00002-of-00002.gguf   # Windows: mklink /H NEW OLD
+```
+With 32 GB of RAM, use Unsloth's 11.52 GB `IQ4_NL` table as shard 2 instead (see the 4 GB section).
 
 
 > **⚡ Two Ways to Run SubMoE-Splice (Important!):**
