@@ -21,12 +21,12 @@ pipeline_tag: text-generation
 
 # Qwen4-35B-A3B SubMoE-T2-Fast-v2 (GGUF)
 
-**Qwen4-35B-A3B that fits on a 16 GB card with the full 128K context, and writes more than 40 tokens per second on a 6 GB GTX 1660 SUPER.**
+**Qwen4-35B-A3B that fits on a 16 GB card with the full 128K context, and reads a 120,000-token prompt in 4 minutes on a 4 GB laptop.**
 Works in stock `llama.cpp`. No custom code is needed.
 
 - **16 GB card:** writes 139 tok/s, or 164 (code) to 194 (Thai) with the setting below. `Q4_K_S` does not fit and writes 65.
 - **Long prompts on 16 GB:** reads 123,000 tokens in 39 seconds. `Q4_K_S` needs 145.
-- **6 GB card:** good settings matter most here. An RTX 2080 Ti limited to 6 GB went from 32 to 59 tok/s, and one command finds the settings for your PC.
+- **6 GB of video memory:** an RX 9070 XT limited to 6 GB writes 52 tok/s and reads a 123,000-token prompt in under 4 minutes. An RTX 2080 Ti limited to 6 GB went from 32 to 59 tok/s with better settings, and one command finds them for your PC.
 - **4 GB laptop:** an RTX 3050 Ti with 16 GB of RAM reads a real 120,000-token prompt in 4 minutes and then writes 37 to 38 tok/s. At 64K it writes 40 to 45.
 - **Quality:** 76.6 on a 29,793-question exam, the same as `Q4_K_S` (76.5) when the five tasks count equally, in a file 27 % smaller. `Q4_K_S` still answers 0.8 points more of all the questions correctly.
 
@@ -63,19 +63,28 @@ mv UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf Qwen4-35B-A3B-SubMoE-
 
 MTP lets the model guess the next words and check them, so the speed depends on the text. Each number is the median of three runs of one prompt. The long-prompt rows are single runs.
 
-### 6 GB card: what good settings change
+### 6 GB of video memory
 
-| Card and test | Plain setting | Expert cache | Cache checked on the card |
+| Card | Context | Reading a real long prompt | Writing, code / Thai | Writing after that prompt |
+|---|---|---|---|---|
+| RX 9070 XT limited to 6 GB (2025 card, Ryzen 9 9950X) | 128K | **552 tok/s**, 122,880 tokens in 3 min 43 s | 52.5 / 52.8 tok/s | **45.5 tok/s** |
+| RTX 2080 Ti limited to 6 GB (tensor cores, Xeon Silver 4210) | 64K | not measured | **58.7 / 59.2 tok/s** (code / prose) | not measured |
+| GTX 1660 SUPER, a real 6 GB card (2019, no tensor cores) | 64K | 154 tok/s, 60,049 tokens in 6 min 31 s | 51.2 / 48.8 tok/s | 43.9 / 41.1 tok/s |
+| GTX 1660 SUPER | 124K | 155 tok/s, 120,040 tokens in 12 min 54 s | 45.0 / 41.4 tok/s | 37.7 / 33.3 tok/s |
+
+- **"Limited to 6 GB"** means a bigger card that was only allowed to use 6 GB. A real 6 GB card of the same age has a smaller chip and will be slower.
+- **The GTX 1660 SUPER is the slowest card we tested.** For long prompts even the 4 GB RTX 3050 Ti laptop below reads three times as fast.
+- The RX 9070 XT row uses plain `llama.cpp` without MTP or a cache (8 of 40 expert layers on the card). The other rows use the settings below. The long prompts and the RTX 2080 Ti row are one run each.
+
+**What good settings change at 64K:**
+
+| Card | All experts in RAM (`-cmoe`) | Expert cache | Cache checked on the card |
 |---|---|---|---|
-| RTX 2080 Ti limited to 6 GB, 64K, code / prose | 31.9 / 31.6 | 46.8 / 45.9 | **58.7 / 59.2 tok/s** |
-| GTX 1660 SUPER, 64K, average of 8 prompts | not measured | 42.1 | **46.3 tok/s** |
-| GTX 1660 SUPER, 124K, code / Thai, older T2 file | 24.3 / 21.2 | **44.6 / 38.0 tok/s** | not measured |
+| RTX 2080 Ti limited to 6 GB, code / prose | 31.9 / 31.6 | 46.8 / 45.9 | **58.7 / 59.2 tok/s** |
+| GTX 1660 SUPER, code / Thai | 32.9 / 28.5 | 48.2 / 40.8 | **51.2 / 48.8 tok/s** |
 
-- **Plain setting:** all experts stay in system RAM (`-cmoe`).
 - **Expert cache:** the experts used most are kept on the card (`--moe-cache-mib`).
 - **Cache checked on the card:** the same cache without stopping to ask the CPU in every layer (`-lm none` and `--moe-cache-cpu-share 0`). It needs an NVIDIA card and about 16 GB of free RAM.
-- **Long prompts:** the GTX 1660 SUPER reads about 185 tok/s. A real 120,000-token prompt takes 12 minutes, and the answer then comes at 35 tok/s.
-- The GTX 1660 SUPER PC is an ordinary one: i7-11700, 32 GB RAM, Windows. The RTX 2080 Ti rows are one run each.
 
 ### 4 GB laptop (RTX 3050 Ti, Ryzen 5 6600H, 16 GB RAM)
 
@@ -89,7 +98,11 @@ Real long prompts, not empty ones. The model also had to find a code hidden in t
 
 The first two rows were run twice and differ by less than 2 %. The third is one run. With 16 GB of RAM part of the model is read from the SSD, so a slow disk will be slower.
 
-Raw data: [16 GB](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp46_speed), [GTX 1660 SUPER](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp50_gtx1660s_in_graph), [4 GB laptop](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp56_laptop_v2), [RTX 2080 Ti](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp55_auto_tuner).
+**With the script it writes 2.1 times as fast as with the `llama.cpp` defaults** (22 to 47 tok/s at 64K, average of four short prompts, two starts each):
+
+![Writing speed on a 4 GB laptop: defaults 22, script 47 tokens per second](https://raw.githubusercontent.com/KIM2548TH/submoe-splice/main/assets/laptop_script_speed.png)
+
+Raw data: [16 GB](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp46_speed), [RX 9070 XT limited to 6 GB](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp44_t2_fast), GTX 1660 SUPER ([settings](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp50_gtx1660s_in_graph), [long prompts](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp57_gtx1660s_124k)), 4 GB laptop ([long prompts](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp56_laptop_v2), [script](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp58_skip_v2_laptop)), [RTX 2080 Ti](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp55_auto_tuner).
 
 ## Copy and run
 
@@ -229,7 +242,7 @@ These were measured with the older T2 file unless the table says otherwise. The 
 
 Someone else ran T2 on an RTX 5060 Laptop (8 GB, 32 GB RAM) and got 30.2 tok/s against 24.4 for `Q4_K_S` ([pull request 2](https://github.com/KIM2548TH/submoe-splice/pull/2)).
 
-There is also an optional CPU patch that skips work the model does not need ([patch](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch)). It changes `llama.cpp`, so it is not part of the numbers at the top.
+There is also an optional CPU patch that skips work the model does not need ([patch](https://github.com/KIM2548TH/submoe-splice/blob/main/patches/llama_cpp_b13385_submoe_skip.patch)). It changes `llama.cpp`, so it is not part of the numbers at the top. With T2-Fast-v2 on the 4 GB laptop it gave no gain we could measure ([Exp 58](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp58_skip_v2_laptop)).
 
 </details>
 

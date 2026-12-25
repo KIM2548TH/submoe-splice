@@ -9,6 +9,8 @@ The laptop had just been restarted. The screen runs on the AMD graphics, so all 
 **Answer.** It reads a real 120,000-token prompt in about 4 minutes and then writes 37 to 38 tok/s. The old recipe does **not** hold: its 300 MiB expert cache runs out of VRAM at 124K with v2.
 A bigger batch is a better use of the free VRAM than a cache there: `-ub 1024` reads about twice as fast as `-ub 256`.
 
+![Reading speed by batch size at 124K, and the long-prompt result](../../assets/laptop_4gb_124k.png)
+
 ## Long prompts (`filled.jsonl`)
 
 This repo's own documents and code, with a door code hidden in the middle. The model had to find the code, then wrote 256 tokens of Python and of Thai on top of the filled context. It found the code in all five runs.
