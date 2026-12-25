@@ -27,6 +27,7 @@ Works in stock `llama.cpp`. No custom code is needed.
 - **16 GB card:** writes 139 tok/s, or 164 (code) to 194 (Thai) with the setting below. `Q4_K_S` does not fit and writes 65.
 - **Long prompts on 16 GB:** reads 123,000 tokens in 39 seconds. `Q4_K_S` needs 145.
 - **6 GB card:** good settings matter most here. An RTX 2080 Ti limited to 6 GB went from 32 to 59 tok/s, and one command finds the settings for your PC.
+- **4 GB laptop:** an RTX 3050 Ti with 16 GB of RAM reads a real 120,000-token prompt in 4 minutes and then writes 37 to 38 tok/s. At 64K it writes 40 to 45.
 - **Quality:** 76.6 on a 29,793-question exam, the same as `Q4_K_S` (76.5) when the five tasks count equally, in a file 27 % smaller. `Q4_K_S` still answers 0.8 points more of all the questions correctly.
 
 ## Which file do I need?
@@ -39,7 +40,7 @@ Works in stock `llama.cpp`. No custom code is needed.
 
 **You can skip the 21.76 GB file:**
 - **You already have T2:** its shard 2 is the same file. Link it to the new name: `ln OLD NEW`, or on Windows `mklink /H NEW OLD`.
-- **Your PC has 32 GB of RAM:** use Unsloth's 11.52 GB version of the table. The total drops from 37.0 to 26.8 GB. All our GTX 1660 SUPER numbers use it.
+- **Your PC has 32 GB of RAM or less:** use Unsloth's 11.52 GB version of the table. The total drops from 37.0 to 26.8 GB. All our GTX 1660 SUPER and laptop numbers use it.
 
 ```bash
 hf download kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --local-dir .
@@ -76,7 +77,19 @@ MTP lets the model guess the next words and check them, so the speed depends on 
 - **Long prompts:** the GTX 1660 SUPER reads about 185 tok/s. A real 120,000-token prompt takes 12 minutes, and the answer then comes at 35 tok/s.
 - The GTX 1660 SUPER PC is an ordinary one: i7-11700, 32 GB RAM, Windows. The RTX 2080 Ti rows are one run each.
 
-Raw data: [16 GB](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp46_speed), [GTX 1660 SUPER](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp50_gtx1660s_in_graph), [RTX 2080 Ti](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp55_auto_tuner).
+### 4 GB laptop (RTX 3050 Ti, Ryzen 5 6600H, 16 GB RAM)
+
+Real long prompts, not empty ones. The model also had to find a code hidden in the middle, and did so every time.
+
+| Context | Prompt | Time to read | Reading | Writing after it, code / Thai |
+|---|---|---|---|---|
+| 124K | 120,040 tokens | **4 min 8 s** | **483 tok/s** | **37 / 38 tok/s** |
+| 64K, fast writing | 60,049 tokens | 2 min 57 s | 340 tok/s | **45 / 40 tok/s** |
+| 64K, fast reading | 60,049 tokens | **2 min 5 s** | **480 tok/s** | 43 / 34 tok/s |
+
+The first two rows were run twice and differ by less than 2 %. The third is one run. With 16 GB of RAM part of the model is read from the SSD, so a slow disk will be slower.
+
+Raw data: [16 GB](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp46_speed), [GTX 1660 SUPER](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp50_gtx1660s_in_graph), [4 GB laptop](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp56_laptop_v2), [RTX 2080 Ti](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp55_auto_tuner).
 
 ## Copy and run
 
@@ -121,15 +134,21 @@ submoe-serve --model Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --ctx 6
 
 It tries a few settings, keeps the fastest and starts the server. This took 2 minutes on an RTX 2080 Ti and is remembered for next time. `llama-server` must be on your PATH, or add `--llama-server /path/to/llama-server`. It has not been run on a real AMD or Intel card yet.
 
-### 4 GB card
+### 4 GB NVIDIA card
 
-Not tested with v2 on a real 4 GB card. This is the setting we use on a 4 GB RTX 3050 Ti laptop with a smaller file:
+**124K context:**
 ```bash
 llama-server -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
-  -ngl 99 -cmoe --moe-cache-mib 300 --moe-cache-cpu-share 0.80 \
-  -fa on -lzm auto -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 6 -np 1 \
+  -ngl 99 -cmoe -fa on -lzm auto -ctk q4_0 -ctv q4_0 -c 126976 -b 1024 -ub 1024 -t 6 -np 1 -cram 0 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 --port 8080
 ```
+
+- **64K, fast writing:** use `-c 65536 -b 512 -ub 512 --moe-cache-mib 700 --moe-cache-cpu-share 0.90`.
+- **64K, fast reading:** only change `-c` to `65536`.
+- **`-cram 0`** stops the server from keeping old chats in RAM. Leave it out if you have 32 GB.
+- **Keep `-np 1`:** without it the server reserves room for several users and does not start at 124K.
+- **It stops with "out of memory":** use `-ub 512`. A screen connected to the card takes some of its memory.
+- **Correction:** this page used to suggest a 300 MiB expert cache at 124K. With v2 that runs out of memory every time, so please use the command above.
 
 ## Is it still smart?
 
@@ -151,7 +170,7 @@ All 29,793 questions of five zero-shot tasks, same harness for every file:
 
 It joins whole tensors from ISTA-DASLab's official [GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) files: 2-bit weights for most expert layers, and 3-bit or 4-bit weights for the rest. Nothing was retrained or quantized again, so the credit for the quantized weights is theirs. The tool, the paper and every experiment are on [GitHub](https://github.com/KIM2548TH/submoe-splice).
 
-If it runs on your card, please post your speed in the Community tab. Real 4 GB, 8 GB, AMD and Intel numbers are what we are missing.
+If it runs on your card, please post your speed in the Community tab. Real 8 GB, AMD and Intel numbers are what we are missing.
 
 ## Older T2 benchmarks
 

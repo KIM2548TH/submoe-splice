@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: Qwen4-35B-A3B & Qwen3-30B-A3B](https://img.shields.io/badge/Models-Qwen4--35B--A3B%20%26%20Qwen3--30B--A3B-orange.svg)](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-[![Tests: 61/61 Passing](https://img.shields.io/badge/tests-61%2F61%20passing-brightgreen.svg)](tests)
+[![Tests: 68/68 Passing](https://img.shields.io/badge/tests-68%2F68%20passing-brightgreen.svg)](tests)
 [![Paper: PDF](https://img.shields.io/badge/Paper-PDF-red.svg)](paper/submoe_splice.pdf)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
@@ -23,8 +23,10 @@
   What the full exam says: v2 scores higher than `Q3_K_XXS` (+0.70 points, p = 0.005) and ties with T2 (-0.01, p = 0.98). Against `Q4_K_S` the mean of the tasks is a tie (+0.10, p = 0.74) with a 27 % smaller file, but `Q4_K_S` answers 0.79 points more of the questions correctly (p < 0.0001), mostly in HellaSwag and MMLU.
 
   **Correction:** we first wrote here that v2 is better than T2 (+2.08 points). That came from the 1,885-question subset, and the full exam does not confirm it. What v2 has over T2 is writing speed in the 6 GB test above. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/README.md).
+- **Measured on a real 4 GB laptop, and the old recipe is fixed.** On an RTX 3050 Ti with 16 GB of RAM, v2 reads a real 120,000-token prompt in about 4 minutes (483 and 477 tok/s) and then writes 37 to 38 tok/s. With a 60,000-token prompt at 64K it writes 40 to 45. The old 124K recipe (300 MiB cache) runs out of VRAM with v2; no cache and `-ub 1024` works and reads twice as fast. `submoe-serve` now does this by itself, and it starts the server for one user, which it did not do before. [exp56](results/exp56_laptop_v2/README.md)
 - **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). A real 120K-token prompt with v2 takes 12.1 minutes; T2 with the old recipe took 19.6. `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
 - **`submoe-serve --auto-tune` finds better settings on more cards.** On NVIDIA it now also tries `-lm none` with the card looking up its own expert cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). On an RTX 2080 Ti limited to 6 GB it picked that by itself: 58.9 tok/s against 46.3 for the best older setting, one run each. It stops once the winner is clear, so that run now takes 1 min 56 s instead of 3 min 39 s ([exp55](results/exp55_auto_tuner/README.md)). It also reads AMD and Intel cards without `nvidia-smi`, but no real AMD or Intel card has been tuned yet. The default for 8 GB cards now guesses 1 word ahead, not 2, because of [crash reports](https://github.com/ggml-org/llama.cpp/issues/33673).
+- **Also published:** guessing the next experts, where grouping them did not help ([exp49](results/exp49_expert_prediction/README.md)); letting MTP stop when it is unsure, which is not faster today ([exp51](results/exp51_dynamic_mtp/README.md)); and where the time of one writing step goes, 47 % of it waiting and copying ([exp52](results/exp52_step_profile/README.md)).
 - **Tried, not worth it: Triple-Skip.** It was slower than no skipping in all 24 CPU timings (0.75 to 0.92x) and made Thai perplexity 2.3 % worse at 22 % skip and 5.3 % worse at 35 %. Dual-Skip at 35 % gives an estimated 3 to 6 % faster decoding with the experts on the CPU, for about 1 % worse English and Python perplexity. [exp46](results/exp46_speed/README.md)
 
 > **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 42.4 / 52.4 tok/s` + Real Filled 120K `30.74 tok/s` + `125B` Cross-Model, Exp 26–40):**
@@ -505,7 +507,7 @@ submoe-bench --vram-gb 4 --ctx 131072
 > **Rules to Match Our Measured Speeds (Read First!):**
 > 1. **NVIDIA GPUs: ALWAYS use a CUDA build (`-dev CUDA0`), NEVER Vulkan.** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`19.1–22.2 → 31.1–31.6 tok/s`).
 > 2. **Physical CPU cores only (`-t`).** On a 6C/12T Ryzen 5 6600H, `-t 6` is fastest; `-t 12` (hyperthreads) **drops speed `-30%`** (`33.4 → 23.5 tok/s`).
-> 3. **`--moe-cache-cpu-share` depends on how the experts are loaded.** With default loading use **`0.80–0.98`**: `0.0` was slower than no cache at all on a 4 GB card (`31.35 tok/s`). With `-lm none` on a CUDA build use **`0`**: the card then looks up its own cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). That needs free RAM for all experts (about 12 GB) plus 4 GB, and has not been tested on 4 GB cards. `--auto-tune` tries both.
+> 3. **`--moe-cache-cpu-share` depends on how the experts are loaded.** With default loading use **`0.80–0.98`**: `0.0` was slower than no cache at all on a 4 GB card (`31.35 tok/s`). With `-lm none` on a CUDA build use **`0`**: the card then looks up its own cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). That needs free RAM for all experts (about 12 GB) plus 4 GB, and has not been tested on 4 GB cards. `--auto-tune` tries both. At 124K on a 4 GB card use no cache at all ([exp56](results/exp56_laptop_v2/README.md)).
 > 4. **32 GB RAM laptops:** Pair `SubMoE-T2` shard-1 (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` shard-2 = **`26.64 GB` total** (`Exp 38`, zero SSD swap, `lm-eval 74.39%` vs `74.28%`, `p=0.822`).
 
 #### 1. Easiest: 1-Command Auto-Tuned Server (`4 GB` / `6 GB` / `8 GB` / `12 GB` / `16+ GB` + RAM Detection)
@@ -525,17 +527,18 @@ submoe-serve \
 
 **AMD and Intel cards:** use a Vulkan build of `llama-server`. The size of the card and its free memory are read from `llama-server --list-devices`, so no extra tool is needed. If the wrong card is picked, name it with `--dev Vulkan1`; `--vram-gb 6` makes the tuner leave the rest of a larger card free.
 
-#### 2. Exact Recipe — 4 GB NVIDIA Laptop @ **128K Context** (`39.6–42.4 tok/s` burst / `30.74 tok/s` @ filled 120K, `3,678 MiB` peak)
+#### 2. Exact Recipe: 4 GB NVIDIA laptop at **124K** and **64K** ([exp56](results/exp56_laptop_v2/README.md))
 ```bash
+# 124K: a real 120,000-token prompt is read in about 4 minutes (480 tok/s), then 37-38 tok/s. 3,635 MiB of VRAM.
 llama-server \
-  -m /path/to/Qwen4-35B-A3B-SubMoE-T2-00001-of-00002.gguf \
+  -m /path/to/Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
   -dev CUDA0 -ngl 99 -cmoe -lzm auto -fa on \
-  -ctk q4_0 -ctv q4_0 -c 126976 -b 512 -ub 256 -t 6 -np 1 \
-  --moe-cache-mib 300 --moe-cache-cpu-share 0.80 \
+  -ctk q4_0 -ctv q4_0 -c 126976 -b 1024 -ub 1024 -t 6 -np 1 -cram 0 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 \
   --port 8080
 ```
-*(For `0K`–`8K` burst inside `-c 131072`, `350 MiB` @ `share=0.90–0.98` reaches `42.44 Code / 38.75–39.34 Thai tok/s`.)*
+For 64K use `-c 65536 -b 512 -ub 512 --moe-cache-mib 700 --moe-cache-cpu-share 0.90`: a 60,000-token prompt is read at 340 tok/s, then 40 to 45 tok/s.
+Do not add the old `--moe-cache-mib 300` at 124K. It ran out of VRAM every time with v2.
 
 #### 3. Exact Recipe — 4 GB NVIDIA Laptop @ **32K Context** (`51.5–55.4 tok/s` Code / `42.4–47.2 tok/s` Thai)
 ```bash
