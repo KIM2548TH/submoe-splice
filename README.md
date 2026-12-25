@@ -8,6 +8,10 @@
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
+[![Interactive explorer: see what is inside the models and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/)
+
+**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to see which parts of each model we changed, which experts wake up for each language, what fits on your PC, and measured speeds. English and Thai.
+
 ## What's new (25 December 2026)
 
 - **SubMoE-T2-Fast-v2.** A new splice of the same official files, 15.28 GB, [on Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF). Mean of five zero-shot tasks:
@@ -24,7 +28,7 @@
 
   **Correction:** we first wrote here that v2 is better than T2 (+2.08 points). That came from the 1,885-question subset, and the full exam does not confirm it. What v2 has over T2 is writing speed in the 6 GB test above. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/README.md).
 - **Measured on a real 4 GB laptop, and the old recipe is fixed.** On an RTX 3050 Ti with 16 GB of RAM, v2 reads a real 120,000-token prompt in about 4 minutes (483 and 477 tok/s) and then writes 37 to 38 tok/s. With a 60,000-token prompt at 64K it writes 40 to 45. The old 124K recipe (300 MiB cache) runs out of VRAM with v2; no cache and `-ub 1024` works and reads twice as fast. `submoe-serve` now does this by itself, and it starts the server for one user, which it did not do before. [exp56](results/exp56_laptop_v2/README.md)
-- **On that laptop the script writes 2.1 times as fast as the llama.cpp defaults:** 47.2 against 22.3 tok/s at 64K context (four prompts, two starts each). The 22 % skip patch adds nothing we can measure on top of it, with v2 at 64K or 124K. [exp58](results/exp58_skip_v2_laptop/README.md)
+- **On that laptop the script writes 2.1 times as fast as the llama.cpp defaults:** 47.2 against 22.3 tok/s at 64K context (four prompts, two starts each). The 22 % skip patch adds nothing we can measure on top of it, with v2 at 64K or 124K. [exp58](results/exp58_skip_v2_laptop/README.md) That is for one user. Skipping may still help when serving many users: on an L4 with batches of 8 to 32, skipping about 31 % made the expert step 1.13 to 1.44 times as fast as the same kernel without it. An [independent A100 run](results/independent_colab_a100/README.md) saw only 0.99 to 1.06 times, and it has not been tested in a full server.
 
   ![Writing speed on a 4 GB laptop: defaults 22, script 47 tokens per second](assets/laptop_script_speed.png)
 - **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). A real 120K-token prompt with v2 takes 12 to 13 minutes on this 2019 card, then it writes 33 to 38 tok/s ([exp57](results/exp57_gtx1660s_124k/README.md)); T2 with the old recipe took 19.6 minutes. It is the slowest card we tested: an RX 9070 XT limited to 6 GB reads 122,880 tokens in 3 min 43 s and writes 52 tok/s ([exp44](results/exp44_t2_fast)). `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
