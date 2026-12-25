@@ -23,6 +23,22 @@ Prefill: two different 8,192-token pieces of the Exp 42b text, one request each.
 - 4 GB: `-ub 1024` needs 306 MiB more than 256, as much as the whole cache in the 4 GB recipe. Not changed.
 - Answers: with the same cache, `-ub 256` and `2048` gave identical text for both prompts. Different cache sizes give different wording, because other experts run on the CPU.
 
+## T2-Fast-v2 against T2 on the same PC
+64K, `-ub 1024`, 2100 MiB cache, `-lm auto`, same prompts, one server start per row, order T2, v2, v2, T2. Raw data: `exp48_v2_vs_t2.jsonl`. Both values of each pair are shown (decode after the same warm-up).
+
+| run | prefill tok/s | decode code | decode Thai | VRAM MiB |
+|---|---|---|---|---|
+| T2, first | 178.3 / 175.8 | 41.3 / 45.4 | 38.0 / 40.3 | 5,310 |
+| v2, first | 130.9 / 187.5 | 47.2 / 49.3 | 40.8 / 41.5 | 5,302 |
+| v2, second | 188.2 / 186.5 | 48.2 / 49.4 | 41.4 / 42.1 | 5,312 |
+| T2, second | 173.5 / 171.9 | 42.6 / 45.7 | 36.9 / 39.3 | 5,310 |
+| **median T2 -> v2** | 174.7 -> 187.0 (+7 %) | 44.0 -> 48.7 (+11 %) | 38.6 -> 41.5 (+7 %) | same |
+
+- The 130.9 is the very first request after v2 had been copied to the disk; it did not come back. With it, the mean prefill is a tie (174.9 and 173.3).
+- One code prompt and one Thai prompt only, and the two models write different text, which changes how often MTP guesses right. Read it as "v2 is not slower, probably a little faster".
+
+**Real 120K prompt, v2, new recipe** (124K context, `-ub 1024`, 1400 MiB cache; the text of Exp 42b, 120,003 tokens): prefill **165.2 tok/s (12.1 min)**, needle found, next answer on the filled context 35.4 tok/s, 5,686 MiB added on top of 187 MiB idle. Exp 42b with T2 and the old recipe (`-ub 256`, 1800 MiB): 101.8 tok/s (19.6 min) and 34.6 tok/s. Model and recipe both changed between the two; one run each.
+
 Not tested: 8 GB cards, and 32K context at `-ub 1024`.
 
 `laptop_4gb.jsonl` (RTX 3050 Ti) is not valid: a video render was using the same GPU, and three of the four settings failed for lack of VRAM.

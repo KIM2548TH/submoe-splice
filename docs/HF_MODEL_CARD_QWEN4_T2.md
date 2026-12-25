@@ -29,8 +29,10 @@ A second build in this repo, for the same cards as T2. T2 is unchanged and still
 | 1,885 questions, mean of 5 zero-shot tasks | **76.36** | 74.28 | 75.09 |
 | All 29,793 questions | **76.62** | running | running |
 | 123K prompt on a 16 GB RX 9070 XT, reading / writing tok/s | **3,119 / 117** | 3,045 / 116 | 847 / 56 (does not fit, 30 of 40 layers on GPU) |
+| 6 GB GTX 1660 SUPER, 64K context, reading / writing code / writing Thai tok/s | **187 / 48.7 / 41.5** | 175 / 44.0 / 38.6 | not measured |
 
 - Better than T2 on the 1,885 questions (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077), not a win.
+- The 6 GB numbers are medians of two runs with one code and one Thai prompt, so read them as "not slower, probably a little faster". A real 120K-token prompt on that card takes 12.1 minutes (165 tok/s), and the next answer comes at 35 tok/s. [Raw data](https://github.com/KIM2548TH/submoe-splice/tree/main/results/exp48_gtx1660s_batch)
 - **Not tested yet:** `GSQ-RCO-IQ3_XXS`, which is about the same size; hard reasoning and coding exams; 4 GB and 8 GB cards.
 - It is a splice of ISTA-DASLab's official [GSQ-RCO](https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF) files, with no retraining and no new quantization, so the credit for the quantized weights is theirs.
 
@@ -104,6 +106,7 @@ With 32 GB of RAM, use Unsloth's 11.52 GB `IQ4_NL` table as shard 2 instead (see
 | :--- | :---: | :---: | :---: | :---: |
 | `-cmoe -t 6` (`MTP n_max=1`) | `124K` | `21.09 / 20.57` | `19.47 tok/s` (`pp=92.63 tok/s`) | `3,879 MiB` / PASS |
 | **★ `--moe-cache-mib 1800 --moe-cache-cpu-share 0.90` (`MTP=1`)** | **`124K`** | **`37.70 / 35.77`** (**`+91.7%`** vs t=8!) | **`34.64 tok/s` (`1.78×`!, `pp=101.78 tok/s`)** | **`5,675 MiB`** / **PASS** |
+| **★ T2-Fast-v2, `-ub 1024 --moe-cache-mib 1400 --moe-cache-cpu-share 0.90` (`MTP=1`, `Exp 48`)** | **`124K`** | — | **`35.39 tok/s` (`pp=165.2 tok/s`)** | `5,873 MiB` / PASS |
 | **★ `--moe-cache-mib 2200 --moe-cache-cpu-share 0.90` (`MTP=2`)** | **`32K`** | **`42.39 / 37.09`** | — | `5,291 MiB` |
 
 *(At 128K on 4 GB VRAM, `--moe-cache-cpu-share 0.80–0.98` forms a fast lossless plateau and beats `share=0.0` [PCIe thrashing] and `share=1.0` [frozen cache]. On 32K where `900–1,200 MiB` fits in VRAM, caching unlocks `MTP n_max=2/3` cleanly!)*

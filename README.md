@@ -17,8 +17,10 @@
   | 1,885-question subset | **76.36** | 74.28 | 75.09 |
   | all 29,793 questions | **76.62** | running | running |
 
+  On a GTX 1660 SUPER (6 GB, 64K context, experts in RAM) v2 reads 187 and writes 48.7 (code) / 41.5 (Thai) tok/s; T2 does 175 and 44.0 / 38.6 on the same prompts (medians of two runs each, two prompts). [exp48](results/exp48_gtx1660s_batch/README.md)
+
   v2 is better than T2 (+2.08 points, p = 0.003). Against Q4_K_S it is a statistical tie (+1.27, p = 0.077) with a 27 % smaller file. It has **not** been compared with `GSQ-RCO-IQ3_XXS`, which is about the same size. Data: [exp44](results/exp44_t2_fast), [full exam](results/exp46_speed/full_exam).
-- **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
+- **6 GB cards read prompts 48 % faster.** The old recipe used `-ub 256`. On a GTX 1660 SUPER at 124K context, `-ub 1024` with a slightly smaller expert cache reads 175 instead of 118 tok/s, and writing speed stays about the same (8,192-token prompts, T2). A real 120K-token prompt with v2 takes 12.1 minutes; T2 with the old recipe took 19.6. `submoe-serve` now does this by itself on 6 GB cards. [exp48](results/exp48_gtx1660s_batch/README.md)
 - **Tried, not worth it: Triple-Skip.** It was slower than no skipping in all 24 CPU timings (0.75 to 0.92x) and made Thai perplexity 2.3 % worse at 22 % skip and 5.3 % worse at 35 %. Dual-Skip at 35 % gives an estimated 3 to 6 % faster decoding with the experts on the CPU, for about 1 % worse English and Python perplexity. [exp46](results/exp46_speed/README.md)
 
 > **Executive Summary (`v4.0` + `16 GB 2.10×` E2E + `4 GB CUDA 42.4 / 52.4 tok/s` + Real Filled 120K `30.74 tok/s` + `125B` Cross-Model, Exp 26–40):**
@@ -741,6 +743,7 @@ Verified on **both** a 6 GB-capped `RTX 2080 Ti` (`--mem=32G` cgroup, `Exp 41`, 
 | **Nillapat 6 GB Cap (Xeon DDR4)** | **`cache=2,000, s=0.90, MTP=1`** | **`40.90 / 39.39`** (`+62.1%`) | `225.9` / **`30.22 tok/s`** (**`+28.5%`**) | **`5,522 MiB`** / PASS |
 | `GTX 1660 SUPER` 6 GB (i7-11700) | `-cmoe -t 6, MTP=1` | `21.09 / 20.57` | `92.6` / `19.47 tok/s` | `3,879 MiB` / PASS |
 | **`GTX 1660 SUPER` 6 GB (i7-11700)** | **`cache=1,800, s=0.90, MTP=1` (124K)** | **`37.70 / 35.77`** (**`+91.7%`** vs t=8) | **`101.8`** / **`34.64 tok/s`** (**`1.78×`**!) | **`5,675 MiB`** / PASS |
+| **`GTX 1660 SUPER` 6 GB, T2-Fast-v2 (`Exp 48`)** | **`-ub 1024, cache=1,400, s=0.90, MTP=1` (124K)** | — | **`165.2`** / **`35.39 tok/s`** | `5,873 MiB` / PASS |
 | **`GTX 1660 SUPER` 6 GB (i7-11700)** | **`cache=2,200, s=0.90, MTP=2` (32K)** | **`42.39 / 37.09`** | — | `5,291 MiB` |
 
 - **Intel `i7-11700` `AVX-512` `v4.0` Integer AXPY (`Exp 29b`, `results/qwen4_exp29b_i7_11700_avx512.txt`, `cos = 0.999948`):** Cold DDR4 (`24.8 GB/s` cap) hits **`1.44×–1.64×` vs `Q4_0`** (`v4.0 2-bit GU 13.92 ms` vs `Q4 22.80 ms`), and L2-cached compute-only speeds up **`+12.2%–14.3%` over AVX2** (`5.89–5.94` vs `6.61–6.79 ms`).
