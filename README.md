@@ -12,7 +12,19 @@
 
 **[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to see which parts of each model we changed, which experts wake up for each language, what fits on your PC, and measured speeds. English and Thai.
 
-## What's new (25 December 2026)
+## What's new (27 December 2026)
+
+- **1,255-question Agent, Tool-Calling, Instruction-Following & Coding evaluation (`Exp 72`, `Qwen4-35B-A3B`).** Deterministic generative evaluation (`temperature=0`, `seed=42`, `--reasoning-budget 768`, stock `llama-server b13385`, same `ngram-Q8_0` shard-2) on **BFCL v3** (300), **Google IFEval** (541), **HumanEval / HumanEval+** (164), **GSM8K** (200), and **Thai Agent** (50):
+
+  | Model | Shard-1 | GPUs | BFCL AST (300) | IFEval Strict (541) | HumanEval / + (164) | GSM8K (200) | Thai Agent (50) | **Macro** | **Micro (1,255)** | Agg tok/s |
+  |---|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | **`T2-Fast-v2`** | **15.28 GB** | **1× 16 GB** | 88.67 | **80.41** | 93.29 / 86.59 | **97.00** | **100.00** | **91.87** | 87.49 (1,098) | **284.5** |
+  | `GSQ-RCO-IQ2_S` | 13.39 GB | 1× 16 GB | 89.00 | 79.85 | 95.73 / 90.24 | **97.00** | 96.00 | 91.52 | 87.49 (1,098) | 275.3 |
+  | `GSQ-RCO-Q4_K_S` | 20.92 GB | 2× 16 GB | **89.33** | 79.48 | **97.56 / 91.46** | **97.00** | 96.00 | **91.87** | **87.65** (1,100) | 170.6 |
+
+  Paired exact McNemar tests show **`T2-Fast-v2` ties `Q4_K_S` overall** (`-0.16` points micro, 52 wins / 54 losses, `p = 0.9227`, `99.33 %` native BFCL schema validity, `0` fallbacks) while fitting on one 16 GB GPU (`1.67×` aggregate throughput), and ties `IQ2_S` exactly on Pooled Micro (`1,098 / 1,255`, `p = 1.000`). **Caveat:** `Q4_K_S` still solves 7 more HumanEval base / 8 more HumanEval+ problems (`p = 0.092` ns on base), and multi-turn repo-level SWE-bench is not yet tested. Full breakdown, paired McNemar tables & JSON summaries: [exp72](results/exp72_agent_eval/README.md).
+
+### Previous updates (25 December 2026)
 
 - **SubMoE-T2-Fast-v2.** A new splice of the same official files, 15.28 GB, [on Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF). Mean of five zero-shot tasks:
 

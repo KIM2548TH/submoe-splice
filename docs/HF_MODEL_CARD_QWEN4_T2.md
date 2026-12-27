@@ -21,6 +21,10 @@ pipeline_tag: text-generation
 
 # Qwen4-35B-A3B SubMoE-T2-Fast-v2 (GGUF)
 
+[![Interactive explorer: see what is inside the models and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/)
+
+**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to see which parts of each model we changed, which experts wake up for each language, what fits on your PC, and measured speeds. English and Thai.
+
 **Qwen4-35B-A3B that fits on a 16 GB card with the full 128K context, and reads a 120,000-token prompt in 4 minutes on a 4 GB laptop.**
 Works in stock `llama.cpp`. No custom code is needed.
 
@@ -28,7 +32,7 @@ Works in stock `llama.cpp`. No custom code is needed.
 - **Long prompts on 16 GB:** reads 123,000 tokens in 39 seconds. `Q4_K_S` needs 145.
 - **6 GB of video memory:** an RX 9070 XT limited to 6 GB writes 52 tok/s and reads a 123,000-token prompt in under 4 minutes. An RTX 2080 Ti limited to 6 GB went from 32 to 59 tok/s with better settings, and one command finds them for your PC.
 - **4 GB laptop:** an RTX 3050 Ti with 16 GB of RAM reads a real 120,000-token prompt in 4 minutes and then writes 37 to 38 tok/s. At 64K it writes 40 to 45.
-- **Quality:** 76.6 on a 29,793-question exam, the same as `Q4_K_S` (76.5) when the five tasks count equally, in a file 27 % smaller. `Q4_K_S` still answers 0.8 points more of all the questions correctly.
+- **Quality:** 76.6 on a 29,793-question zero-shot exam (same task mean as `Q4_K_S` 76.5; `Q4_K_S` leads by 0.8 points micro), and **91.87 % macro / 87.49 % micro** on a **1,255-question generative Agent, Tool-Calling, IFEval, Coding & Thai suite** — a statistical tie with `Q4_K_S` (91.87 % / 87.65 %, `p = 0.92`) in a file 27 % smaller.
 
 ## Which file do I need?
 
@@ -175,9 +179,27 @@ All 29,793 questions of five zero-shot tasks, same harness for every file:
 - **Against Q3_K_XXS:** v2 is better (+0.70 points, p = 0.005).
 - **Against Q4_K_S:** the mean is a tie (p = 0.74), but Q4_K_S answers 0.79 points more of the questions correctly (p < 0.0001). If you have 24 GB, Q4_K_S is the safer choice for quality.
 - **Against T2:** a tie. This page first said v2 is better than T2. That came from a 1,885-question subset and the full exam did not confirm it.
-- **Not tested:** `GSQ-RCO-IQ3_XXS`, which is about the same size, and hard reasoning or coding exams.
 
-[Full results and scores](https://github.com/KIM2548TH/submoe-splice/blob/main/results/exp46_speed/README.md)
+### Agent, tool calling, instruction following & coding (1,255 generative questions)
+
+Deterministic (`temperature=0`, `seed=42`, `--reasoning-budget 768`, stock `llama-server b13385`, same `ngram-Q8_0` shard-2) across **BFCL v3** (300), **Google IFEval** (541), **HumanEval / HumanEval+** (164), **GSM8K** (200), and **Thai Agent** (50):
+
+| Metric | **T2-Fast-v2** (`15.28 GB`, 1× 16 GB) | `GSQ-RCO-IQ2_S` (`13.39 GB`, 1× 16 GB) | `GSQ-RCO-Q4_K_S` (`20.92 GB`, 2× 16 GB) |
+|---|---:|---:|---:|
+| **BFCL v3 AST** (300) / Schema % | 88.67 / 99.33 | 89.00 / 100.00 | **89.33** / 100.00 |
+| **Google IFEval** Prompt Strict (541) | **80.41** | 79.85 | 79.48 |
+| **HumanEval** / **HumanEval+** (164) | 93.29 / 86.59 | 95.73 / 90.24 | **97.56 / 91.46** |
+| **GSM8K** (200) | **97.00** | **97.00** | **97.00** |
+| **Thai Agent** (50) | **100.00** | 96.00 | 96.00 |
+| **Macro Avg** (5 tasks equal) | **91.87** | 91.52 | **91.87** |
+| **Pooled Micro** (all 1,255 questions) | 87.49 (1,098) | 87.49 (1,098) | **87.65** (1,100) |
+| Aggregate speed (batched slots) | **284.5 tok/s** | 275.3 tok/s | 170.6 tok/s |
+
+- **Against `Q4_K_S` (paired exact McNemar):** statistical tie overall (`-0.16` points micro, 52 wins / 54 losses, `p = 0.923`), with `99.33 %` valid native BFCL tool-call schema (`0` fallbacks). `Q4_K_S` is still ahead on Python coding (`+4.27` points on HumanEval base, `p = 0.092`; `+4.88` on HumanEval+).
+- **Against `IQ2_S`:** exact tie on Pooled Micro (`1,098 / 1,255`, `p = 1.000`). `T2-Fast-v2` is faster and leads Thai Agent (`100 %` vs `96 %`) and IFEval (`80.41 %` vs `79.85 %`), while `IQ2_S` is 1.89 GB smaller and edges out HumanEval+ (`90.24 %` vs `86.59 %`, `p = 0.388` ns on base).
+- **Not tested:** `GSQ-RCO-IQ3_XXS`, which is about the same size, and multi-turn repo-level coding benchmarks (e.g., SWE-bench).
+
+[Full 29,793Q lm-eval results](https://github.com/KIM2548TH/submoe-splice/blob/main/results/exp46_speed/README.md) · [Full 1,255Q Agent & Coding results + McNemar tables (Exp 72)](https://github.com/KIM2548TH/submoe-splice/blob/main/results/exp72_agent_eval/README.md)
 
 ## How it was made
 
