@@ -66,35 +66,82 @@ class InklingDetectionAndOffload(unittest.TestCase):
         self.assertIn("--jinja", p16_vk["flags"])
         self.assertNotIn("--spec-type", p16_vk["flags"])
 
-        # 64K: CUDA uses 3 outer layers (WDDM -ub 256 / Linux -ub 512); Vulkan Windows uses 4 + -ub 512 (7,875 MiB WDDM!)
+        # 64K: L6-L17 stay on the card and the 12 outer layers get an expert cache
         p64_cu_win = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", os_name="nt")
         p64_cu_lin = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", os_name="posix")
         p64_vk_win = S.select_inkling_profile(8192, ctx=65536, backend="Vulkan", os_name="nt")
         p64_vk_lin = S.select_inkling_profile(8192, ctx=65536, backend="Vulkan", os_name="posix")
-        self.assertEqual(p64_cu_win["offload_count"], 3)
-        self.assertEqual(p64_cu_win["ub_size"], 256)
-        self.assertEqual(p64_cu_lin["ub_size"], 512)
-        self.assertEqual(p64_vk_win["offload_count"], 4)
-        self.assertEqual(p64_vk_win["ub_size"], 512)
-        self.assertEqual(p64_vk_lin["offload_count"], 3)
+        for p in (p64_cu_win, p64_cu_lin):
+            self.assertEqual((p["offload_count"], p["moe_cache_mib"], p["ub_size"]), (12, 1500, 1024))
+        for p in (p64_vk_win, p64_vk_lin):
+            self.assertEqual((p["offload_count"], p["moe_cache_mib"], p["load_mode"], p["ub_size"]), (12, 1900, "none", 512))
 
-        # 124K: CUDA uses 6 outer layers; Vulkan uses 9 outer layers (-ub 512 Linux 8,048 MiB / -ub 256 WDDM 7,729 MiB)
+        # 124K: the same with a smaller cache
         p124_cu = S.select_inkling_profile(8192, ctx=126976, backend="CUDA", os_name="nt")
         p124_cu_lin = S.select_inkling_profile(8192, ctx=126976, backend="CUDA", os_name="posix")
         p124_vk_lin = S.select_inkling_profile(8192, ctx=126976, backend="Vulkan", os_name="posix")
         p124_vk_win = S.select_inkling_profile(8192, ctx=126976, backend="Vulkan", os_name="nt")
-        self.assertEqual(p124_cu["offload_count"], 6)
-        self.assertEqual(p124_cu["ub_size"], 256)
-        self.assertEqual(p124_cu_lin["ub_size"], 512)
-        self.assertEqual(p124_vk_lin["offload_count"], 9)
-        self.assertEqual(p124_vk_lin["ub_size"], 512)
-        self.assertEqual(p124_vk_win["offload_count"], 9)
-        self.assertEqual(p124_vk_win["ub_size"], 256)
+        for p in (p124_cu, p124_cu_lin):
+            self.assertEqual((p["offload_count"], p["moe_cache_mib"], p["ub_size"]), (12, 800, 1024))
+        for p in (p124_vk_win, p124_vk_lin):
+            self.assertEqual((p["offload_count"], p["moe_cache_mib"], p["load_mode"], p["ub_size"]), (12, 800, "none", 512))
 
         # 12+ GB: 100% GPU even at 124K with -ub 1024 (+11.3% prefill sweet spot)
         p124_16g = S.select_inkling_profile(16384, ctx=126976, backend="Vulkan")
         self.assertEqual(p124_16g["offload_count"], 0)
         self.assertEqual(p124_16g["ub_size"], 1024)
+
+    def test_4gb_and_6gb_cuda_use_dynamic_cmoe_cache_while_vulkan_uses_loop_pin_or_cache(self):
+        self.assertEqual(S.default_inkling_ctx(4096), 16384)
+        self.assertEqual(S.default_inkling_ctx(6144), 16384)
+        self.assertEqual(S.default_inkling_ctx(8192), 16384)
+        self.assertEqual(S.default_inkling_ctx(12288), 126976)
+
+        # 4 GB CUDA: dynamic -cmoe cache beats -ot across 16K, 64K, and 124K
+        for ctx, min_cache in ((16384, 1650), (65536, 1000), (126976, 700)):
+            p = S.select_inkling_profile(4096, ctx=ctx, backend="CUDA", os_name="posix")
+            self.assertTrue(p["use_cmoe"], ctx)
+            self.assertGreaterEqual(p["moe_cache_mib"], min_cache, ctx)
+            self.assertAlmostEqual(p["moe_cache_cpu_share"], 0.90)
+            self.assertIn("-cmoe", p["flags"])
+            self.assertIn("--moe-cache-mib", p["flags"])
+            self.assertNotIn("-ot", p["flags"])
+
+        # 6 GB CUDA: dynamic -cmoe cache (3800 / 3400 / 2800 MiB) + -lm none auto-sets share=0.00
+        p6_16 = S.select_inkling_profile(6144, ctx=16384, backend="CUDA", load_mode="none")
+        self.assertTrue(p6_16["use_cmoe"])
+        self.assertEqual(p6_16["moe_cache_mib"], 3800)
+        self.assertEqual(p6_16["moe_cache_cpu_share"], 0.0)
+        self.assertIn("-lm", p6_16["flags"])
+        self.assertEqual(p6_16["flags"][p6_16["flags"].index("-lm") + 1], "none")
+        self.assertEqual(p6_16["flags"][p6_16["flags"].index("--moe-cache-cpu-share") + 1], "0.00")
+
+        # Explicit --offload-layers switches 6 GB CUDA cleanly back to static -ot
+        p6_ot = S.select_inkling_profile(6144, ctx=16384, backend="CUDA", offload_count_override=10)
+        self.assertFalse(p6_ot["use_cmoe"])
+        self.assertEqual(p6_ot["offload_count"], 10)
+        self.assertIn("-ot", p6_ot["flags"])
+        self.assertNotIn("-cmoe", p6_ot["flags"])
+
+        # 6 GB Vulkan: tight Loop-Core Pinning beats -cmoe across 16K, 64K, and 124K
+        p6v_16 = S.select_inkling_profile(6144, ctx=16384, backend="Vulkan", os_name="nt")
+        p6v_64_win = S.select_inkling_profile(6144, ctx=65536, backend="Vulkan", os_name="nt")
+        p6v_64_lin = S.select_inkling_profile(6144, ctx=65536, backend="Vulkan", os_name="posix")
+        p6v_124_win = S.select_inkling_profile(6144, ctx=126976, backend="Vulkan", os_name="nt")
+        p6v_124_lin = S.select_inkling_profile(6144, ctx=126976, backend="Vulkan", os_name="posix")
+        self.assertEqual((p6v_16["use_cmoe"], p6v_16["offload_count"], p6v_16["ub_size"]), (False, 10, 512))
+        self.assertEqual((p6v_64_win["offload_count"], p6v_64_win["ub_size"]), (13, 512))
+        self.assertEqual((p6v_64_lin["offload_count"], p6v_64_lin["ub_size"]), (12, 256))
+        self.assertEqual((p6v_124_win["offload_count"], p6v_124_win["ub_size"]), (16, 256))
+        self.assertEqual((p6v_124_lin["offload_count"], p6v_124_lin["ub_size"]), (15, 256))
+
+        # 4 GB Vulkan: ot16 @ 16K, -cmoe c1200 @ 64K, -cmoe nocache @ 124K
+        p4v_16 = S.select_inkling_profile(4096, ctx=16384, backend="Vulkan", os_name="posix")
+        p4v_64 = S.select_inkling_profile(4096, ctx=65536, backend="Vulkan", os_name="posix")
+        p4v_124 = S.select_inkling_profile(4096, ctx=126976, backend="Vulkan", os_name="posix")
+        self.assertEqual((p4v_16["use_cmoe"], p4v_16["offload_count"], p4v_16["ub_size"]), (False, 16, 256))
+        self.assertEqual((p4v_64["use_cmoe"], p4v_64["moe_cache_mib"], p4v_64["ub_size"]), (True, 1200, 512))
+        self.assertEqual((p4v_124["use_cmoe"], p4v_124["moe_cache_mib"], p4v_124["ub_size"]), (True, 0, 512))
 
     def test_build_command_supports_engram_and_scales(self):
         cmd, prof, _ = S.build_llama_command(
@@ -119,6 +166,99 @@ class InklingDetectionAndOffload(unittest.TestCase):
 
 
 class InklingAutoTune(unittest.TestCase):
+    def test_8gb_cuda_long_context_pins_the_loop_and_caches_the_outer_layers(self):
+        p = S.select_inkling_profile(8192, ctx=65536, backend="CUDA")
+        flags = " ".join(p["flags"])
+        self.assertFalse(p["use_cmoe"])
+        self.assertNotIn("-cmoe", p["flags"])
+        self.assertIn(S.make_inkling_ot_pattern(12), p["flags"])
+        self.assertIn("-lm none --moe-cache-mib 1500 --moe-cache-cpu-share 0.00", flags)
+
+        # the user's own values win
+        own = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", moe_cache_mib=1000)
+        self.assertEqual((own["offload_count"], own["moe_cache_mib"], own["use_cmoe"]), (12, 1000, False))
+        off = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", moe_cache_mib=0)
+        self.assertEqual((off["offload_count"], off["moe_cache_mib"]), (3, 0))
+        self.assertNotIn("-lm", off["flags"])
+        layers = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", offload_count_override=4)
+        self.assertEqual((layers["offload_count"], layers["moe_cache_mib"]), (4, 0))
+        self.assertNotIn("--moe-cache-mib", layers["flags"])
+        both = S.select_inkling_profile(6144, ctx=16384, backend="CUDA", offload_count_override=12, moe_cache_mib=500, load_mode="none")
+        self.assertEqual((both["offload_count"], both["moe_cache_mib"], both["moe_cache_cpu_share"]), (12, 500, 0.0))
+        self.assertNotIn("-cmoe", both["flags"])
+        amd = S.select_inkling_profile(8192, ctx=65536, backend="Vulkan", os_name="nt", moe_cache_mib=0)
+        self.assertEqual((amd["offload_count"], amd["moe_cache_mib"], amd["ub_size"]), (4, 0, 512))
+        lazy = S.select_inkling_profile(8192, ctx=65536, backend="CUDA", load_mode="auto")
+        self.assertAlmostEqual(lazy["moe_cache_cpu_share"], 0.90)
+
+    def test_instant_8gb_profile_keeps_the_old_split_when_ram_is_short(self):
+        for ram, want in ((20000, (12, 1500)), (5000, (3, 0)), (None, (12, 1500))):
+            with patch.object(S, "available_ram_mib", return_value=ram):
+                _, prof, _ = S.build_llama_command(8192, model="SubMoE-Inkling-v1.gguf", ctx=65536, backend="CUDA")
+            self.assertEqual((prof["offload_count"], prof["moe_cache_mib"]), want)
+
+    def test_autotune_8gb_cuda_tries_the_pinned_loop_with_a_cache(self):
+        seen = []
+
+        def fake_probe(*a, **k):
+            seen.append(k)
+            off, cm = k["offload_count"], int(k.get("cache_mib") or 0)
+            tps = (42.0 if k.get("load_mode") == "none" else 38.0) if cm else 36.0 - off * 0.1
+            return {"ok": True, "offload_count": off, "ot_pattern": S.make_inkling_ot_pattern(off), "use_cmoe": False,
+                    "cache_mib": cm, "cpu_share": k.get("cpu_share"), "load_mode": k.get("load_mode"),
+                    "b_size": k["b_size"], "ub_size": k["ub_size"], "free_mib": 200, "code_tps": tps, "prose_tps": tps}
+
+        gpu = {"name": "RTX 4060", "total_mib": 8192, "backend": "CUDA", "source": "nvidia-smi"}
+        for ram, want in ((20000, "none"), (5000, None)):
+            with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), \
+                 patch.object(S, "moe_expert_mib", return_value=6400), patch.object(S, "available_ram_mib", return_value=ram), \
+                 redirect_stdout(io.StringIO()):
+                e = S.autotune_inkling_server("llama-server", 8192, model="SubMoE-Inkling-v1.gguf", ctx=65536, gpu=gpu, cache_path=os.path.join(d, "a.json"))
+            self.assertEqual((e["offload_count"], e["moe_cache_mib"], e["load_mode"], e["use_cmoe"]), (12, 1500, want, False))
+
+        argv = ["submoe-serve", "-m", "SubMoE-Inkling-v1.gguf", "--ctx", "65536", "--auto-tune", "--dry-run"]
+        buf = io.StringIO()
+        tuned = {"model_family": "inkling2loop", "use_cmoe": False, "moe_cache_mib": 1400, "moe_cache_cpu_share": 0.0,
+                 "load_mode": "none", "offload_count": 12, "ub_size": 1024}
+        with patch.object(sys, "argv", argv), patch.object(S, "detect_gpu", return_value=gpu), \
+             patch.object(S, "find_llama_server", return_value=sys.executable), patch.object(S, "load_autotune_cache", return_value={}), \
+             patch.object(S, "autotune_inkling_server", return_value=tuned), redirect_stdout(buf):
+            S.main()
+        self.assertIn("-lm none --moe-cache-mib 1400 --moe-cache-cpu-share 0.00", buf.getvalue())
+        self.assertIn("-ot ", buf.getvalue())
+        self.assertNotIn("-cmoe", buf.getvalue())
+
+    def test_probe_passes_the_cache_with_pinned_layers(self):
+        seen = []
+
+        def fake_popen(cmd, **k):
+            seen.append(cmd)
+            raise OSError("stop here")
+
+        with patch.object(S.subprocess, "Popen", fake_popen), patch.object(S.time, "sleep"):
+            r = S._run_inkling_probe("llama-server", "m.gguf", None, None, 65536, 8, offload_count=12, b_size=2048, ub_size=1024,
+                                     cache_mib=1500, cpu_share=0.0, load_mode="none")
+        line = " ".join(seen[0])
+        self.assertIn("-ot ", line)
+        self.assertIn("-lm none --moe-cache-mib 1500 --moe-cache-cpu-share 0.00", line)
+        self.assertEqual((r["offload_count"], r["cache_mib"], r["load_mode"]), (12, 1500, "none"))
+
+    def test_4gb_cuda_reads_with_a_bigger_batch(self):
+        p = S.select_inkling_profile(4096, ctx=16384, backend="CUDA", os_name="posix")
+        self.assertEqual((p["ub_size"], p["b_size"]), (1024, 1024))
+        self.assertLessEqual(p["moe_cache_mib"], 1800)
+        p = S.select_inkling_profile(4096, ctx=65536, backend="CUDA", os_name="posix")
+        self.assertEqual((p["ub_size"], p["b_size"], p["moe_cache_mib"]), (1024, 1024, 1100))
+
+    def test_ngram_is_off_unless_asked_for(self):
+        base = ["submoe-serve", "-m", "SubMoE-Inkling-v1.gguf", "--dry-run"]
+        gpu = {"name": "RTX 4060", "total_mib": 8192, "backend": "CUDA", "source": "nvidia-smi"}
+        for extra, want in (([], False), (["--ngram"], True)):
+            buf = io.StringIO()
+            with patch.object(sys, "argv", base + extra), patch.object(S, "detect_gpu", return_value=gpu), redirect_stdout(buf):
+                S.main()
+            self.assertEqual("--spec-type ngram-mod" in buf.getvalue(), want)
+
     def test_autotune_pulls_outer_layer_back_when_headroom_allows(self):
         seen = []
 
@@ -174,6 +314,79 @@ class InklingAutoTune(unittest.TestCase):
                 ctx=65536, gpu=gpu, cache_path=os.path.join(d, "a.json"),
             )
         self.assertEqual(e["offload_count"], 5)
+
+    def test_autotune_4gb_cuda_picks_cmoe_cache_and_respects_ram_for_lm_none(self):
+        seen = []
+
+        def fake_probe(*a, **k):
+            seen.append(dict(k))
+            if not k.get("use_cmoe"):
+                return {"ok": True, "use_cmoe": False, "offload_count": k["offload_count"],
+                        "ot_pattern": S.make_inkling_ot_pattern(k["offload_count"]),
+                        "b_size": k["b_size"], "ub_size": k["ub_size"], "free_mib": 900, "code_tps": 19.9, "prose_tps": 19.0}
+            cm = int(k.get("cache_mib") or 0)
+            lm = k.get("load_mode")
+            tps = 15.7 if cm == 0 else (33.5 if lm == "none" else 27.9)
+            return {"ok": True, "use_cmoe": True, "cache_mib": cm, "cpu_share": k.get("cpu_share"), "load_mode": lm,
+                    "offload_count": 0, "ot_pattern": None, "b_size": k["b_size"], "ub_size": k["ub_size"],
+                    "free_mib": 2350 if cm == 0 else 250, "code_tps": tps, "prose_tps": tps}
+
+        gpu = {"name": "RTX 3050 Ti Laptop GPU", "total_mib": 4096, "backend": "CUDA", "source": "nvidia-smi"}
+        # High RAM -> tests -lm none and picks it when faster
+        with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), \
+             patch.object(S, "moe_expert_mib", return_value=6000), patch.object(S, "available_ram_mib", return_value=20000), \
+             redirect_stdout(io.StringIO()):
+            e = S.autotune_inkling_server("llama-server", 4096, model="SubMoE-Inkling-v1.gguf", ctx=16384, gpu=gpu, cache_path=os.path.join(d, "a.json"))
+        self.assertTrue(e["use_cmoe"])
+        self.assertEqual(e["moe_cache_mib"], 2100)
+        self.assertEqual(e["load_mode"], "none")
+        self.assertEqual(e["moe_cache_cpu_share"], 0.0)
+
+        # Low RAM -> skips -lm none and picks mmap s90
+        seen.clear()
+        with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), \
+             patch.object(S, "moe_expert_mib", return_value=6000), patch.object(S, "available_ram_mib", return_value=7000), \
+             redirect_stdout(io.StringIO()):
+            e2 = S.autotune_inkling_server("llama-server", 4096, model="SubMoE-Inkling-v1.gguf", ctx=16384, gpu=gpu, cache_path=os.path.join(d, "b.json"))
+        self.assertFalse(any(p.get("load_mode") == "none" for p in seen))
+        self.assertTrue(e2["use_cmoe"])
+        self.assertIsNone(e2["load_mode"])
+        self.assertAlmostEqual(e2["moe_cache_cpu_share"], 0.90)
+
+    def test_autotune_6gb_vulkan_picks_loop_pin_over_cmoe_and_main_launches_tuned_cmoe(self):
+        def fake_probe(*a, **k):
+            if k.get("use_cmoe"):
+                cm = int(k.get("cache_mib") or 0)
+                tps = 23.0 if cm == 0 else 28.9
+                return {"ok": True, "use_cmoe": True, "cache_mib": cm, "cpu_share": k.get("cpu_share"), "load_mode": None,
+                        "offload_count": 0, "ot_pattern": None, "b_size": k["b_size"], "ub_size": k["ub_size"],
+                        "free_mib": 3450 if cm == 0 else 450, "code_tps": tps, "prose_tps": tps}
+            off = k["offload_count"]
+            tps = 41.7 + (10 - off) * 1.5
+            return {"ok": True, "use_cmoe": False, "offload_count": off, "ot_pattern": S.make_inkling_ot_pattern(off),
+                    "b_size": k["b_size"], "ub_size": k["ub_size"], "free_mib": 400 if off == 10 else 180,
+                    "code_tps": tps, "prose_tps": tps}
+
+        gpu = {"name": "AMD RX 6600M", "total_mib": 6144, "backend": "Vulkan", "source": "llama-server"}
+        with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), redirect_stdout(io.StringIO()):
+            e = S.autotune_inkling_server("llama-server", 6144, model="SubMoE-Inkling-v1.gguf", ctx=16384, gpu=gpu, cache_path=os.path.join(d, "v.json"))
+        self.assertFalse(e["use_cmoe"])
+        self.assertEqual(e["offload_count"], 9)  # Pulled 1 layer back from 10 since headroom >= 350 MiB!
+
+        # Verify main() applies a tuned -cmoe Inkling entry cleanly
+        buf = io.StringIO()
+        tuned = {"model_family": "inkling2loop", "use_cmoe": True, "moe_cache_mib": 2050, "moe_cache_cpu_share": 0.90,
+                 "load_mode": None, "offload_count": 0, "ub_size": 512}
+        argv = ["submoe-serve", "-m", "SubMoE-Inkling-v1.gguf", "--ctx", "16384", "--auto-tune", "--dry-run"]
+        gpu_nv = {"name": "RTX 3050 Ti Laptop GPU", "total_mib": 4096, "backend": "CUDA", "source": "nvidia-smi"}
+        with patch.object(sys, "argv", argv), patch.object(S, "detect_gpu", return_value=gpu_nv), \
+             patch.object(S, "find_llama_server", return_value=sys.executable), \
+             patch.object(S, "load_autotune_cache", return_value={}), \
+             patch.object(S, "autotune_inkling_server", return_value=tuned), redirect_stdout(buf):
+            S.main()
+        out = buf.getvalue()
+        self.assertIn("-cmoe --moe-cache-mib 2050 --moe-cache-cpu-share 0.90", out)
+        self.assertNotIn("-ot ", out)
 
     def test_cli_dry_run_inkling_default_ctx_and_engram(self):
         buf = io.StringIO()

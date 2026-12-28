@@ -16,7 +16,7 @@ Runs Thinking Machines Lab's 26.4B Looped-MoE (`Inkling-2-Mini`: 24 physical lay
 - **Fits an 8 GB card:** 7,724 MiB in use at a 4K context, all layers on the card.
 - **Scores 91.87** on the mean of five exams (1,255 questions), the same as the 20.92 GB Qwen4-35B-A3B Q4_K_S.
 - **Against its base model:** tool calling (BFCL) +7.33 points, p = 0.0007. Following strict instructions (IFEval) -3.70 points, p = 0.022.
-- **Speed:** 90 tok/s at 4K on an RX 9070 XT. With memory use held under 8 GB: 84 tok/s at 16K, 53 at 64K and 34 at 124K on that card; 62, 37 and 28 on an RTX 2080 Ti.
+- **Speed:** 90 tok/s at 4K on an RX 9070 XT. With memory use held under 8 GB: 84 tok/s at 16K, 62 at 64K and 47 at 124K on that card; 62, 42 and 32 on an RTX 2080 Ti. On a real 4 GB laptop (RTX 3050 Ti): 30 at 16K and 22 at 64K.
 - **Not measured on a real 8 GB card yet.** Both test cards are bigger (16 and 11 GB). By memory speed we expect 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an RTX 3070 or 5060 at short context.
 - **Optional memory file (experimental):** 2.17 GB in RAM and 13 MiB on the card. It predicts Thai and English text a little better (perplexity 2.0 to 2.5 % lower) but the exam mean drops to 89.99, so it is off by default.
 
@@ -72,9 +72,25 @@ All numbers below are **real filled-context end-to-end runs** (`14,960` / `29,90
 | **Strict `≤ 8 GB` CUDA** (`2018 2080 Ti`) | `64K` (`60K` tok) | `3` outer (`L0–L2`) | `512` / `256` | **`577`** / `430 t/s` | **`37.3`** / `36.7 t/s` | `0.72 s` | `7,982` / **`7,836 MiB`** | **8 GB ✅** |
 | **Strict `≤ 8 GB` CUDA** (`2018 2080 Ti`) | `124K` (`118.5K` tok) | `6` outer (`L0–L5`) | `512` / `256` | **`384`** / `292 t/s` | **`28.5`** / `27.6 t/s` | `1.04 s` | `8,132` / **`7,902 MiB`** | **8 GB ✅** |
 
+### Faster settings for 8 GB at 64K and 124K (29 December 2026)
+
+The chart and the rows above keep the looped layers on the card and move a few outer layers to RAM. It is faster to move **all 12 outer layers** and give the freed space to a cache for their busiest experts (`--moe-cache-mib`), with the experts loaded into RAM (`-lm none`). Each row is one run: a prompt that fills the context, then six questions about it.
+
+| Card, held under 8 GB | Context | Before: read / write | New: read / write | Writing | Card memory, before / new |
+|---|---|---:|---:|---:|---:|
+| RTX 2080 Ti, CUDA | 64K | 569 / 36.8 | **601 / 42.4** | +15 % | 8,054 / 7,636 MiB |
+| RTX 2080 Ti, CUDA | 124K | 384 / 27.4 | **447 / 32.3** | +18 % | 8,198 / 7,838 MiB |
+| RX 9070 XT, Vulkan | 64K | 1,100 / 54.5 | **1,133 / 62.4** | +14 % | 7,874 / 7,813 MiB |
+| RX 9070 XT, Vulkan | 124K | 618 / 33.5 | **1,008 / 46.7** | +39 % | 7,978 / 7,883 MiB |
+
+- It needs about 7.5 GB of free RAM. With less, `submoe-serve` keeps the old split.
+- **Real 4 GB laptop** (RTX 3050 Ti, Ryzen 5 6600H, 16 GB of RAM): 349 read / 29.5 write at 16K, 258 / 21.7 at 64K, with the expert cache and `-ub 1024`.
+- **`--ngram`** (llama.cpp's `--spec-type ngram-mod`) guesses ahead from text already in the chat. Copying a Python file with small changes went from 63 to 160 tok/s on the RTX 2080 Ti at 16K; new text gets no faster, and some short answers were up to 30 % slower on 4 GB. Off by default.
+- All runs: [`results/loop_on_card_cache_speed.json`](results/loop_on_card_cache_speed.json).
+
 > **What Speed Should You Expect on Your Own GPU?**
 > - At **`4K–16K`** (100% GPU, `0` offload), speed scales with **GPU VRAM bandwidth**: RTX 4060 (`272 GB/s`) ≈ `45–55 tok/s`; RTX 3070 / 4060 Ti / 5060 (`384–448 GB/s`) ≈ `65–75 tok/s`; RTX 3070 Ti / 4070 Ti / 5070 / RX 9070 XT (`600+ GB/s`) ≈ `85–100+ tok/s`; RTX 4080/4090/5090 ≈ `115–160+ tok/s`.
-> - At **`64K–124K` on `8 GB` cards**, outer layers stream from System RAM—so **modern DDR5 desktops (Ryzen 7000/9000, Intel 13th–15th Gen) + NVIDIA CUDA** will beat our 2018 `Xeon Silver 4210` DDR4 testbed (`28–37 tok/s`) significantly!
+> - At **`64K–124K` on `8 GB` cards**, outer layers stream from System RAM—so **modern DDR5 desktops (Ryzen 7000/9000, Intel 13th–15th Gen) + NVIDIA CUDA** will beat our 2018 `Xeon Silver 4210` DDR4 testbed (`32–42 tok/s`) significantly!
 > - **CUDA vs. Vulkan:** On NVIDIA GPUs, **always use a CUDA build of `llama.cpp`** — CUDA uses only `+62 MiB` transient scratch at `124K` (fitting `6` outer layers in `7,902 MiB` WDDM), whereas AMD RADV Vulkan needs `+790–953 MiB` scratch (`9` outer layers).
 
 ---
@@ -102,7 +118,7 @@ submoe-serve \
   --engram-file SubMoE-Inkling-v1-memory.engram \
   --ctx 16384 --reasoning-budget 768
 ```
-*(First `--auto-tune` takes ~33 s and caches the winning placement in `~/.cache/submoe/autotune.json`; subsequent launches start in `0.25 s`!)*
+*(First `--auto-tune` takes one to three minutes and caches the winning placement in `~/.cache/submoe/autotune.json`; subsequent launches start in `0.25 s`!)*
 
 > **Testing on your own 8 GB card?** Keep `--auto-tune`: the default `16K` profile peaks at about `7,995 MiB` on Linux, so a browser or a second monitor on the same card can push it over. `--auto-tune` measures the free memory and moves outer layers to RAM until it fits. With `--hf`, the first start downloads 7.98 GB before tuning begins.
 
@@ -122,30 +138,30 @@ llama-server \
 ```
 *(On Linux `8 GB`, raise `-ub 512` for `+22–24%` faster prefill at `7,989–8,040 MiB`!)*
 
-#### B. `8 GB` GPU at **`64K` & `124K`** (Loop-Aware Outer-Only Offload — 100% Loop Core `L6–L17` on GPU!)
+#### B. `8 GB` GPU at **`64K` & `124K`** (looped layers `L6–L17` on the card, expert cache for the rest)
 ```bash
-# NVIDIA 8 GB (CUDA) — 64K Context (L0–L2 offloaded; use -ub 512 on Linux / -ub 256 on Windows WDDM)
+# NVIDIA 8 GB (CUDA), 64K: 7,636 MiB
 llama-server -m SubMoE-Inkling-v1.gguf \
-  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 256 \
-  -ot "blk\.(0|1|2)\.ffn_.*_exps=CPU" -np 1 -t 8 \
+  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 1024 \
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1500 --moe-cache-cpu-share 0 -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
-# NVIDIA 8 GB (CUDA) — 124K Context (L0–L5 offloaded: 7,902 MiB WDDM w/ -ub 256, 8,132 MiB Linux w/ -ub 512)
+# NVIDIA 8 GB (CUDA), 124K: 7,838 MiB
 llama-server -m SubMoE-Inkling-v1.gguf \
-  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 256 \
-  -ot "blk\.(0|1|2|3|4|5)\.ffn_.*_exps=CPU" -np 1 -t 8 \
+  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 1024 \
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 800 --moe-cache-cpu-share 0 -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
-# AMD 8 GB (Vulkan) — 64K WDDM Sweet Spot (L0–L3 + -ub 512: 1,090 pp / 53.5 tg @ 7,875 MiB!)
+# AMD 8 GB (Vulkan), 64K: 7,813 MiB
 llama-server -m SubMoE-Inkling-v1.gguf \
   -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 \
-  -ot "blk\.(0|1|2|3)\.ffn_.*_exps=CPU" -np 1 -t 8 \
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1900 --moe-cache-cpu-share 0 -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
-# AMD 8 GB (Vulkan) — 124K Context (outer 9 layers: -ub 512 Linux 8,048 MiB / -ub 256 WDDM 7,729 MiB)
+# AMD 8 GB (Vulkan), 124K: 7,883 MiB
 llama-server -m SubMoE-Inkling-v1.gguf \
   -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 512 \
-  -ot "blk\.(0|1|2|3|4|5|18|19|20)\.ffn_.*_exps=CPU" -np 1 -t 10 \
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 800 --moe-cache-cpu-share 0 -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 ```
 
@@ -193,7 +209,7 @@ llama-bench -m SubMoE-Inkling-v1.gguf -ngl 99 -fa 1 -ctk q4_0 -ctv q4_0 -p 512,4
 - [`paper/submoe_loop_engram.pdf`](paper/submoe_loop_engram.pdf), [`paper/submoe_loop_engram.tex`](paper/submoe_loop_engram.tex), [`paper/ARXIV_SUBMISSION_METADATA.md`](paper/ARXIV_SUBMISSION_METADATA.md) & [`paper/technical_report.md`](paper/technical_report.md) — Compiled arXiv-ready PDF paper, LaTeX source & submission tarball, metadata, full Technical Report, and 5 publication figures
 - [`llama_cpp_engram/`](llama_cpp_engram/) — Clean 67-line `llama.cpp` `b13385` patch (CUDA & Vulkan, with `LLM_ARCH_INKLING2_LOOP` draft-model guard) + `llama-engram.{h,cpp}`
 - [`scripts/`](scripts/) — Zero-requantize `< 8 GB` `SubMoE-Loop` splicer, native-C LoRA-into-GGUF splicer, Engram sidecar exporter & gate patcher, `W_deq` CPU dequantizer verifier, On-Policy `Box B v3` pipeline, and Stages 1–4 H200 training scripts
-- [`results/`](results/) — Complete audited JSON results (`grand_finale_1255_summary.json`, Stage 3 & Stage 4 `W_deq` modal + `1,255`-item McNemar summaries, `e2e_speed_64k_124k_8gb.json`, `ub_serve_{vk,cu}.json`, `usability_smoke_test.json`, `submoe_serve_vk_fixed.json`)
+- [`results/`](results/) — Complete audited JSON results (`grand_finale_1255_summary.json`, Stage 3 & Stage 4 `W_deq` modal + `1,255`-item McNemar summaries, `e2e_speed_64k_124k_8gb.json`, `ub_serve_{vk,cu}.json`, `usability_smoke_test.json`, `submoe_serve_vk_fixed.json`, `loop_on_card_cache_speed.json`)
 - [`docs/HF_MODEL_CARD.md`](docs/HF_MODEL_CARD.md) — HuggingFace Model Card
 
 ---

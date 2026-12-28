@@ -48,15 +48,24 @@ llama-server -hf kim2548TH/SubMoE-Inkling-GGUF \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 256 -np 1 \
   --jinja --reasoning-format deepseek --reasoning-budget 768
 
-# NVIDIA 8 GB, 64K: three layers go to RAM. For 124K use -c 126976 and (0|1|2|3|4|5)
+# NVIDIA 8 GB, 64K: the looped layers stay on the card, the 12 others go to RAM with a cache for their busy experts.
+# For 124K use -c 126976 and --moe-cache-mib 800
 llama-server -m SubMoE-Inkling-v1.gguf \
-  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 256 -np 1 -t 8 \
-  -ot "blk\.(0|1|2)\.ffn_.*_exps=CPU" --jinja --reasoning-format deepseek --reasoning-budget 768
+  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 1024 -np 1 -t 8 \
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1500 --moe-cache-cpu-share 0 \
+  --jinja --reasoning-format deepseek --reasoning-budget 768
 
-# AMD 8 GB, 64K: four layers go to RAM
+# AMD 8 GB, 64K: the same idea. For 124K use -c 126976 and --moe-cache-mib 800
 llama-server -m SubMoE-Inkling-v1.gguf \
   -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 -np 1 -t 8 \
-  -ot "blk\.(0|1|2|3)\.ffn_.*_exps=CPU" --jinja --reasoning-format deepseek --reasoning-budget 768
+  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1900 --moe-cache-cpu-share 0 \
+  --jinja --reasoning-format deepseek --reasoning-budget 768
+
+# NVIDIA 4 GB, 16K. For 64K use -c 65536 and --moe-cache-mib 1100
+llama-server -m SubMoE-Inkling-v1.gguf \
+  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 1024 -ub 1024 -np 1 -t 6 \
+  -cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 \
+  --jinja --reasoning-format deepseek --reasoning-budget 768
 
 # 12 to 16 GB card, 124K, everything on the card
 llama-server -m SubMoE-Inkling-v1.gguf \
@@ -86,11 +95,17 @@ On a PC with an AMD or Intel processor that has its own graphics, always add `-d
 
 Real prompts that fill the context, with memory use held under 8 GB. **Both test cards are bigger than 8 GB; we have not measured a real 8 GB card yet.** If you have one, please post your numbers in the Community tab.
 
-| Context | RX 9070 XT, Vulkan: read / write | RTX 2080 Ti, CUDA: read / write | Layers in RAM |
+| Context | RX 9070 XT, Vulkan: read / write | RTX 2080 Ti, CUDA: read / write | Where the layers are |
 |---|---:|---:|---|
-| 16K | 1,168 / 84 tok/s | 804 / 62 tok/s | none |
-| 64K | 1,090 / 53 tok/s | 577 / 37 tok/s | 4 / 3 |
-| 124K | 621 / 34 tok/s | 384 / 28 tok/s | 9 / 6 |
+| 16K | 1,168 / 84 tok/s | 804 / 62 tok/s | all on the card |
+| 64K | 1,133 / 62 tok/s | 601 / 42 tok/s | 12 layers in RAM, expert cache on the card |
+| 124K | 1,008 / 47 tok/s | 447 / 32 tok/s | 12 layers in RAM, smaller cache |
+
+**Faster settings since 29 December 2026.** At 64K and 124K the model now writes 14 to 39 % faster and reads 3 to 63 % faster than with our first settings, on the same file and the same cards. `submoe-serve` uses them by itself; update it with `pip install -U git+https://github.com/KIM2548TH/submoe-splice`. They need about 7.5 GB of free RAM. With less, the script keeps the old split. [All runs](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/results/loop_on_card_cache_speed.json)
+
+**A real 4 GB laptop** (RTX 3050 Ti, 16 GB of RAM) reads 349 and writes 30 tok/s at 16K after an 8,000-token prompt, and 258 / 22 at 64K after a 60,000-token prompt.
+
+**Editing code?** Add `--ngram` to `submoe-serve` (or `--spec-type ngram-mod` to `llama-server`). The model then guesses ahead from text already in the chat. Copying a Python file with small changes went from 63 to 160 tok/s on the RTX 2080 Ti at 16K. New text gets no faster, and short Thai or edit answers were up to 30 % slower on small cards, so it is off by default.
 
 By memory speed we expect about 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an RTX 3070 or 5060 at short context. At 64K and above, RAM speed matters too.
 

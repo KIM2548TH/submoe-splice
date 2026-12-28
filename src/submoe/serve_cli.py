@@ -110,6 +110,9 @@ def is_inkling_loop_model(model: Optional[str] = None, hf_repo: Optional[str] = 
     return ("inkling" in ref) or ("submoe-loop" in ref)
 
 
+INKLING_OUTER_EXPERT_MIB = 3200  # experts of the 12 layers outside the loop, half of the file's expert data
+
+
 def make_inkling_ot_pattern(offload_count: int) -> Optional[str]:
     """Builds a loop-aware `-ot` regex offloading `offload_count` outer layers first, preserving L6-L17 Loop Core."""
     k = max(0, min(len(INKLING_OFFLOAD_ORDER), int(offload_count)))
@@ -123,12 +126,26 @@ def make_inkling_ot_pattern(offload_count: int) -> Optional[str]:
 
 
 def default_inkling_ctx(vram_mib: float) -> int:
-    """Default context length for Inkling-2-Mini when `--ctx` is omitted: 16K on <=8 GB (100% GPU), 124K on >=11 GB."""
+    """Default context length for Inkling-2-Mini when `--ctx` is omitted: 16K on <=8 GB, 124K on >=12 GB."""
     if vram_mib >= 11264:
         return 126976
-    if vram_mib >= 5632:
-        return 16384
-    return 8192
+    return 16384
+
+
+def inkling_placement_flags(
+    use_cmoe: bool, ot_pattern: Optional[str], cache_mib: int, cpu_share: Optional[float], load_mode: Optional[str],
+) -> List[str]:
+    """llama-server flags for where the experts live: all in RAM (-cmoe) or some layers (-ot), with an optional cache on the card."""
+    if not use_cmoe and not ot_pattern:
+        return []
+    out = ["-cmoe"] if use_cmoe else ["-ot", str(ot_pattern)]
+    if load_mode:
+        out.extend(["-lm", str(load_mode)])
+    if cache_mib > 0:
+        out.extend(["--moe-cache-mib", str(cache_mib)])
+        if cpu_share is not None:
+            out.extend(["--moe-cache-cpu-share", f"{cpu_share:.2f}"])
+    return out
 
 
 def llama_supports_engram(bin_path: str) -> bool:
@@ -152,15 +169,32 @@ def select_inkling_profile(
     os_name: Optional[str] = None,
     offload_count_override: Optional[int] = None,
     ub_override: Optional[int] = None,
+    moe_cache_mib: Optional[int] = None,
+    moe_cache_cpu_share: Optional[float] = None,
+    load_mode: Optional[str] = None,
+    use_cmoe_override: Optional[bool] = None,
 ) -> Dict[str, object]:
-    """Selects empirically optimal Loop-Aware llama.cpp flags for Inkling-2-Mini (< 8 GB SubMoE-Loop).
+    """Selects empirically optimal llama.cpp flags for SubMoE-Inkling v1 (4 GB–16 GB).
 
-    Calibrated on 1x RX 9070 XT (Vulkan) and 1x RTX 2080 Ti (CUDA) with strict <= 8,192 MiB Linux /
-    <= 7,950 MiB Windows WDDM peak-VRAM verification across filled 4K, 16K, 32K, 64K, and 124K contexts.
+    Calibrated across:
+      - Real physical RTX 3050 Ti 4 GB Laptop (CUDA + Ryzen 5 6600H DDR5, 14 GiB RAM):
+        dynamic `-cmoe --moe-cache-mib` + `--moe-cache-cpu-share 0.90` beats static `-ot` by +40%–56% across 4K–124K.
+      - VRAM-limited 4 GB / 6 GB / 8 GB testbeds on 1x RTX 2080 Ti (CUDA) and 1x RX 9070 XT (Vulkan):
+        CUDA < 8 GB uses dynamic `-cmoe --moe-cache-mib` (`--auto-tune` also tests `-lm none --moe-cache-cpu-share 0` on
+        CUDA machines with enough RAM), whereas Vulkan 6 GB & 4 GB 16K use tight Loop-Core Pinning (`-ot`).
+      - 8 GB at 64K and 124K, both backends (results/loop_on_card_cache_speed.json): the looped layers stay on the card and the 12 outer layers get an
+        expert cache with `-lm none`. 12-16 GB, and 8 GB at 16K, keep everything on the card.
     """
     is_cuda = (backend or "").strip().upper() == "CUDA"
     is_windows = (os_name or os.name) == "nt"
     kv_type = "q4_0"
+    use_cmoe = False
+    eff_cache_mib = 0
+    eff_cpu_share: Optional[float] = None
+    eff_load_mode: Optional[str] = None
+    offload_count = 0
+    # Looped layers on the card plus an expert cache for the outer ones, unless the user picks the layers or turns the cache off
+    hybrid = offload_count_override is None and use_cmoe_override is not True and moe_cache_mib != 0
 
     if vram_mib >= 11264:
         tier_label = "12+ GB VRAM Tier (Inkling SubMoE-Loop)"
@@ -176,8 +210,13 @@ def select_inkling_profile(
             offload_count = 1 if (is_cuda or not is_windows) else 2
         elif ctx <= 65536:
             if is_cuda:
-                offload_count = 3  # L0-L2: WDDM 7,836 MiB (-ub 256) / Linux 7,982 MiB (-ub 512, +34% pp!)
-                ub_size = 256 if is_windows else 512
+                offload_count, ub_size = 3, 256 if is_windows else 512
+                if hybrid:
+                    # L6-L17 on the card, cache for the outer 12: 7,636 MiB, 601 read / 42 write (L0-L2 in RAM: 569 / 37)
+                    offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 1500, "none", 1024
+            elif hybrid:
+                # RX 9070 XT: 7,813 MiB, 1,133 read / 62 write (L0-L3 in RAM: 1,100 / 55)
+                offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 1900, "none", 512
             elif is_windows:
                 offload_count = 4  # L0-L3 + -ub 512: 7,875 MiB WDDM-safe!, pp 1,090 (+47.3% vs 256), tg 53.5!
                 ub_size = 512
@@ -186,34 +225,118 @@ def select_inkling_profile(
                 ub_size = 256
         else:
             if is_cuda:
-                offload_count = 6  # L0-L5: WDDM 7,902 MiB (-ub 256) / Linux 8,132 MiB (-ub 512, +31.6% pp!)
-                ub_size = 256 if is_windows else 512
+                offload_count, ub_size = 6, 256 if is_windows else 512
+                if hybrid:
+                    offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 800, "none", 1024
+            elif hybrid:
+                # RX 9070 XT: 7,883 MiB, 1,008 read / 47 write (9 layers in RAM: 618 / 34)
+                offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 800, "none", 512
             else:
                 offload_count = 9  # outer 9: WDDM 7,729 MiB (-ub 256) / Linux 8,048 MiB (-ub 512, +53.2% pp!)
                 ub_size = 256 if is_windows else 512
     elif vram_mib >= 5632:
-        tier_label = "6 GB VRAM Tier (Inkling Loop-Core Pin)"
-        offload_count = 15  # Keeps 9 hot Loop Core layers L6-L14 on GPU (~4.7 GB VRAM)
-        b_size, ub_size = 1024, 256
+        if is_cuda:
+            tier_label = "6 GB VRAM Tier (Inkling CUDA Dynamic MoE Cache)"
+            use_cmoe = True
+            b_size, ub_size = 2048, 512
+            if ctx <= 16384:
+                eff_cache_mib = 3800  # 5,580 MiB peak WDDM-safe (+35.6% vs ot10 with -lm none)
+            elif ctx <= 65536:
+                eff_cache_mib = 3400  # 5,766 MiB peak WDDM-safe (30.6 mmap / 39.3 -lm none vs 26.7 ot12)
+            else:
+                eff_cache_mib = 2800  # 5,878 MiB peak WDDM-safe (30.1 -lm none vs 19.5 ot15)
+            eff_cpu_share = 0.90
+        else:
+            tier_label = "6 GB VRAM Tier (Inkling Vulkan Loop-Core Pin)"
+            b_size = 2048
+            if ctx <= 16384:
+                offload_count, ub_size = 10, 512  # 100% Loop Core + 2 outer: 5,703 MiB WDDM, pp 642 / tg 41.7
+            elif ctx <= 65536:
+                offload_count, ub_size = (13, 512) if is_windows else (12, 256)  # 5,674 WDDM / 5,982 Linux
+            else:
+                offload_count, ub_size = (16, 256) if is_windows else (15, 256)  # 5,863 WDDM / 6,104 Linux
     else:
-        tier_label = "4 GB VRAM Tier (Inkling Loop-Core Pin)"
-        offload_count = 19  # Keeps 5 hot Loop Core layers L6-L10 on GPU (~3.3 GB VRAM)
-        b_size, ub_size = 1024, 256
+        if is_cuda:
+            tier_label = "4 GB VRAM Tier (Inkling CUDA Dynamic MoE Cache)"
+            use_cmoe = True
+            b_size, ub_size = 1024, 512
+            if ctx <= 16384:
+                ub_size = 1024  # Real 3050 Ti: reads 26 % faster than 512, writes the same, 3,706 MiB. c2100 with -lm none ran out of memory
+                eff_cache_mib = 1650 if is_windows else 1750
+            elif ctx <= 65536:
+                ub_size = 1024  # Real 3050 Ti, 60K prompt: 258 read / 21.7 write at 3,774 MiB (c1500 with 512: 216 / 22.7)
+                eff_cache_mib = 1000 if is_windows else 1100
+            else:
+                eff_cache_mib = 700 if is_windows else 800    # Real 3050 Ti: c650=3,556 MiB, c900=3,890 MiB (tight!)
+            eff_cpu_share = 0.90
+        else:
+            b_size = 1024
+            if ctx <= 16384:
+                tier_label = "4 GB VRAM Tier (Inkling Vulkan Loop-Core Pin)"
+                offload_count, ub_size = 16, 256  # 3,877 MiB WDDM, tg 31.93 (beats -cmoe c2000 s90 28.71)
+            elif ctx <= 65536:
+                tier_label = "4 GB VRAM Tier (Inkling Vulkan Dynamic MoE Cache)"
+                use_cmoe = True
+                eff_cache_mib, eff_cpu_share, ub_size = 1200, 0.90, 512  # 3,762 MiB WDDM, pp 351 / tg 24.0
+            else:
+                tier_label = "4 GB VRAM Tier (Inkling Vulkan CPU-MoE)"
+                use_cmoe = True
+                eff_cache_mib, eff_cpu_share, ub_size = 0, None, 512  # 3,635 MiB WDDM, pp 308 / tg 20.4
 
-    if offload_count_override is not None:
+    # Explicit overrides (user CLI flags or empirical --auto-tune winner)
+    if offload_count_override is not None and use_cmoe_override is not True:
+        use_cmoe = False
         offload_count = max(0, min(len(INKLING_OFFLOAD_ORDER), int(offload_count_override)))
+        eff_cache_mib = 0
+        eff_cpu_share = None
+        eff_load_mode = None
+    if use_cmoe_override is not None:
+        use_cmoe = bool(use_cmoe_override)
+    if moe_cache_mib is not None:
+        if int(moe_cache_mib) > 0:
+            pinned = offload_count > 0 and use_cmoe_override is not True and (offload_count_override is not None or eff_cache_mib > 0)
+            use_cmoe = not pinned
+            eff_cache_mib = int(moe_cache_mib)
+        elif use_cmoe:
+            eff_cache_mib = 0
+            eff_cpu_share = None
+    if load_mode is not None and (use_cmoe or eff_cache_mib > 0):
+        eff_load_mode = load_mode
     if ub_override is not None:
         ub_size = max(128, int(ub_override))
         b_size = max(b_size, ub_size)
 
-    ot_pattern = make_inkling_ot_pattern(offload_count)
-    loop_pinned = offload_count <= 12
-    if offload_count == 0:
-        place_desc = "100% Full GPU (-ngl 99)"
-    elif loop_pinned:
-        place_desc = f"100% Loop Core L6-L17 on GPU, {offload_count} outer layer(s) in RAM"
+    if use_cmoe:
+        offload_count = 0
+    elif offload_count == 0:
+        eff_cache_mib = 0
+    if eff_cache_mib > 0:
+        if moe_cache_cpu_share is not None:
+            eff_cpu_share = float(moe_cache_cpu_share)
+        elif eff_load_mode == "none":
+            eff_cpu_share = 0.0
+        elif eff_cpu_share is None:
+            eff_cpu_share = 0.90
     else:
-        place_desc = f"Loop-Core Pin ({24 - offload_count} hot core layers on GPU, {offload_count} layers in RAM)"
+        eff_cpu_share = None
+        if not use_cmoe:
+            eff_load_mode = None
+    lm_s = f", -lm {eff_load_mode}" if eff_load_mode else ""
+    cache_desc = f"{eff_cache_mib} MiB Cache @ share={eff_cpu_share:.2f}{lm_s}" if eff_cache_mib > 0 else ""
+
+    if use_cmoe:
+        ot_pattern = None
+        place_desc = f"CPU-MoE + {cache_desc}" if cache_desc else "Full CPU-MoE (-cmoe)"
+    else:
+        ot_pattern = make_inkling_ot_pattern(offload_count)
+        if offload_count == 0:
+            place_desc = "100% Full GPU (-ngl 99)"
+        elif offload_count <= 12:
+            place_desc = f"100% Loop Core L6-L17 on GPU, {offload_count} outer layer(s) in RAM"
+        else:
+            place_desc = f"Loop-Core Pin ({24 - offload_count} hot core layers on GPU, {offload_count} layers in RAM)"
+        if cache_desc:
+            place_desc += f" + {cache_desc}"
 
     eng_desc = f" + RAM Engram ({os.path.basename(engram_file)})" if engram_file else ""
     tier = f"{tier_label}: {place_desc} + {ctx // 1024}K {kv_type.upper()} KV -ub {ub_size}{eng_desc}"
@@ -232,8 +355,7 @@ def select_inkling_profile(
     ]
     if reasoning_budget is not None:
         flags.extend(["--reasoning-budget", str(int(reasoning_budget))])
-    if ot_pattern:
-        flags.extend(["-ot", ot_pattern])
+    flags.extend(inkling_placement_flags(use_cmoe, ot_pattern, eff_cache_mib, eff_cpu_share, eff_load_mode))
     if engram_file:
         flags.extend(["--engram-file", str(engram_file)])
         if engram_layer_scales:
@@ -243,11 +365,12 @@ def select_inkling_profile(
         "model_family": "inkling2loop",
         "tier": tier,
         "kv_type": kv_type,
-        "moe_cache_mib": 0,
-        "moe_cache_cpu_share": None,
+        "use_cmoe": use_cmoe,
+        "moe_cache_mib": eff_cache_mib,
+        "moe_cache_cpu_share": eff_cpu_share,
         "ncmoe": None,
         "mtp_n_max": 0,
-        "load_mode": None,
+        "load_mode": eff_load_mode,
         "offload_count": offload_count,
         "ot_pattern": ot_pattern,
         "b_size": b_size,
@@ -906,6 +1029,12 @@ def _run_inkling_probe(
     eval_tokens: int = 160,
     measure_free_vram: bool = True,
     gpu: Optional[Dict[str, object]] = None,
+    use_cmoe: bool = False,
+    cache_mib: int = 0,
+    cpu_share: Optional[float] = None,
+    load_mode: Optional[str] = None,
+    warmup_code_tokens: int = 0,
+    warmup_prose_tokens: int = 0,
 ) -> Dict[str, object]:
     port = _pick_free_port()
     url = f"http://127.0.0.1:{port}"
@@ -916,7 +1045,7 @@ def _run_inkling_probe(
         cmd.extend(["-m", str(model)])
     if dev:
         cmd.extend(["-dev", dev])
-    ot_pattern = make_inkling_ot_pattern(offload_count)
+    ot_pattern = None if use_cmoe else make_inkling_ot_pattern(offload_count)
     cmd.extend([
         "-ngl", "99",
         "-fit", "off",
@@ -935,8 +1064,7 @@ def _run_inkling_probe(
     ])
     if reasoning_budget is not None:
         cmd.extend(["--reasoning-budget", str(int(reasoning_budget))])
-    if ot_pattern:
-        cmd.extend(["-ot", ot_pattern])
+    cmd.extend(inkling_placement_flags(use_cmoe, ot_pattern, cache_mib, cpu_share, load_mode))
     if engram_file:
         cmd.extend(["--engram-file", str(engram_file)])
         if engram_layer_scales:
@@ -970,11 +1098,22 @@ def _run_inkling_probe(
                 free_mib = gpu_free_mib(bin_path, dev, gpu)
             else:
                 free_mib = None
+            if warmup_code_tokens > 0:
+                _post_chat_tps(url, AUTOTUNE_PROMPTS["code"], warmup_code_tokens)
+            if warmup_prose_tokens > 0:
+                _post_chat_tps(url, AUTOTUNE_PROMPTS["prose"], warmup_prose_tokens)
             code_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["code"], eval_tokens)
             prose_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["prose"], eval_tokens)
+            with open(log_path, "r", encoding="utf-8", errors="replace") as log:
+                loaded = re.search(r"loading model '([^']+)'", log.read())
             return {
                 "ok": True,
-                "offload_count": offload_count,
+                "model_path": loaded[1] if loaded else None,
+                "use_cmoe": use_cmoe,
+                "cache_mib": cache_mib,
+                "cpu_share": cpu_share if cache_mib > 0 else None,
+                "load_mode": load_mode,
+                "offload_count": 0 if use_cmoe else offload_count,
                 "ot_pattern": ot_pattern,
                 "b_size": b_size,
                 "ub_size": ub_size,
@@ -986,7 +1125,11 @@ def _run_inkling_probe(
         except Exception as e:
             return {
                 "ok": False,
-                "offload_count": offload_count,
+                "use_cmoe": use_cmoe,
+                "cache_mib": cache_mib,
+                "cpu_share": cpu_share if cache_mib > 0 else None,
+                "load_mode": load_mode,
+                "offload_count": 0 if use_cmoe else offload_count,
                 "ot_pattern": ot_pattern,
                 "b_size": b_size,
                 "ub_size": ub_size,
@@ -1028,7 +1171,7 @@ def make_inkling_autotune_key(
     eng_tag = os.path.basename(engram_file) if engram_file else "off"
     sc_tag = engram_layer_scales or "default"
     v_tag = int(round(vram_mib)) if vram_mib is not None else 0
-    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}|p=4_ink"
+    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}|p=6_ink"
 
 
 def autotune_inkling_server(
@@ -1047,24 +1190,36 @@ def autotune_inkling_server(
     cache_path: str = DEFAULT_AUTOTUNE_CACHE,
     gpu: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
-    """Empirical loop-aware auto-tuner for Inkling-2-Mini (< 8 GB SubMoE-Loop).
+    """Empirical loop-aware & hybrid-cache auto-tuner for SubMoE-Inkling v1 (4 GB–16 GB).
 
-    0. Starts at the instant loop-aware outer-offload profile and measures real free VRAM after full-ubatch prefill.
-       If OOM occurs (or virtual `--vram-gb` budget is exceeded), steps outer offload up (+1 layer at a time, preserving L6-L17).
-    1. If safe headroom (>= 350 MiB) exists and outer layers are offloaded, tries pulling 1-2 outer layers back onto GPU.
-    2. On the winning placement, tries `-ub 512` vs `-ub 256` if headroom allows.
-    3. Saves the fastest OOM-proof placement atomically to `cache_path`.
+    On >= 8 GB GPUs:
+      0. Starts at the instant loop-aware outer-offload profile and measures real free VRAM after full-ubatch prefill.
+         If OOM occurs (or virtual `--vram-gb` budget is exceeded), steps outer offload up (+1 layer at a time, preserving L6-L17).
+      1. If safe headroom (>= 350 MiB) exists and outer layers are offloaded, tries pulling 1-2 outer layers back onto GPU.
+      2. On the winning placement, tries `-ub 512` vs `-ub 256` (or `1024` on 12+ GB) if headroom allows.
+      3. 8 GB at 64K and 124K: tries the looped layers on the card plus an expert cache for the 12 outer layers.
+
+    On < 8 GB GPUs (4 GB & 6 GB):
+      0. Loads `-cmoe` baseline (no cache) to measure real free VRAM after full-ubatch prefill and compute safe `auto_cache_mib`.
+      1. Sweeps dynamic `-cmoe --moe-cache-mib` (`cpu-share=0.90`, plus `-lm none --moe-cache-cpu-share 0` on CUDA when
+         available RAM can pin experts + 4 GiB, so DDR5 laptops and DDR4 desktops each pick their empirical winner).
+      2. Compares against tight Loop-Core Pinning (`-ot`, which dominates on 6 GB Vulkan and 4 GB Vulkan 16K).
+      3. Persists the fastest OOM-proof placement atomically to `cache_path`.
     """
     n_threads = threads if threads is not None else max(4, min(10, (os.cpu_count() or 8) // 2))
     gpu = gpu or {}
     backend = gpu.get("backend")
+    is_cuda = str(backend or "").strip().upper() == "CUDA"
     base_prof = select_inkling_profile(
         vram_mib, ctx=ctx, backend=str(backend) if backend else None,
         engram_file=engram_file, engram_layer_scales=engram_layer_scales,
         reasoning_budget=reasoning_budget,
     )
-    start_off = int(base_prof["offload_count"])
-    start_ub = int(base_prof["ub_size"])
+    static_prof = base_prof
+    if not base_prof["use_cmoe"] and int(base_prof["moe_cache_mib"]) > 0:  # tried after the placements without a cache
+        static_prof = select_inkling_profile(vram_mib, ctx=ctx, backend=str(backend) if backend else None, moe_cache_mib=0)
+    start_off = int(static_prof["offload_count"])
+    start_ub = int(static_prof["ub_size"])
     start_b = int(base_prof["b_size"])
     total_hw = float(gpu["total_mib"]) if gpu.get("total_mib") else vram_mib
     vram_cap_slack = max(0.0, total_hw - vram_mib)
@@ -1075,17 +1230,49 @@ def autotune_inkling_server(
             return None
         return int(round(float(free_mib) - vram_cap_slack))
 
-    min_free_mib = 320 if (str(backend or "").strip().upper() != "CUDA" and ctx >= 65536) else 100
+    min_free_mib = 320 if (not is_cuda and ctx >= 65536 and vram_mib >= 7680) else 100
 
-    def probe(label: str, off: int, ub: int) -> Dict[str, object]:
+    def probe(
+        label: str,
+        off: int,
+        ub: int,
+        use_cmoe: bool = False,
+        cache_mib: int = 0,
+        cpu_share: Optional[float] = None,
+        load_mode: Optional[str] = None,
+    ) -> Dict[str, object]:
         b = max(start_b, ub)
-        print(f"[auto-tune inkling] {label} (offload={off}, -ub {ub}) ...", flush=True)
-        r = _run_inkling_probe(
-            bin_path, model, hf_repo, dev, ctx, n_threads,
-            offload_count=off, b_size=b, ub_size=ub,
-            engram_file=engram_file, engram_layer_scales=engram_layer_scales,
-            reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu,
-        )
+        w_code, w_prose = recommended_warmup_tokens(cache_mib, cpu_share) if cache_mib > 0 else (0, 0)
+        if use_cmoe:
+            c_s = f"cache={cache_mib} MiB, share={cpu_share:.2f}" if cache_mib > 0 and cpu_share is not None else "no cache"
+            lm_s = f", -lm {load_mode}" if load_mode else ""
+            print(f"[auto-tune inkling] {label} (-cmoe, {c_s}{lm_s}, -ub {ub}) ...", flush=True)
+            r = _run_inkling_probe(
+                bin_path, model, hf_repo, dev, ctx, n_threads,
+                offload_count=0, b_size=b, ub_size=ub,
+                engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+                reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu,
+                use_cmoe=True, cache_mib=cache_mib, cpu_share=cpu_share, load_mode=load_mode,
+                warmup_code_tokens=w_code, warmup_prose_tokens=w_prose,
+            )
+        else:
+            cached: Dict[str, object] = {}
+            c_s = ""
+            if cache_mib > 0:
+                cached = {"cache_mib": cache_mib, "cpu_share": cpu_share, "load_mode": load_mode,
+                          "warmup_code_tokens": w_code, "warmup_prose_tokens": w_prose}
+                c_s = f", cache={cache_mib} MiB, share={cpu_share}, -lm {load_mode or 'default'}"
+            print(f"[auto-tune inkling] {label} (offload={off}{c_s}, -ub {ub}) ...", flush=True)
+            r = _run_inkling_probe(
+                bin_path, model, hf_repo, dev, ctx, n_threads,
+                offload_count=off, b_size=b, ub_size=ub,
+                engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+                reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu, **cached,
+            )
+        r.setdefault("use_cmoe", use_cmoe)
+        r.setdefault("cache_mib", cache_mib)
+        r.setdefault("cpu_share", cpu_share if cache_mib > 0 else None)
+        r.setdefault("load_mode", load_mode)
         ef = eff_free(r.get("free_mib") if isinstance(r.get("free_mib"), int) else None)
         r["effective_free_mib"] = ef
         if r["ok"] and ef is not None and ef < min_free_mib:
@@ -1100,22 +1287,11 @@ def autotune_inkling_server(
         probes.append(r)
         return r
 
-    # Probe 0: instant profile (stepping outer offload UP on OOM / VRAM budget exceed)
-    best: Dict[str, object] = {"ok": False}
-    for delta in (0, 1, 2, 4, 6):
-        cand = min(len(INKLING_OFFLOAD_ORDER), start_off + delta)
-        r = probe(f"Probe 0{' (safe fallback)' if delta else ''}", cand, start_ub)
-        if r["ok"]:
-            best = r
-            break
-    if not best["ok"]:
-        raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {best.get('error')}")
-
     def keep_faster(r: Dict[str, object], allow_pp_win: bool = False) -> None:
         nonlocal best
         if not r["ok"]:
             return
-        if float(r["score"]) > float(best["score"]):
+        if not best.get("ok") or float(r["score"]) > float(best["score"]):
             best = r
             return
         if allow_pp_win:
@@ -1124,33 +1300,128 @@ def autotune_inkling_server(
             if cur_pp > 0 and new_pp >= cur_pp * 1.05 and float(r["score"]) >= float(best["score"]) * 0.98:
                 best = r
 
-    # Step 1: if headroom >= 350 MiB and outer layers are spilled, try pulling up to 2 layers back to GPU
-    if int(best["offload_count"]) > 0 and (best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350):
-        for step_down in (1, 2):
-            cand = int(best["offload_count"]) - 1
-            if cand < 0:
-                break
-            r = probe(f"Step 1.{step_down}: pull 1 outer layer back to GPU", cand, int(best["ub_size"]))
-            prev = best
-            keep_faster(r)
-            if best is prev or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 350):
-                break
+    best: Dict[str, object] = {"ok": False}
 
-    # Step 2: test alternate ubatch (256 <-> 512, or 512 -> 1024 on 12+ GB cards with >= 450 MiB headroom)
-    cur_ub = int(best["ub_size"])
-    cand_ubs: List[int] = []
-    if cur_ub == 256:
-        cand_ubs = [512]
-    elif cur_ub == 512:
-        if vram_mib >= 11264 or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) >= 450):
-            cand_ubs = [1024]
-    elif cur_ub == 1024 and best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 250:
-        cand_ubs = [512]
-    for alt_ub in cand_ubs:
-        need_headroom = 450 if alt_ub >= 1024 else 180
-        if alt_ub < cur_ub or best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= need_headroom:
-            r = probe(f"Step 2: test -ub {alt_ub}", int(best["offload_count"]), alt_ub)
-            keep_faster(r, allow_pp_win=(alt_ub > cur_ub))
+    if vram_mib < 7680:
+        # < 8 GB (4 GB / 6 GB): empirically compare dynamic `-cmoe --moe-cache-mib` (mmap vs CUDA -lm none) vs `-ot` Loop-Core Pin
+        base_ub = int(base_prof["ub_size"]) if base_prof["use_cmoe"] else 512
+        base_cmoe = probe("Probe 0: -cmoe baseline, measuring free VRAM", 0, base_ub, use_cmoe=True, cache_mib=0)
+        if base_cmoe["ok"]:
+            best = base_cmoe
+            free_mib = base_cmoe.get("free_mib")
+            if int(base_prof["moe_cache_mib"]) > 0:
+                table_mib = int(base_prof["moe_cache_mib"])
+            elif vram_mib >= 5632:
+                table_mib = 3800 if ctx <= 16384 else (3400 if ctx <= 65536 else 2800)
+            else:
+                table_mib = 1900 if ctx <= 16384 else (1400 if ctx <= 65536 else 750)
+            trusted = gpu.get("source") != "llama-server" or os.name != "nt"
+            auto_cache_mib = autotune_cache_mib(
+                free_mib if isinstance(free_mib, int) else None, gpu.get("total_mib"), vram_mib, table_mib, trusted,
+            )
+            print(f"[auto-tune inkling]   free VRAM {free_mib} MiB -> dynamic expert cache {auto_cache_mib} MiB", flush=True)
+
+            if auto_cache_mib > 0:
+                r90 = probe("Step 1a: dynamic expert cache (mmap)", 0, base_ub, use_cmoe=True, cache_mib=auto_cache_mib, cpu_share=0.90)
+                if not r90["ok"] and auto_cache_mib >= 400:
+                    auto_cache_mib = max(200, auto_cache_mib - 200)
+                    r90 = probe("Step 1a (retry smaller cache)", 0, base_ub, use_cmoe=True, cache_mib=auto_cache_mib, cpu_share=0.90)
+                keep_faster(r90)
+
+                if is_cuda:
+                    m_path = model or (base_cmoe.get("model_path") if isinstance(base_cmoe.get("model_path"), str) else None)
+                    if can_pin_experts(moe_expert_mib(m_path), available_ram_mib()):
+                        rlm = probe(
+                            "Step 1b: CUDA in-graph expert cache (-lm none)",
+                            0, base_ub, use_cmoe=True, cache_mib=auto_cache_mib, cpu_share=0.0, load_mode="none",
+                        )
+                        keep_faster(rlm)
+                    else:
+                        print("[auto-tune inkling]   skipping -lm none: needs free RAM for all experts plus 4 GiB", flush=True)
+
+        # Step 2: Compare static Loop-Core Pinning (-ot) when applicable (wins 6 GB Vulkan & 4 GB Vulkan 16K!)
+        ot_cand: Optional[int] = None
+        ot_ub = 256
+        if vram_mib >= 5632:
+            if ctx <= 16384:
+                ot_cand, ot_ub = 10, 512
+            elif ctx <= 65536:
+                ot_cand, ot_ub = (13, 512) if (os.name == "nt" and not is_cuda) else (12, 512 if is_cuda else 256)
+            else:
+                ot_cand, ot_ub = (15, 512 if is_cuda else 256)
+        elif ctx <= 16384:
+            ot_cand, ot_ub = 16, 256
+        elif ctx <= 65536 and is_cuda:
+            ot_cand, ot_ub = 21, 512
+
+        if ot_cand is not None:
+            r_ot = probe("Step 2: static Loop-Core Pin (-ot)", ot_cand, ot_ub, use_cmoe=False)
+            if not r_ot["ok"] and ot_cand + 2 <= len(INKLING_OFFLOAD_ORDER):
+                r_ot = probe("Step 2 (safe fallback -ot)", ot_cand + 2, 256, use_cmoe=False)
+            prev_best = best
+            keep_faster(r_ot)
+            if best is not prev_best and not best.get("use_cmoe") and int(best["offload_count"]) > 0:
+                if best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350:
+                    r_pull = probe("Step 2b: pull 1 layer back to GPU", int(best["offload_count"]) - 1, int(best["ub_size"]), use_cmoe=False)
+                    keep_faster(r_pull)
+
+        if not best.get("ok"):
+            raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {base_cmoe.get('error')}")
+    else:
+        # >= 8 GB: Loop-Aware outer-only offload (-ot) + ubatch tuning
+        for delta in (0, 1, 2, 4, 6):
+            cand = min(len(INKLING_OFFLOAD_ORDER), start_off + delta)
+            r = probe(f"Probe 0{' (safe fallback)' if delta else ''}", cand, start_ub)
+            if r["ok"]:
+                best = r
+                break
+        if not best["ok"]:
+            raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {best.get('error')}")
+
+        # Step 1: if headroom >= 350 MiB and outer layers are spilled, try pulling up to 2 layers back to GPU
+        if int(best["offload_count"]) > 0 and (best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350):
+            for step_down in (1, 2):
+                cand = int(best["offload_count"]) - 1
+                if cand < 0:
+                    break
+                r = probe(f"Step 1.{step_down}: pull 1 outer layer back to GPU", cand, int(best["ub_size"]))
+                prev = best
+                keep_faster(r)
+                if best is prev or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 350):
+                    break
+
+        # Step 2: test alternate ubatch (256 <-> 512, or 512 -> 1024 on 12+ GB cards with >= 450 MiB headroom)
+        cur_ub = int(best["ub_size"])
+        cand_ubs: List[int] = []
+        if cur_ub == 256:
+            cand_ubs = [512]
+        elif cur_ub == 512:
+            if vram_mib >= 11264 or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) >= 450):
+                cand_ubs = [1024]
+        elif cur_ub == 1024 and best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 250:
+            cand_ubs = [512]
+        for alt_ub in cand_ubs:
+            need_headroom = 450 if alt_ub >= 1024 else 180
+            if alt_ub < cur_ub or best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= need_headroom:
+                r = probe(f"Step 2: test -ub {alt_ub}", int(best["offload_count"]), alt_ub)
+                keep_faster(r, allow_pp_win=(alt_ub > cur_ub))
+
+        # Step 3: looped layers on the card, expert cache for the outer 12
+        if static_prof is not base_prof:
+            off, ub, cm = int(base_prof["offload_count"]), int(base_prof["ub_size"]), int(base_prof["moe_cache_mib"])
+            m_path = model or (best.get("model_path") if isinstance(best.get("model_path"), str) else None)
+            outer_mib = (moe_expert_mib(m_path) or 0) // 2
+            modes: List[Tuple[Optional[str], float]] = [(None, 0.90)]
+            if can_pin_experts(outer_mib, available_ram_mib()):
+                modes.insert(0, ("none", 0.0))
+            else:
+                print("[auto-tune inkling]   skipping -lm none: needs free RAM for the outer experts plus 4 GiB", flush=True)
+            for lm, share in modes:
+                r = probe("Step 3: looped layers on the card + expert cache", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
+                if not r["ok"] and cm > 700:
+                    cm -= 400
+                    r = probe("Step 3 (retry smaller cache)", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
+                keep_faster(r)
 
     key = make_inkling_autotune_key(
         gpu_name, str(hf_repo or model), ctx, workload=workload,
@@ -1159,9 +1430,13 @@ def autotune_inkling_server(
     )
     entry: Dict[str, object] = {
         "model_family": "inkling2loop",
-        "probe_protocol": "inkling_loop_aware_v4",
-        "offload_count": int(best["offload_count"]),
-        "ot_pattern": best["ot_pattern"],
+        "probe_protocol": "inkling_hybrid_loop_v6",
+        "use_cmoe": bool(best.get("use_cmoe", False)),
+        "moe_cache_mib": int(best.get("cache_mib") or 0),
+        "moe_cache_cpu_share": best.get("cpu_share"),
+        "load_mode": best.get("load_mode"),
+        "offload_count": int(best.get("offload_count") or 0),
+        "ot_pattern": best.get("ot_pattern"),
         "b_size": int(best["b_size"]),
         "ub_size": int(best["ub_size"]),
         "effective_free_mib": best["effective_free_mib"],
@@ -1175,9 +1450,16 @@ def autotune_inkling_server(
         "probes": probes,
     }
     save_autotune_cache(cache_path, key, entry)
+    if entry["use_cmoe"]:
+        win_desc = (
+            f"-cmoe cache={entry['moe_cache_mib']} MiB, cpu-share={entry['moe_cache_cpu_share']}, "
+            f"load-mode={entry['load_mode'] or 'default'}, -ub {entry['ub_size']}"
+        )
+    else:
+        c_s = f", cache={entry['moe_cache_mib']} MiB, load-mode={entry['load_mode'] or 'default'}" if entry["moe_cache_mib"] else ""
+        win_desc = f"offload={entry['offload_count']} (-ot {entry['ot_pattern'] or 'NONE'}){c_s}, -ub {entry['ub_size']}"
     print(
-        f"[auto-tune inkling] Winner saved to {cache_path}: offload={entry['offload_count']} "
-        f"(-ot {entry['ot_pattern'] or 'NONE'}), -ub {entry['ub_size']} "
+        f"[auto-tune inkling] Winner saved to {cache_path}: {win_desc} "
         f"(code={entry['code_tps']}, prose={entry['prose_tps']}, score={entry['score']})",
         flush=True,
     )
@@ -1377,12 +1659,17 @@ def build_llama_command(
     reasoning_budget: Optional[int] = None,
     offload_count_override: Optional[int] = None,
     ub_override: Optional[int] = None,
+    use_cmoe_override: Optional[bool] = None,
 ) -> Tuple[List[str], Dict[str, object], str]:
     """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
     if bool(model) == bool(hf_repo):
         raise ValueError("Provide exactly one of `model` or `hf_repo`.")
     inkling = is_inkling_loop_model(model, hf_repo)
     if inkling:
+        ram_mib = available_ram_mib()
+        if (moe_cache_mib, load_mode, offload_count_override, use_cmoe_override) == (None,) * 4 and vram_mib >= 7680 \
+                and ram_mib is not None and not can_pin_experts(INKLING_OUTER_EXPERT_MIB, ram_mib):
+            moe_cache_mib = 0  # `-lm none` holds the outer experts in RAM for good, so with little free RAM use the plain split
         prof = select_inkling_profile(
             vram_mib,
             ctx=ctx,
@@ -1392,6 +1679,10 @@ def build_llama_command(
             reasoning_budget=reasoning_budget,
             offload_count_override=offload_count_override,
             ub_override=ub_override,
+            moe_cache_mib=moe_cache_mib,
+            moe_cache_cpu_share=moe_cache_cpu_share,
+            load_mode=load_mode,
+            use_cmoe_override=use_cmoe_override,
         )
     else:
         prof = select_llama_profile(
@@ -1446,14 +1737,15 @@ def main() -> None:
     parser.add_argument("--threads", "-t", type=int, default=max(4, min(8, (os.cpu_count() or 6) // 2)), help="Physical CPU threads (default: physical cores, capped 4-8)")
     parser.add_argument("--dev", default=None, help="Optional llama.cpp device flag (e.g. Vulkan1, CUDA0)")
     parser.add_argument("--skip-tau", type=float, default=0.0, help="Optional SUBMOE_SKIP_TAU for patched libggml-cpu.so (Qwen4, recommended: 0.10)")
-    parser.add_argument("--moe-cache-mib", type=int, default=None, help="Override --moe-cache-mib (Qwen4/Qwen3; 0 disables cache)")
-    parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (Qwen4/Qwen3; default 0.90)")
-    parser.add_argument("--load-mode", default=None, help="Override -lm (Qwen4/Qwen3; 'none' keeps experts in RAM on CUDA)")
+    parser.add_argument("--moe-cache-mib", type=int, default=None, help="Override --moe-cache-mib (0 disables cache; works for Qwen4/Qwen3 and Inkling <8 GB)")
+    parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (default 0.90; 0 with -lm none)")
+    parser.add_argument("--load-mode", default=None, help="Override -lm ('none' keeps experts in RAM on CUDA)")
     parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max (Qwen4)")
     parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v1-memory.engram; requires 67-line llama.cpp patch)")
     parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for a weaker effect)")
     parser.add_argument("--reasoning-budget", type=int, default=None, help="Optional thinking token budget for Inkling-2-Mini (e.g. 768 or -1 for unlimited)")
     parser.add_argument("--offload-layers", type=int, default=None, help="Override number of outer MoE layers offloaded to CPU RAM for Inkling-2-Mini")
+    parser.add_argument("--ngram", action="store_true", help="Inkling-2-Mini: guess ahead from text already in the chat. Much faster when it repeats long code or text, a little slower at times otherwise")
     parser.add_argument("--ub", type=int, default=None, help="Override micro-batch size (-ub) for Inkling-2-Mini")
     parser.add_argument("--auto-tune", action="store_true", help="Empirically tune offload/cache & batch settings (a few minutes once, cached)")
     parser.add_argument("--retune", action="store_true", help="Force re-running --auto-tune even if a cached entry exists")
@@ -1486,6 +1778,7 @@ def main() -> None:
     ncmoe_override: Optional[int] = None
     offload_override = args.offload_layers
     ub_override = args.ub
+    use_cmoe_override: Optional[bool] = None
     enable_mtp = (not args.no_mtp) and (not inkling)
     tune_source = "instant-profile"
 
@@ -1533,8 +1826,16 @@ def main() -> None:
                 except RuntimeError as e:
                     raise SystemExit(f"Error: {e}")
                 tune_source = f"autotune-fresh ({args.autotune_cache})"
-            if offload_override is None and entry.get("offload_count") is not None:
-                offload_override = int(entry["offload_count"])
+            if offload_override is None and cache_mib is None:
+                use_cmoe_override = bool(entry.get("use_cmoe"))
+                if not use_cmoe_override and entry.get("offload_count") is not None:
+                    offload_override = int(entry["offload_count"])
+                if use_cmoe_override or entry.get("moe_cache_mib"):
+                    cache_mib = int(entry.get("moe_cache_mib") or 0)
+                    if cpu_share is None and entry.get("moe_cache_cpu_share") is not None:
+                        cpu_share = float(entry["moe_cache_cpu_share"])
+                    if load_mode is None and args.moe_cache_cpu_share is None:
+                        load_mode = entry.get("load_mode")
             if ub_override is None and entry.get("ub_size") is not None:
                 ub_override = int(entry["ub_size"])
         else:
@@ -1602,7 +1903,11 @@ def main() -> None:
         reasoning_budget=args.reasoning_budget,
         offload_count_override=offload_override,
         ub_override=ub_override,
+        use_cmoe_override=use_cmoe_override,
     )
+
+    if inkling and args.ngram:
+        cmd.extend(["--spec-type", "ngram-mod"])
 
     print(f"Model Family : {'Inkling-2-Mini (SubMoE-Loop)' if inkling else 'Qwen4/Qwen3 (SubMoE-Splice)'}")
     print(f"GPU Detected : {gpu_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")

@@ -1,0 +1,492 @@
+{
+ "measured": "2026-12-29",
+ "model": "SubMoE-Inkling-v1.gguf",
+ "engine": "llama.cpp b13385",
+ "method": "One long prompt is read once, then up to six questions about it are answered one after the other (documentation, code, Thai, JSON, story, math; up to 160 tokens each, temperature 0). One run per row. The 8 GB and 6 GB rows were held under that size on bigger cards.",
+ "common_args": "-ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -b 2048 -np 1 -t 8 (the 4 GB rows: -b 1024 or as in args, -t 6)",
+ "rows": [
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "8 GB limit, before",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2)\\.ffn_.*_exps=CPU -ub 512",
+   "read_tok_s": 569.3,
+   "write_tok_s_mean": 36.8,
+   "write_tok_s": {
+    "doc": 37.01,
+    "code": 36.86,
+    "thai": 37.42,
+    "json": 36.49,
+    "story": 36.42,
+    "math": 36.52
+   },
+   "peak_vram_mib": 8054
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "8 GB limit, new",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 1500 --moe-cache-cpu-share 0 -lm none -ub 1024",
+   "read_tok_s": 600.9,
+   "write_tok_s_mean": 42.4,
+   "write_tok_s": {
+    "doc": 42.76,
+    "code": 42.65,
+    "thai": 42.08,
+    "json": 41.72,
+    "story": 43.11,
+    "math": 42.17
+   },
+   "peak_vram_mib": 7636
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "8 GB limit, other new size",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 1900 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "read_tok_s": 499.3,
+   "write_tok_s_mean": 42.7,
+   "write_tok_s": {
+    "doc": 42.69,
+    "code": 42.93,
+    "thai": 42.75,
+    "json": 42.1,
+    "story": 43.08,
+    "math": 42.83
+   },
+   "peak_vram_mib": 7786
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "8 GB limit, before",
+   "context": 126976,
+   "prompt_tokens": 117853,
+   "args": "-ot blk\\.(0|1|2|3|4|5)\\.ffn_.*_exps=CPU -ub 512",
+   "read_tok_s": 384.4,
+   "write_tok_s_mean": 27.4,
+   "write_tok_s": {
+    "doc": 26.82,
+    "code": 27.37,
+    "thai": 28.07,
+    "json": 27.43,
+    "story": 27.64,
+    "math": 27.28
+   },
+   "peak_vram_mib": 8198
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "8 GB limit, new",
+   "context": 126976,
+   "prompt_tokens": 117853,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 800 --moe-cache-cpu-share 0 -lm none -ub 1024",
+   "read_tok_s": 446.9,
+   "write_tok_s_mean": 32.3,
+   "write_tok_s": {
+    "doc": 32.62,
+    "code": 32.21,
+    "thai": 31.75,
+    "json": 32.01,
+    "story": 32.83,
+    "math": 32.28
+   },
+   "peak_vram_mib": 7838
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "8 GB limit, before",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2|3)\\.ffn_.*_exps=CPU -dev Vulkan0 -ub 512",
+   "read_tok_s": 1100.0,
+   "write_tok_s_mean": 54.5,
+   "write_tok_s": {
+    "doc": 56.92,
+    "code": 53.17,
+    "thai": 54.33,
+    "json": 53.77,
+    "story": 54.81,
+    "math": 53.73
+   },
+   "peak_vram_mib": 7874
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "8 GB limit, new",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 1900 --moe-cache-cpu-share 0 -lm none -dev Vulkan0 -ub 512",
+   "read_tok_s": 1133.0,
+   "write_tok_s_mean": 62.4,
+   "write_tok_s": {
+    "doc": 62.08,
+    "code": 63.37,
+    "thai": 61.3,
+    "json": 61.22,
+    "story": 63.45,
+    "math": 62.78
+   },
+   "peak_vram_mib": 7813
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "8 GB limit, other new size",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 1500 --moe-cache-cpu-share 0 -lm none -dev Vulkan0 -ub 1024",
+   "read_tok_s": 1284.4,
+   "write_tok_s_mean": 59.0,
+   "write_tok_s": {
+    "doc": 59.18,
+    "code": 59.65,
+    "thai": 56.93,
+    "json": 58.74,
+    "story": 60.17,
+    "math": 59.41
+   },
+   "peak_vram_mib": 7919
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "8 GB limit, before",
+   "context": 126976,
+   "prompt_tokens": 117853,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20)\\.ffn_.*_exps=CPU -dev Vulkan0 -ub 512",
+   "read_tok_s": 617.7,
+   "write_tok_s_mean": 33.5,
+   "write_tok_s": {
+    "doc": 33.69,
+    "code": 33.57,
+    "thai": 33.74,
+    "json": 33.49,
+    "story": 33.53,
+    "math": 33.1
+   },
+   "peak_vram_mib": 7978
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "8 GB limit, new",
+   "context": 126976,
+   "prompt_tokens": 117853,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 800 --moe-cache-cpu-share 0 -lm none -dev Vulkan0 -ub 512",
+   "read_tok_s": 1008.3,
+   "write_tok_s_mean": 46.7,
+   "write_tok_s": {
+    "doc": 47.28,
+    "code": 47.13,
+    "thai": 45.67,
+    "json": 45.44,
+    "story": 47.76,
+    "math": 47.01
+   },
+   "peak_vram_mib": 7883
+  },
+  {
+   "hardware": "RX 9070 XT 16 GB, Ryzen 9 9950X, Vulkan",
+   "group": "over 8 GB, not used",
+   "context": 126976,
+   "prompt_tokens": 117853,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 600 --moe-cache-cpu-share 0 -lm none -dev Vulkan0 -ub 1024",
+   "read_tok_s": 1152.6,
+   "write_tok_s_mean": 42.7,
+   "write_tok_s": {
+    "doc": 43.32,
+    "code": 43.18,
+    "thai": 40.79,
+    "json": 42.39,
+    "story": 43.62,
+    "math": 43.15
+   },
+   "peak_vram_mib": 8393
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "6 GB limit",
+   "context": 16384,
+   "prompt_tokens": 7850,
+   "args": "-ot blk\\.(0|1|2|3|4|5|18|19|20|21|22|23)\\.ffn_.*_exps=CPU --moe-cache-mib 500 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "read_tok_s": 593.3,
+   "write_tok_s_mean": 42.8,
+   "write_tok_s": {
+    "doc": 44.72,
+    "code": 43.79,
+    "thai": 41.15,
+    "json": 41.73,
+    "story": 43.31,
+    "math": 42.19
+   },
+   "peak_vram_mib": 5806
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "6 GB limit",
+   "context": 16384,
+   "prompt_tokens": 7850,
+   "args": "-cmoe --moe-cache-mib 3800 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "read_tok_s": 318.1,
+   "write_tok_s_mean": 45.8,
+   "write_tok_s": {
+    "doc": 47.12,
+    "code": 45.89,
+    "thai": 44.38
+   },
+   "peak_vram_mib": 5660
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "6 GB limit",
+   "context": 65536,
+   "prompt_tokens": 7850,
+   "args": "-cmoe --moe-cache-mib 3400 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "read_tok_s": 312.8,
+   "write_tok_s_mean": 44.0,
+   "write_tok_s": {
+    "doc": 45.71,
+    "code": 43.96,
+    "thai": 42.38
+   },
+   "peak_vram_mib": 5840
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA",
+   "group": "6 GB limit",
+   "context": 126976,
+   "prompt_tokens": 7850,
+   "args": "-cmoe --moe-cache-mib 2800 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "read_tok_s": 309.5,
+   "write_tok_s_mean": 40.0,
+   "write_tok_s": {
+    "doc": 42.91,
+    "code": 39.41,
+    "thai": 37.37,
+    "json": 38.53,
+    "story": 41.94,
+    "math": 40.0
+   },
+   "peak_vram_mib": 5956
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 16384,
+   "prompt_tokens": 7850,
+   "args": "-cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 -ub 1024",
+   "read_tok_s": 348.7,
+   "write_tok_s_mean": 29.5,
+   "write_tok_s": {
+    "doc": 29.42,
+    "code": 29.87,
+    "thai": 29.17,
+    "json": 29.28,
+    "story": 29.96,
+    "math": 29.28
+   },
+   "peak_vram_mib": 3706
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 16384,
+   "prompt_tokens": 7850,
+   "args": "-cmoe --moe-cache-mib 1900 --moe-cache-cpu-share 0.9 -ub 512",
+   "read_tok_s": 277.3,
+   "write_tok_s_mean": 29.7,
+   "write_tok_s": {
+    "doc": 29.27,
+    "code": 30.09,
+    "thai": 29.61,
+    "json": 29.02,
+    "story": 30.23,
+    "math": 29.96
+   },
+   "peak_vram_mib": 3660
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-cmoe --moe-cache-mib 1500 --moe-cache-cpu-share 0.9 -ub 512",
+   "read_tok_s": 216.3,
+   "write_tok_s_mean": 22.7,
+   "write_tok_s": {
+    "doc": 22.98,
+    "code": 22.68,
+    "thai": 22.6,
+    "json": 22.56,
+    "story": 22.84,
+    "math": 22.72
+   },
+   "peak_vram_mib": 3836
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-cmoe --moe-cache-mib 1200 --moe-cache-cpu-share 0.9 -ub 1024",
+   "read_tok_s": 256.7,
+   "write_tok_s_mean": 22.2,
+   "write_tok_s": {
+    "doc": 22.54,
+    "code": 22.2,
+    "thai": 22.1,
+    "json": 21.76,
+    "story": 22.29,
+    "math": 22.25
+   },
+   "peak_vram_mib": 3874
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 65536,
+   "prompt_tokens": 59682,
+   "args": "-cmoe --moe-cache-mib 1100 --moe-cache-cpu-share 0.9 -ub 1024",
+   "read_tok_s": 257.6,
+   "write_tok_s_mean": 21.7,
+   "write_tok_s": {
+    "doc": 21.91,
+    "code": 21.99,
+    "thai": 21.26,
+    "json": 21.52,
+    "story": 21.69,
+    "math": 21.88
+   },
+   "peak_vram_mib": 3774
+  }
+ ],
+ "ngram_note": "edit_py1, edit_py2 and edit_md repeat a long file with small changes; new_code and thai write new text",
+ "ngram_rows": [
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA, 4 GB limit",
+   "context": 16384,
+   "ngram": false,
+   "args": "-cmoe --moe-cache-mib 2000 --moe-cache-cpu-share 0 -lm none -ub 512",
+   "write_tok_s": {
+    "edit_py1": 30.07,
+    "edit_py2": 31.8,
+    "edit_md": 32.04,
+    "new_code": 33.34,
+    "thai": 35.16
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 199,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 3778
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA, 4 GB limit",
+   "context": 16384,
+   "ngram": true,
+   "args": "-cmoe --moe-cache-mib 2000 --moe-cache-cpu-share 0 -lm none -ub 512 --spec-type ngram-mod",
+   "write_tok_s": {
+    "edit_py1": 52.08,
+    "edit_py2": 22.42,
+    "edit_md": 51.57,
+    "new_code": 33.45,
+    "thai": 32.22
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 199,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 3834
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA, 8 GB limit",
+   "context": 16384,
+   "ngram": false,
+   "args": "-ub 256",
+   "write_tok_s": {
+    "edit_py1": 63.54,
+    "edit_py2": 60.75,
+    "edit_md": 60.55,
+    "new_code": 62.76,
+    "thai": 62.07
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 282,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 7910
+  },
+  {
+   "hardware": "RTX 2080 Ti 11 GB, Xeon Silver 4210, CUDA, 8 GB limit",
+   "context": 16384,
+   "ngram": true,
+   "args": "-ub 256 --spec-type ngram-mod",
+   "write_tok_s": {
+    "edit_py1": 160.13,
+    "edit_py2": 186.09,
+    "edit_md": 139.57,
+    "new_code": 62.08,
+    "thai": 60.58
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 900,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 7970
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "context": 16384,
+   "ngram": false,
+   "args": "-cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 -ub 1024",
+   "write_tok_s": {
+    "edit_py1": 30.05,
+    "edit_py2": 29.84,
+    "edit_md": 30.13,
+    "new_code": 31.33,
+    "thai": 32.03
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 636,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 3626
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "context": 16384,
+   "ngram": true,
+   "args": "-cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 -ub 1024 --spec-type ngram-mod",
+   "write_tok_s": {
+    "edit_py1": 50.89,
+    "edit_py2": 61.22,
+    "edit_md": 48.36,
+    "new_code": 32.01,
+    "thai": 29.5
+   },
+   "tokens": {
+    "edit_py1": 900,
+    "edit_py2": 900,
+    "edit_md": 900,
+    "new_code": 400,
+    "thai": 300
+   },
+   "peak_vram_mib": 3682
+  }
+ ]
+}
