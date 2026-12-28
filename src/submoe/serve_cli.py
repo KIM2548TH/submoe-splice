@@ -41,6 +41,213 @@ from typing import Dict, List, Optional, Tuple
 from .bench_cli import detect_nvidia_smi
 
 DEFAULT_AUTOTUNE_CACHE = os.path.expanduser("~/.cache/submoe/autotune.json")
+
+# Inkling-2-Mini (24 physical -> 48 effective via 3x Loop Core L6..L17):
+# Spill single-pass outer layers FIRST (0..5, 18..23); only touch loop-core edges on <8 GB cards.
+INKLING_OFFLOAD_ORDER: Tuple[int, ...] = (
+    0, 1, 2, 3, 4, 5, 18, 19, 20, 21, 22, 23,
+    17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6,
+)
+_GGUF_SCALAR_SIZES = {0: 1, 1: 1, 2: 2, 3: 2, 4: 4, 5: 4, 6: 4, 7: 1, 10: 8, 11: 8, 12: 8}
+
+
+def _gguf_skip_val(f, vtype: int) -> Optional[str]:
+    """Reads a GGUF string (vtype=8) or skips any other metadata value."""
+    if vtype == 8:
+        n = struct.unpack("<Q", f.read(8))[0]
+        return f.read(n).decode("utf-8", errors="replace")
+    if vtype == 9:
+        elem_type, count = struct.unpack("<IQ", f.read(12))
+        if elem_type in _GGUF_SCALAR_SIZES:
+            f.seek(_GGUF_SCALAR_SIZES[elem_type] * count, os.SEEK_CUR)
+        else:
+            for _ in range(count):
+                _gguf_skip_val(f, elem_type)
+        return None
+    sz = _GGUF_SCALAR_SIZES.get(vtype)
+    if sz is None:
+        raise ValueError(f"Unknown GGUF metadata type {vtype}")
+    f.seek(sz, os.SEEK_CUR)
+    return None
+
+
+def detect_gguf_architecture(model_path: Optional[str]) -> Optional[str]:
+    """Reads `general.architecture` from a local GGUF header (fast O(1) prefix read)."""
+    if not model_path or not os.path.isfile(model_path):
+        return None
+    try:
+        with open(model_path, "rb") as f:
+            hdr = f.read(24)
+            if len(hdr) < 24 or hdr[:4] != b"GGUF":
+                return None
+            _ver, _n_tensors, n_kv = struct.unpack("<IQQ", hdr[4:24])
+            for _ in range(min(n_kv, 256)):
+                klen = struct.unpack("<Q", f.read(8))[0]
+                key = f.read(klen).decode("utf-8", errors="replace")
+                vtype = struct.unpack("<I", f.read(4))[0]
+                val = _gguf_skip_val(f, vtype)
+                if key == "general.architecture" and isinstance(val, str):
+                    return val.strip().lower()
+    except (OSError, ValueError, struct.error):
+        return None
+    return None
+
+
+def is_inkling_loop_model(model: Optional[str] = None, hf_repo: Optional[str] = None) -> bool:
+    """Returns True for Inkling-2-Mini / SubMoE-Loop (`inkling2loop`) models."""
+    arch = detect_gguf_architecture(model)
+    if arch:
+        return "inkling" in arch
+    ref = f"{model or ''} {hf_repo or ''}".lower()
+    return ("inkling" in ref) or ("submoe-loop" in ref)
+
+
+def make_inkling_ot_pattern(offload_count: int) -> Optional[str]:
+    """Builds a loop-aware `-ot` regex offloading `offload_count` outer layers first, preserving L6-L17 Loop Core."""
+    k = max(0, min(len(INKLING_OFFLOAD_ORDER), int(offload_count)))
+    if k == 0:
+        return None
+    layers = sorted(INKLING_OFFLOAD_ORDER[:k])
+    if len(layers) == 1:
+        return rf"blk\.{layers[0]}\.ffn_.*_exps=CPU"
+    joined = "|".join(str(x) for x in layers)
+    return rf"blk\.({joined})\.ffn_.*_exps=CPU"
+
+
+def default_inkling_ctx(vram_mib: float) -> int:
+    """Default context length for Inkling-2-Mini when `--ctx` is omitted: 16K on <=8 GB (100% GPU), 124K on >=11 GB."""
+    if vram_mib >= 11264:
+        return 126976
+    if vram_mib >= 5632:
+        return 16384
+    return 8192
+
+
+def llama_supports_engram(bin_path: str) -> bool:
+    """Checks whether `llama-server` includes our 67-line `--engram-file` patch."""
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = f"{os.path.dirname(os.path.abspath(bin_path))}:{env.get('LD_LIBRARY_PATH', '')}"
+    try:
+        r = subprocess.run([bin_path, "--help"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+        return b"--engram-file" in r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def select_inkling_profile(
+    vram_mib: float,
+    ctx: int = 16384,
+    backend: Optional[str] = None,
+    engram_file: Optional[str] = None,
+    engram_layer_scales: Optional[str] = None,
+    reasoning_budget: Optional[int] = None,
+    os_name: Optional[str] = None,
+    offload_count_override: Optional[int] = None,
+    ub_override: Optional[int] = None,
+) -> Dict[str, object]:
+    """Selects empirically optimal Loop-Aware llama.cpp flags for Inkling-2-Mini (< 8 GB SubMoE-Loop).
+
+    Calibrated on 1x RX 9070 XT (Vulkan) and 1x RTX 2080 Ti (CUDA) with strict <= 8,192 MiB Linux /
+    <= 7,950 MiB Windows WDDM peak-VRAM verification across filled 4K, 16K, 32K, 64K, and 124K contexts.
+    """
+    is_cuda = (backend or "").strip().upper() == "CUDA"
+    is_windows = (os_name or os.name) == "nt"
+    kv_type = "q4_0"
+
+    if vram_mib >= 11264:
+        tier_label = "12+ GB VRAM Tier (Inkling SubMoE-Loop)"
+        offload_count = 0
+        b_size, ub_size = 2048, 1024  # +11.3% prefill vs 512 (1,489 tok/s @ 64K / 1,346 @ 124K), fits 12-16 GB
+    elif vram_mib >= 7680:
+        tier_label = f"8 GB VRAM Tier (Inkling SubMoE-Loop, {'CUDA' if is_cuda else 'Vulkan'})"
+        b_size, ub_size = 2048, 256
+        if ctx <= 16384:
+            offload_count = 0  # 100% GPU: WDDM 7,857 MiB VK / 7,914 MiB CUDA (-ub 256); Linux 7,989/8,040 MiB (-ub 512)
+            ub_size = 256 if is_windows else 512
+        elif ctx <= 32768:
+            offload_count = 1 if (is_cuda or not is_windows) else 2
+        elif ctx <= 65536:
+            if is_cuda:
+                offload_count = 3  # L0-L2: WDDM 7,836 MiB (-ub 256) / Linux 7,982 MiB (-ub 512, +34% pp!)
+                ub_size = 256 if is_windows else 512
+            elif is_windows:
+                offload_count = 4  # L0-L3 + -ub 512: 7,875 MiB WDDM-safe!, pp 1,090 (+47.3% vs 256), tg 53.5!
+                ub_size = 512
+            else:
+                offload_count = 3  # L0-L2 + -ub 256: 7,969 MiB Linux 8 GB, tg 62.5 tok/s
+                ub_size = 256
+        else:
+            if is_cuda:
+                offload_count = 6  # L0-L5: WDDM 7,902 MiB (-ub 256) / Linux 8,132 MiB (-ub 512, +31.6% pp!)
+                ub_size = 256 if is_windows else 512
+            else:
+                offload_count = 9  # outer 9: WDDM 7,729 MiB (-ub 256) / Linux 8,048 MiB (-ub 512, +53.2% pp!)
+                ub_size = 256 if is_windows else 512
+    elif vram_mib >= 5632:
+        tier_label = "6 GB VRAM Tier (Inkling Loop-Core Pin)"
+        offload_count = 15  # Keeps 9 hot Loop Core layers L6-L14 on GPU (~4.7 GB VRAM)
+        b_size, ub_size = 1024, 256
+    else:
+        tier_label = "4 GB VRAM Tier (Inkling Loop-Core Pin)"
+        offload_count = 19  # Keeps 5 hot Loop Core layers L6-L10 on GPU (~3.3 GB VRAM)
+        b_size, ub_size = 1024, 256
+
+    if offload_count_override is not None:
+        offload_count = max(0, min(len(INKLING_OFFLOAD_ORDER), int(offload_count_override)))
+    if ub_override is not None:
+        ub_size = max(128, int(ub_override))
+        b_size = max(b_size, ub_size)
+
+    ot_pattern = make_inkling_ot_pattern(offload_count)
+    loop_pinned = offload_count <= 12
+    if offload_count == 0:
+        place_desc = "100% Full GPU (-ngl 99)"
+    elif loop_pinned:
+        place_desc = f"100% Loop Core L6-L17 on GPU, {offload_count} outer layer(s) in RAM"
+    else:
+        place_desc = f"Loop-Core Pin ({24 - offload_count} hot core layers on GPU, {offload_count} layers in RAM)"
+
+    eng_desc = f" + RAM Engram ({os.path.basename(engram_file)})" if engram_file else ""
+    tier = f"{tier_label}: {place_desc} + {ctx // 1024}K {kv_type.upper()} KV -ub {ub_size}{eng_desc}"
+
+    flags: List[str] = [
+        "-ngl", "99",
+        "-fit", "off",
+        "-fa", "on",
+        "-ctk", kv_type,
+        "-ctv", kv_type,
+        "-c", str(ctx),
+        "-b", str(b_size),
+        "-ub", str(ub_size),
+        "--jinja",
+        "--reasoning-format", "deepseek",
+    ]
+    if reasoning_budget is not None:
+        flags.extend(["--reasoning-budget", str(int(reasoning_budget))])
+    if ot_pattern:
+        flags.extend(["-ot", ot_pattern])
+    if engram_file:
+        flags.extend(["--engram-file", str(engram_file)])
+        if engram_layer_scales:
+            flags.extend(["--engram-layer-scales", str(engram_layer_scales)])
+
+    return {
+        "model_family": "inkling2loop",
+        "tier": tier,
+        "kv_type": kv_type,
+        "moe_cache_mib": 0,
+        "moe_cache_cpu_share": None,
+        "ncmoe": None,
+        "mtp_n_max": 0,
+        "load_mode": None,
+        "offload_count": offload_count,
+        "ot_pattern": ot_pattern,
+        "b_size": b_size,
+        "ub_size": ub_size,
+        "engram_file": engram_file,
+        "engram_layer_scales": engram_layer_scales,
+        "flags": flags,
+    }
 AUTOTUNE_PROMPTS = {
     "code": "Write a complete Python module with a binary search tree class: insert, delete, search, in-order traversal and tests.",
     "prose": "อธิบายเป็นภาษาไทยอย่างละเอียดว่าทำไมน้ำทะเลถึงเค็ม และความเค็มแต่ละที่ต่างกันเพราะอะไร",
@@ -295,14 +502,17 @@ def detect_gpu(bin_path: str, dev: Optional[str] = None) -> Dict[str, object]:
     nvidia-smi stays first on NVIDIA: on Windows, CUDA and Vulkan report free memory without what other programs use.
     """
     smi_name, smi_mib = detect_nvidia_smi()
-    d = pick_gpu(list_llama_devices(bin_path), dev)
+    devices = list_llama_devices(bin_path)
+    d = pick_gpu(devices, dev)
     backend = re.sub(r"\d+$", "", str(d["id"]) if d else (dev or "").split(",")[0].strip()) or None
+    dev_id = str(d["id"]) if d else None
+    multi_or_igpu = len(devices) > 1
     smi_fits = smi_mib is not None and (d is None or ("nvidia" in str(d["name"]).lower() and str(d["id"]).endswith("0")))
     if smi_fits:
-        return {"name": smi_name, "total_mib": smi_mib, "backend": backend, "source": "nvidia-smi"}
+        return {"name": smi_name, "total_mib": smi_mib, "backend": backend, "source": "nvidia-smi", "device_id": dev_id, "multi_or_igpu": multi_or_igpu}
     if d:
-        return {"name": d["name"], "total_mib": d["total_mib"], "backend": backend, "source": "llama-server"}
-    return {"name": None, "total_mib": None, "backend": backend, "source": None}
+        return {"name": d["name"], "total_mib": d["total_mib"], "backend": backend, "source": "llama-server", "device_id": dev_id, "multi_or_igpu": multi_or_igpu}
+    return {"name": None, "total_mib": None, "backend": backend, "source": None, "device_id": None, "multi_or_igpu": False}
 
 
 def gpu_free_mib(bin_path: str, dev: Optional[str], gpu: Optional[Dict[str, object]]) -> Optional[int]:
@@ -344,13 +554,18 @@ def batch_sizes_for_vram(vram_mib: float, ctx: int = 0, cache_mib: int = 0) -> T
     return "1024", "512"
 
 
+# Half-second health checks before a probe gives up. With --hf the first start also downloads the model, which can take an hour.
+LOAD_POLLS = 240
+DOWNLOAD_POLLS = 14400
+
+
 def _pick_free_port() -> int:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
         s.bind(("127.0.0.1", 0))
         return int(s.getsockname()[1])
 
 
-def _post_chat_tps(url: str, prompt: str, max_tokens: int) -> float:
+def _post_chat_metrics(url: str, prompt: str, max_tokens: int) -> Tuple[float, float]:
     payload = json.dumps({
         "messages": [{"role": "user", "content": prompt}],
         "temperature": 0,
@@ -365,7 +580,12 @@ def _post_chat_tps(url: str, prompt: str, max_tokens: int) -> float:
     )
     with urllib.request.urlopen(req, timeout=240) as resp:
         body = json.loads(resp.read().decode("utf-8"))
-    return float(body.get("timings", {}).get("predicted_per_second", 0.0))
+    t = body.get("timings", {})
+    return float(t.get("prompt_per_second", 0.0)), float(t.get("predicted_per_second", 0.0))
+
+
+def _post_chat_tps(url: str, prompt: str, max_tokens: int) -> float:
+    return _post_chat_metrics(url, prompt, max_tokens)[1]
 
 
 def _run_probe(
@@ -447,7 +667,7 @@ def _run_probe(
         log_path = lf.name
         try:
             proc = subprocess.Popen(cmd, env=env, stdout=lf, stderr=lf)
-            for _ in range(240):
+            for _ in range(DOWNLOAD_POLLS if hf_repo else LOAD_POLLS):
                 if proc.poll() is not None:
                     with open(log_path, "r", encoding="utf-8", errors="replace") as log:
                         why = [ln.strip() for ln in log if re.search(r"error|failed", ln, re.I)][:2]
@@ -662,6 +882,300 @@ def autotune_llama_server(
     return entry
 
 
+def _run_inkling_probe(
+    bin_path: str,
+    model: Optional[str],
+    hf_repo: Optional[str],
+    dev: Optional[str],
+    ctx: int,
+    threads: int,
+    offload_count: int,
+    b_size: int,
+    ub_size: int,
+    engram_file: Optional[str] = None,
+    engram_layer_scales: Optional[str] = None,
+    reasoning_budget: Optional[int] = None,
+    eval_tokens: int = 160,
+    measure_free_vram: bool = True,
+    gpu: Optional[Dict[str, object]] = None,
+) -> Dict[str, object]:
+    port = _pick_free_port()
+    url = f"http://127.0.0.1:{port}"
+    cmd: List[str] = [bin_path]
+    if hf_repo:
+        cmd.extend(["-hf", hf_repo])
+    else:
+        cmd.extend(["-m", str(model)])
+    if dev:
+        cmd.extend(["-dev", dev])
+    ot_pattern = make_inkling_ot_pattern(offload_count)
+    cmd.extend([
+        "-ngl", "99",
+        "-fit", "off",
+        "-fa", "on",
+        "-ctk", "q4_0",
+        "-ctv", "q4_0",
+        "-c", str(ctx),
+        "-b", str(b_size),
+        "-ub", str(ub_size),
+        "-t", str(threads),
+        "-np", "1",
+        "--jinja",
+        "--reasoning-format", "deepseek",
+        "--host", "127.0.0.1",
+        "--port", str(port),
+    ])
+    if reasoning_budget is not None:
+        cmd.extend(["--reasoning-budget", str(int(reasoning_budget))])
+    if ot_pattern:
+        cmd.extend(["-ot", ot_pattern])
+    if engram_file:
+        cmd.extend(["--engram-file", str(engram_file)])
+        if engram_layer_scales:
+            cmd.extend(["--engram-layer-scales", str(engram_layer_scales)])
+
+    env = dict(os.environ)
+    bin_dir = os.path.dirname(os.path.abspath(bin_path))
+    env["LD_LIBRARY_PATH"] = f"{bin_dir}:{env.get('LD_LIBRARY_PATH', '')}"
+
+    proc = None
+    with tempfile.NamedTemporaryFile(prefix="submoe_ink_probe_", suffix=".log", delete=False) as lf:
+        log_path = lf.name
+        try:
+            proc = subprocess.Popen(cmd, env=env, stdout=lf, stderr=lf)
+            for _ in range(DOWNLOAD_POLLS if hf_repo else LOAD_POLLS):
+                if proc.poll() is not None:
+                    with open(log_path, "r", encoding="utf-8", errors="replace") as log:
+                        why = [ln.strip() for ln in log if re.search(r"error|failed|out of memory", ln, re.I)][:2]
+                    raise RuntimeError(f"llama-server exited rc={proc.returncode}" + "".join(f"\n  {ln}" for ln in why))
+                try:
+                    with urllib.request.urlopen(f"{url}/health", timeout=1):
+                        break
+                except Exception:
+                    time.sleep(0.5)
+            else:
+                raise RuntimeError("llama-server health check timed out")
+
+            pp_tps = 0.0
+            if measure_free_vram:
+                pp_tps, _ = _post_chat_metrics(url, vram_probe_prompt(max(int(ub_size), 512)), 16)
+                free_mib = gpu_free_mib(bin_path, dev, gpu)
+            else:
+                free_mib = None
+            code_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["code"], eval_tokens)
+            prose_tps = _post_chat_tps(url, AUTOTUNE_PROMPTS["prose"], eval_tokens)
+            return {
+                "ok": True,
+                "offload_count": offload_count,
+                "ot_pattern": ot_pattern,
+                "b_size": b_size,
+                "ub_size": ub_size,
+                "free_mib": free_mib,
+                "pp_tps": round(pp_tps, 2),
+                "code_tps": round(code_tps, 2),
+                "prose_tps": round(prose_tps, 2),
+            }
+        except Exception as e:
+            return {
+                "ok": False,
+                "offload_count": offload_count,
+                "ot_pattern": ot_pattern,
+                "b_size": b_size,
+                "ub_size": ub_size,
+                "error": str(e),
+            }
+        finally:
+            if proc is not None and proc.poll() is None:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except Exception:
+                    proc.kill()
+            time.sleep(1.0)
+            if os.path.exists(log_path):
+                try:
+                    os.unlink(log_path)
+                except OSError:
+                    pass
+
+
+def make_inkling_autotune_key(
+    gpu_name: Optional[str],
+    model_or_hf: str,
+    ctx: int,
+    workload: str = "balanced",
+    backend: Optional[str] = None,
+    engram_file: Optional[str] = None,
+    engram_layer_scales: Optional[str] = None,
+    vram_mib: Optional[float] = None,
+) -> str:
+    size_tag = ""
+    if os.path.isfile(model_or_hf):
+        try:
+            size_tag = f":sz={os.path.getsize(model_or_hf)}"
+        except OSError:
+            size_tag = ""
+    gpu_tag = (gpu_name or "unknown").strip().lower().replace(" ", "_")
+    model_tag = os.path.basename(model_or_hf) if os.path.isfile(model_or_hf) else model_or_hf
+    eng_tag = os.path.basename(engram_file) if engram_file else "off"
+    sc_tag = engram_layer_scales or "default"
+    v_tag = int(round(vram_mib)) if vram_mib is not None else 0
+    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}|p=4_ink"
+
+
+def autotune_inkling_server(
+    bin_path: str,
+    vram_mib: float,
+    model: Optional[str] = None,
+    hf_repo: Optional[str] = None,
+    dev: Optional[str] = None,
+    ctx: int = 16384,
+    threads: Optional[int] = None,
+    engram_file: Optional[str] = None,
+    engram_layer_scales: Optional[str] = None,
+    reasoning_budget: Optional[int] = None,
+    workload: str = "balanced",
+    gpu_name: Optional[str] = None,
+    cache_path: str = DEFAULT_AUTOTUNE_CACHE,
+    gpu: Optional[Dict[str, object]] = None,
+) -> Dict[str, object]:
+    """Empirical loop-aware auto-tuner for Inkling-2-Mini (< 8 GB SubMoE-Loop).
+
+    0. Starts at the instant loop-aware outer-offload profile and measures real free VRAM after full-ubatch prefill.
+       If OOM occurs (or virtual `--vram-gb` budget is exceeded), steps outer offload up (+1 layer at a time, preserving L6-L17).
+    1. If safe headroom (>= 350 MiB) exists and outer layers are offloaded, tries pulling 1-2 outer layers back onto GPU.
+    2. On the winning placement, tries `-ub 512` vs `-ub 256` if headroom allows.
+    3. Saves the fastest OOM-proof placement atomically to `cache_path`.
+    """
+    n_threads = threads if threads is not None else max(4, min(10, (os.cpu_count() or 8) // 2))
+    gpu = gpu or {}
+    backend = gpu.get("backend")
+    base_prof = select_inkling_profile(
+        vram_mib, ctx=ctx, backend=str(backend) if backend else None,
+        engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+        reasoning_budget=reasoning_budget,
+    )
+    start_off = int(base_prof["offload_count"])
+    start_ub = int(base_prof["ub_size"])
+    start_b = int(base_prof["b_size"])
+    total_hw = float(gpu["total_mib"]) if gpu.get("total_mib") else vram_mib
+    vram_cap_slack = max(0.0, total_hw - vram_mib)
+    probes: List[Dict[str, object]] = []
+
+    def eff_free(free_mib: Optional[int]) -> Optional[int]:
+        if free_mib is None:
+            return None
+        return int(round(float(free_mib) - vram_cap_slack))
+
+    min_free_mib = 320 if (str(backend or "").strip().upper() != "CUDA" and ctx >= 65536) else 100
+
+    def probe(label: str, off: int, ub: int) -> Dict[str, object]:
+        b = max(start_b, ub)
+        print(f"[auto-tune inkling] {label} (offload={off}, -ub {ub}) ...", flush=True)
+        r = _run_inkling_probe(
+            bin_path, model, hf_repo, dev, ctx, n_threads,
+            offload_count=off, b_size=b, ub_size=ub,
+            engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+            reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu,
+        )
+        ef = eff_free(r.get("free_mib") if isinstance(r.get("free_mib"), int) else None)
+        r["effective_free_mib"] = ef
+        if r["ok"] and ef is not None and ef < min_free_mib:
+            r["ok"] = False
+            r["error"] = f"exceeded VRAM safety floor (effective_free={ef} MiB < {min_free_mib} MiB)"
+        if r["ok"]:
+            r["score"] = round(score_workload_tps(float(r["code_tps"]), float(r["prose_tps"]), workload), 2)
+            pp_s = f" pp={r['pp_tps']}" if r.get("pp_tps") else ""
+            print(f"[auto-tune inkling]   code={r['code_tps']} prose={r['prose_tps']} score={r['score']}{pp_s} free={ef} MiB", flush=True)
+        else:
+            print(f"[auto-tune inkling]   skipped/failed: {r.get('error')}", flush=True)
+        probes.append(r)
+        return r
+
+    # Probe 0: instant profile (stepping outer offload UP on OOM / VRAM budget exceed)
+    best: Dict[str, object] = {"ok": False}
+    for delta in (0, 1, 2, 4, 6):
+        cand = min(len(INKLING_OFFLOAD_ORDER), start_off + delta)
+        r = probe(f"Probe 0{' (safe fallback)' if delta else ''}", cand, start_ub)
+        if r["ok"]:
+            best = r
+            break
+    if not best["ok"]:
+        raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {best.get('error')}")
+
+    def keep_faster(r: Dict[str, object], allow_pp_win: bool = False) -> None:
+        nonlocal best
+        if not r["ok"]:
+            return
+        if float(r["score"]) > float(best["score"]):
+            best = r
+            return
+        if allow_pp_win:
+            cur_pp = float(best.get("pp_tps") or 0.0)
+            new_pp = float(r.get("pp_tps") or 0.0)
+            if cur_pp > 0 and new_pp >= cur_pp * 1.05 and float(r["score"]) >= float(best["score"]) * 0.98:
+                best = r
+
+    # Step 1: if headroom >= 350 MiB and outer layers are spilled, try pulling up to 2 layers back to GPU
+    if int(best["offload_count"]) > 0 and (best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350):
+        for step_down in (1, 2):
+            cand = int(best["offload_count"]) - 1
+            if cand < 0:
+                break
+            r = probe(f"Step 1.{step_down}: pull 1 outer layer back to GPU", cand, int(best["ub_size"]))
+            prev = best
+            keep_faster(r)
+            if best is prev or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 350):
+                break
+
+    # Step 2: test alternate ubatch (256 <-> 512, or 512 -> 1024 on 12+ GB cards with >= 450 MiB headroom)
+    cur_ub = int(best["ub_size"])
+    cand_ubs: List[int] = []
+    if cur_ub == 256:
+        cand_ubs = [512]
+    elif cur_ub == 512:
+        if vram_mib >= 11264 or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) >= 450):
+            cand_ubs = [1024]
+    elif cur_ub == 1024 and best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 250:
+        cand_ubs = [512]
+    for alt_ub in cand_ubs:
+        need_headroom = 450 if alt_ub >= 1024 else 180
+        if alt_ub < cur_ub or best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= need_headroom:
+            r = probe(f"Step 2: test -ub {alt_ub}", int(best["offload_count"]), alt_ub)
+            keep_faster(r, allow_pp_win=(alt_ub > cur_ub))
+
+    key = make_inkling_autotune_key(
+        gpu_name, str(hf_repo or model), ctx, workload=workload,
+        backend=str(backend) if backend else None,
+        engram_file=engram_file, engram_layer_scales=engram_layer_scales, vram_mib=vram_mib,
+    )
+    entry: Dict[str, object] = {
+        "model_family": "inkling2loop",
+        "probe_protocol": "inkling_loop_aware_v4",
+        "offload_count": int(best["offload_count"]),
+        "ot_pattern": best["ot_pattern"],
+        "b_size": int(best["b_size"]),
+        "ub_size": int(best["ub_size"]),
+        "effective_free_mib": best["effective_free_mib"],
+        "code_tps": best["code_tps"],
+        "prose_tps": best["prose_tps"],
+        "score": best["score"],
+        "workload": workload,
+        "engram_file": engram_file,
+        "engram_layer_scales": engram_layer_scales,
+        "tuned_at": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+        "probes": probes,
+    }
+    save_autotune_cache(cache_path, key, entry)
+    print(
+        f"[auto-tune inkling] Winner saved to {cache_path}: offload={entry['offload_count']} "
+        f"(-ot {entry['ot_pattern'] or 'NONE'}), -ub {entry['ub_size']} "
+        f"(code={entry['code_tps']}, prose={entry['prose_tps']}, score={entry['score']})",
+        flush=True,
+    )
+    return entry
+
+
 def select_llama_profile(
     vram_mib: float,
     ctx: int = 131072,
@@ -849,20 +1363,39 @@ def build_llama_command(
     ncmoe_override: Optional[int] = None,
     load_mode: Optional[str] = None,
     parallel: int = 1,
+    backend: Optional[str] = None,
+    engram_file: Optional[str] = None,
+    engram_layer_scales: Optional[str] = None,
+    reasoning_budget: Optional[int] = None,
+    offload_count_override: Optional[int] = None,
+    ub_override: Optional[int] = None,
 ) -> Tuple[List[str], Dict[str, object], str]:
     """Builds the auto-tuned llama-server command for either a local GGUF path or a HF repo."""
     if bool(model) == bool(hf_repo):
         raise ValueError("Provide exactly one of `model` or `hf_repo`.")
-    prof = select_llama_profile(
-        vram_mib,
-        ctx=ctx,
-        enable_mtp=enable_mtp,
-        moe_cache_mib=moe_cache_mib,
-        moe_cache_cpu_share=moe_cache_cpu_share,
-        mtp_n_max_override=mtp_n_max_override,
-        ncmoe_override=ncmoe_override,
-        load_mode=load_mode,
-    )
+    inkling = is_inkling_loop_model(model, hf_repo)
+    if inkling:
+        prof = select_inkling_profile(
+            vram_mib,
+            ctx=ctx,
+            backend=backend,
+            engram_file=engram_file,
+            engram_layer_scales=engram_layer_scales,
+            reasoning_budget=reasoning_budget,
+            offload_count_override=offload_count_override,
+            ub_override=ub_override,
+        )
+    else:
+        prof = select_llama_profile(
+            vram_mib,
+            ctx=ctx,
+            enable_mtp=enable_mtp,
+            moe_cache_mib=moe_cache_mib,
+            moe_cache_cpu_share=moe_cache_cpu_share,
+            mtp_n_max_override=mtp_n_max_override,
+            ncmoe_override=ncmoe_override,
+            load_mode=load_mode,
+        )
     bin_path = find_llama_server(llama_server) or "llama-server"
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
     cmd: List[str] = [bin_path]
@@ -875,27 +1408,46 @@ def build_llama_command(
     cmd.extend(prof["flags"])
     # One user, like the auto-tune probes. Left out, llama-server reserves room for several (+220 MiB at 64K, Exp 56).
     cmd.extend(["-np", str(max(1, int(parallel)))])
-    cmd.extend(["-t", str(n_threads), "--host", host, "--port", str(port), "--alias", "qwen4-35b-a3b"])
+    alias = "inkling-2-mini-submoe-loop" if inkling else "qwen4-35b-a3b"
+    cmd.extend(["-t", str(n_threads), "--host", host, "--port", str(port), "--alias", alias])
     return cmd, prof, bin_path
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Auto-tuned 128K llama-server launcher for MoE GGUF models")
+    parser = argparse.ArgumentParser(
+        prog="submoe-serve",
+        description="Auto-tuned local llama-server launcher for SubMoE (Qwen4/Qwen3 & Inkling-2-Mini <8 GB)",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog=(
+            "Examples:\n"
+            "  # Inkling-2-Mini (<8 GB) — instant 8 GB GPU auto-profile + --auto-tune:\n"
+            "  submoe-serve --hf kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF:Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf --ctx 65536 --auto-tune\n\n"
+            "  # Inkling-2-Mini + Stage 4 W_deq RAM Engram (#1 BFCL 89.67%, +13 MiB VRAM):\n"
+            "  submoe-serve -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf --engram-file stage4_wdeq_l2l5.engram --ctx 16384\n\n"
+            "  # Qwen4-35B-A3B T2-Fast-v2 (4–16 GB GPU):\n"
+            "  submoe-serve -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --ctx 65536 --auto-tune"
+        ),
+    )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--model", "-m", default=None, help="Path to MoE GGUF (shard 1 if split)")
-    src.add_argument("--hf", default=None, help="Hugging Face repo (e.g. kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)")
+    src.add_argument("--hf", default=None, help="Hugging Face repo (e.g. kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF or Qwen4-35B-A3B-SubMoE-T2-GGUF)")
     parser.add_argument("--llama-server", default=None, help="Path to llama-server binary (auto-detected)")
     parser.add_argument("--vram-gb", type=float, default=None, help="Override GPU VRAM in GB")
     parser.add_argument("--ram-gb", type=float, default=None, help="Override host system RAM in GB (for shard-2 tip)")
-    parser.add_argument("--ctx", type=int, default=131072, help="Context length (default: 131072 = 128K)")
+    parser.add_argument("--ctx", type=int, default=None, help="Context length (default: 131072 for Qwen4/Qwen3; 16384 on <=8 GB or 126976 on >=12 GB for Inkling-2-Mini)")
     parser.add_argument("--threads", "-t", type=int, default=max(4, min(8, (os.cpu_count() or 6) // 2)), help="Physical CPU threads (default: physical cores, capped 4-8)")
     parser.add_argument("--dev", default=None, help="Optional llama.cpp device flag (e.g. Vulkan1, CUDA0)")
-    parser.add_argument("--skip-tau", type=float, default=0.0, help="Optional SUBMOE_SKIP_TAU for patched libggml-cpu.so (recommended: 0.10)")
-    parser.add_argument("--moe-cache-mib", type=int, default=None, help="Override --moe-cache-mib (0 disables cache)")
-    parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (default 0.90 when cache enabled)")
-    parser.add_argument("--load-mode", default=None, help="Override -lm. 'none' keeps the experts in RAM; on CUDA use it with --moe-cache-cpu-share 0")
-    parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max")
-    parser.add_argument("--auto-tune", action="store_true", help="Empirically tune cache size, cpu-share & MTP n_max (a few minutes once, cached)")
+    parser.add_argument("--skip-tau", type=float, default=0.0, help="Optional SUBMOE_SKIP_TAU for patched libggml-cpu.so (Qwen4, recommended: 0.10)")
+    parser.add_argument("--moe-cache-mib", type=int, default=None, help="Override --moe-cache-mib (Qwen4/Qwen3; 0 disables cache)")
+    parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (Qwen4/Qwen3; default 0.90)")
+    parser.add_argument("--load-mode", default=None, help="Override -lm (Qwen4/Qwen3; 'none' keeps experts in RAM on CUDA)")
+    parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max (Qwen4)")
+    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. stage4_wdeq_l2l5.engram; requires 67-line llama.cpp patch)")
+    parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for 98%% Thai Agent)")
+    parser.add_argument("--reasoning-budget", type=int, default=None, help="Optional thinking token budget for Inkling-2-Mini (e.g. 768 or -1 for unlimited)")
+    parser.add_argument("--offload-layers", type=int, default=None, help="Override number of outer MoE layers offloaded to CPU RAM for Inkling-2-Mini")
+    parser.add_argument("--ub", type=int, default=None, help="Override micro-batch size (-ub) for Inkling-2-Mini")
+    parser.add_argument("--auto-tune", action="store_true", help="Empirically tune offload/cache & batch settings (a few minutes once, cached)")
     parser.add_argument("--retune", action="store_true", help="Force re-running --auto-tune even if a cached entry exists")
     parser.add_argument("--workload", choices=["balanced", "code", "prose"], default="balanced", help="Scoring target for --auto-tune (default: balanced)")
     parser.add_argument("--autotune-cache", default=DEFAULT_AUTOTUNE_CACHE, help="Path to persistent auto-tune JSON cache")
@@ -912,66 +1464,121 @@ def main() -> None:
     is_nvidia = bool(gpu_name) and any(x in str(gpu_name).lower() for x in ("nvidia", "rtx", "gtx"))
     vram_mib = (args.vram_gb * 1024.0) if args.vram_gb is not None else float(gpu["total_mib"] or 4096.0)
     ram_gib = args.ram_gb if args.ram_gb is not None else detect_system_ram_gib()
-    shard2_rec = recommend_shard2_for_ram(ram_gib)
+    inkling = is_inkling_loop_model(args.model, args.hf)
+    ctx = args.ctx if args.ctx is not None else (default_inkling_ctx(vram_mib) if inkling else 131072)
+    eff_dev = args.dev
+    if inkling and eff_dev is None and gpu.get("multi_or_igpu") and gpu.get("device_id"):
+        # Pin the selected discrete GPU so llama-server never splits across a slow iGPU or 2nd GPU (6.5x Vulkan trap!)
+        eff_dev = str(gpu["device_id"])
 
     cache_mib = args.moe_cache_mib
     cpu_share = args.moe_cache_cpu_share
     mtp_override = args.mtp_n_max
     load_mode = args.load_mode
     ncmoe_override: Optional[int] = None
-    enable_mtp = not args.no_mtp
+    offload_override = args.offload_layers
+    ub_override = args.ub
+    enable_mtp = (not args.no_mtp) and (not inkling)
     tune_source = "instant-profile"
 
+    if args.engram_file and not args.dry_run:
+        if not os.path.isfile(args.engram_file):
+            raise SystemExit(f"Error: Engram sidecar not found: {args.engram_file}")
+        if (os.path.isfile(bin_path) or shutil.which(bin_path)) and not llama_supports_engram(bin_path):
+            raise SystemExit(
+                f"Error: {bin_path} does not support --engram-file.\n"
+                "Apply the 67-line patch in models/inkling-2-mini/llama_cpp_engram/ or omit --engram-file to run Standalone on stock llama.cpp."
+            )
+
     if args.auto_tune:
-        key = make_autotune_key(gpu_name, str(args.hf or args.model), args.ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib, args.ctx)[1]), backend=backend)
-        cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
-        if key in cached and not args.retune:
-            entry = cached[key]
-            tune_source = f"autotune-cache ({args.autotune_cache})"
-            print(f"Auto-Tune    : Loaded cached result for {key}")
+        if inkling:
+            key = make_inkling_autotune_key(
+                gpu_name, str(args.hf or args.model), ctx, workload=args.workload,
+                backend=str(backend) if backend else None,
+                engram_file=args.engram_file, engram_layer_scales=args.engram_layer_scales, vram_mib=vram_mib,
+            )
+            cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
+            if key in cached and not args.retune:
+                entry = cached[key]
+                tune_source = f"autotune-cache ({args.autotune_cache})"
+                print(f"Auto-Tune    : Loaded cached result for {key}")
+            else:
+                if not os.path.isfile(bin_path) and shutil.which(bin_path) is None:
+                    raise SystemExit(f"Error: llama-server binary not found ({bin_path}). Pass --llama-server /path/to/llama-server.")
+                try:
+                    entry = autotune_inkling_server(
+                        bin_path=bin_path,
+                        vram_mib=vram_mib,
+                        model=args.model,
+                        hf_repo=args.hf,
+                        dev=eff_dev,
+                        ctx=ctx,
+                        threads=args.threads,
+                        engram_file=args.engram_file,
+                        engram_layer_scales=args.engram_layer_scales,
+                        reasoning_budget=args.reasoning_budget,
+                        workload=args.workload,
+                        gpu_name=gpu_name,
+                        cache_path=args.autotune_cache,
+                        gpu=gpu,
+                    )
+                except RuntimeError as e:
+                    raise SystemExit(f"Error: {e}")
+                tune_source = f"autotune-fresh ({args.autotune_cache})"
+            if offload_override is None and entry.get("offload_count") is not None:
+                offload_override = int(entry["offload_count"])
+            if ub_override is None and entry.get("ub_size") is not None:
+                ub_override = int(entry["ub_size"])
         else:
-            if not os.path.isfile(bin_path) and shutil.which(bin_path) is None:
-                raise SystemExit(f"Error: llama-server binary not found ({bin_path}). Pass --llama-server /path/to/llama-server.")
-            try:
-                entry = autotune_llama_server(
-                    bin_path=bin_path,
-                    vram_mib=vram_mib,
-                    model=args.model,
-                    hf_repo=args.hf,
-                    dev=args.dev,
-                    ctx=args.ctx,
-                    threads=args.threads,
-                    skip_tau=args.skip_tau,
-                    enable_mtp=enable_mtp,
-                    workload=args.workload,
-                    gpu_name=gpu_name,
-                    cache_path=args.autotune_cache,
-                    gpu=gpu,
-                )
-            except RuntimeError as e:
-                raise SystemExit(f"Error: {e}")
-            tune_source = f"autotune-fresh ({args.autotune_cache})"
-        if cache_mib is None:
-            cache_mib = int(entry.get("moe_cache_mib", 0))
-        if cpu_share is None and entry.get("moe_cache_cpu_share") is not None:
-            cpu_share = float(entry["moe_cache_cpu_share"])
-        if load_mode is None and args.moe_cache_mib is None and args.moe_cache_cpu_share is None:
-            load_mode = entry.get("load_mode")  # tuned together with the cache size and the CPU share
-        if entry.get("ncmoe") is not None and cache_mib == 0:
-            ncmoe_override = int(entry["ncmoe"])
-        if mtp_override is None:
-            mtp_override = int(entry.get("mtp_n_max", 0))
-        if not entry.get("mtp_supported", True):
-            enable_mtp = False
+            key = make_autotune_key(gpu_name, str(args.hf or args.model), ctx, args.skip_tau, args.workload, ub_size=int(batch_sizes_for_vram(vram_mib, ctx)[1]), backend=backend)
+            cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
+            if key in cached and not args.retune:
+                entry = cached[key]
+                tune_source = f"autotune-cache ({args.autotune_cache})"
+                print(f"Auto-Tune    : Loaded cached result for {key}")
+            else:
+                if not os.path.isfile(bin_path) and shutil.which(bin_path) is None:
+                    raise SystemExit(f"Error: llama-server binary not found ({bin_path}). Pass --llama-server /path/to/llama-server.")
+                try:
+                    entry = autotune_llama_server(
+                        bin_path=bin_path,
+                        vram_mib=vram_mib,
+                        model=args.model,
+                        hf_repo=args.hf,
+                        dev=eff_dev,
+                        ctx=ctx,
+                        threads=args.threads,
+                        skip_tau=args.skip_tau,
+                        enable_mtp=enable_mtp,
+                        workload=args.workload,
+                        gpu_name=gpu_name,
+                        cache_path=args.autotune_cache,
+                        gpu=gpu,
+                    )
+                except RuntimeError as e:
+                    raise SystemExit(f"Error: {e}")
+                tune_source = f"autotune-fresh ({args.autotune_cache})"
+            if cache_mib is None:
+                cache_mib = int(entry.get("moe_cache_mib", 0))
+            if cpu_share is None and entry.get("moe_cache_cpu_share") is not None:
+                cpu_share = float(entry["moe_cache_cpu_share"])
+            if load_mode is None and args.moe_cache_mib is None and args.moe_cache_cpu_share is None:
+                load_mode = entry.get("load_mode")  # tuned together with the cache size and the CPU share
+            if entry.get("ncmoe") is not None and cache_mib == 0:
+                ncmoe_override = int(entry["ncmoe"])
+            if mtp_override is None:
+                mtp_override = int(entry.get("mtp_n_max", 0))
+            if not entry.get("mtp_supported", True):
+                enable_mtp = False
 
     cmd, prof, bin_path = build_llama_command(
         vram_mib=vram_mib,
         model=args.model,
         hf_repo=args.hf,
         llama_server=args.llama_server,
-        ctx=args.ctx,
+        ctx=ctx,
         threads=args.threads,
-        dev=args.dev,
+        dev=eff_dev,
         parallel=args.parallel,
         host=args.host,
         port=args.port,
@@ -981,24 +1588,41 @@ def main() -> None:
         mtp_n_max_override=mtp_override,
         ncmoe_override=ncmoe_override,
         load_mode=load_mode,
+        backend=str(backend) if backend else None,
+        engram_file=args.engram_file,
+        engram_layer_scales=args.engram_layer_scales,
+        reasoning_budget=args.reasoning_budget,
+        offload_count_override=offload_override,
+        ub_override=ub_override,
     )
 
+    print(f"Model Family : {'Inkling-2-Mini (SubMoE-Loop)' if inkling else 'Qwen4/Qwen3 (SubMoE-Splice)'}")
     print(f"GPU Detected : {gpu_name or 'Unknown'} ({vram_mib/1024.0:.1f} GB VRAM)")
     if gpu["total_mib"] is None and args.vram_gb is None:
         print("               No card found, so this assumes 4 GB. Pass --vram-gb with the size of your card.")
     print(f"RAM Detected : {f'{ram_gib:.1f} GB' if ram_gib is not None else 'Unknown'}")
-    print(f"Shard-2 Tip  : {shard2_rec['shard2_quant']} (~{shard2_rec['total_gb']} GB total) — {shard2_rec['reason']}")
+    if inkling:
+        if args.engram_file:
+            print(f"Engram Mode  : {args.engram_file} (scales={args.engram_layer_scales or '1.0 default'}, +13 MiB GPU VRAM)")
+        else:
+            print("Engram Mode  : OFF (Standalone stock llama.cpp; pass --engram-file stage4_wdeq_l2l5.engram for #1 BFCL 89.67%)")
+    else:
+        shard2_rec = recommend_shard2_for_ram(ram_gib)
+        print(f"Shard-2 Tip  : {shard2_rec['shard2_quant']} (~{shard2_rec['total_gb']} GB total) — {shard2_rec['reason']}")
     print(f"Tuning Mode  : {tune_source}")
     print(f"Profile      : {prof['tier']}")
     if is_nvidia and backend != "CUDA":
-        print("Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!")
-    if is_nvidia and backend == "CUDA" and prof["moe_cache_mib"] and not args.auto_tune:
+        if inkling:
+            print("Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — uses much less compute VRAM at 64K–124K!")
+        else:
+            print("Tip (NVIDIA) : Use a CUDA-enabled llama-server build (NOT Vulkan) — +42%-51% faster 128K decode on 4 GB laptops!")
+    if (not inkling) and is_nvidia and backend == "CUDA" and prof["moe_cache_mib"] and not args.auto_tune:
         print("Tip (NVIDIA) : --auto-tune also tries -lm none, which was 10 % faster on a GTX 1660 SUPER")
-    if is_nvidia and backend != "Vulkan" and int(prof["mtp_n_max"]) >= 2:
+    if (not inkling) and is_nvidia and backend != "Vulkan" and int(prof["mtp_n_max"]) >= 2:
         print("Note         : some NVIDIA PCs crash when MTP guesses 2 or more words (llama.cpp issue 33673). If yours does, add --mtp-n-max 1")
-    if args.skip_tau > 0:
+    if (not inkling) and args.skip_tau > 0:
         print(f"Skip Env     : SUBMOE_SKIP_TAU={args.skip_tau:.2f} (requires patched libggml-cpu.so)")
-    print(f"Command      : {' '.join(cmd)}")
+    print(f"Command      : {' '.join(cmd)}", flush=True)
     if args.dry_run:
         return
 
