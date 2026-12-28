@@ -93,6 +93,14 @@ def detect_gguf_architecture(model_path: Optional[str]) -> Optional[str]:
     return None
 
 
+def hf_model_args(ref: str) -> List[str]:
+    """llama-server flags for `user/repo`, `user/repo:tag` or `user/repo:file.gguf`. llama-server itself rejects a file name after the colon."""
+    repo, _, tail = ref.partition(":")
+    if tail.lower().endswith(".gguf"):
+        return ["-hf", repo, "--hf-file", tail]
+    return ["-hf", ref]
+
+
 def is_inkling_loop_model(model: Optional[str] = None, hf_repo: Optional[str] = None) -> bool:
     """Returns True for Inkling-2-Mini / SubMoE-Loop (`inkling2loop`) models."""
     arch = detect_gguf_architecture(model)
@@ -615,7 +623,7 @@ def _run_probe(
     url = f"http://127.0.0.1:{port}"
     cmd: List[str] = [bin_path]
     if hf_repo:
-        cmd.extend(["-hf", hf_repo])
+        cmd.extend(hf_model_args(hf_repo))
     else:
         cmd.extend(["-m", str(model)])
     if dev:
@@ -903,7 +911,7 @@ def _run_inkling_probe(
     url = f"http://127.0.0.1:{port}"
     cmd: List[str] = [bin_path]
     if hf_repo:
-        cmd.extend(["-hf", hf_repo])
+        cmd.extend(hf_model_args(hf_repo))
     else:
         cmd.extend(["-m", str(model)])
     if dev:
@@ -1400,7 +1408,7 @@ def build_llama_command(
     n_threads = threads if threads is not None else max(4, min(8, (os.cpu_count() or 6) // 2))
     cmd: List[str] = [bin_path]
     if hf_repo:
-        cmd.extend(["-hf", hf_repo])
+        cmd.extend(hf_model_args(hf_repo))
     else:
         cmd.extend(["-m", str(model)])
     if dev:
@@ -1408,7 +1416,7 @@ def build_llama_command(
     cmd.extend(prof["flags"])
     # One user, like the auto-tune probes. Left out, llama-server reserves room for several (+220 MiB at 64K, Exp 56).
     cmd.extend(["-np", str(max(1, int(parallel)))])
-    alias = "inkling-2-mini-submoe-loop" if inkling else "qwen4-35b-a3b"
+    alias = "submoe-inkling-v1" if inkling else "qwen4-35b-a3b"
     cmd.extend(["-t", str(n_threads), "--host", host, "--port", str(port), "--alias", alias])
     return cmd, prof, bin_path
 
@@ -1421,16 +1429,16 @@ def main() -> None:
         epilog=(
             "Examples:\n"
             "  # Inkling-2-Mini (<8 GB) — instant 8 GB GPU auto-profile + --auto-tune:\n"
-            "  submoe-serve --hf kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF:Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf --ctx 65536 --auto-tune\n\n"
-            "  # Inkling-2-Mini + Stage 4 W_deq RAM Engram (#1 BFCL 89.67%, +13 MiB VRAM):\n"
-            "  submoe-serve -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf --engram-file stage4_wdeq_l2l5.engram --ctx 16384\n\n"
-            "  # Qwen4-35B-A3B T2-Fast-v2 (4–16 GB GPU):\n"
-            "  submoe-serve -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --ctx 65536 --auto-tune"
+            "  submoe-serve --hf kim2548TH/SubMoE-Inkling-GGUF --ctx 65536 --auto-tune\n\n"
+            "  # With the experimental memory file (needs a patched llama.cpp):\n"
+            "  submoe-serve -m SubMoE-Inkling-v1.gguf --engram-file SubMoE-Inkling-v1-memory.engram --ctx 16384\n\n"
+            "  # SubMoE-Qwen4 v2 (4–16 GB GPU):\n"
+            "  submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF:v2 --ctx 65536 --auto-tune"
         ),
     )
     src = parser.add_mutually_exclusive_group(required=True)
     src.add_argument("--model", "-m", default=None, help="Path to MoE GGUF (shard 1 if split)")
-    src.add_argument("--hf", default=None, help="Hugging Face repo (e.g. kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF or Qwen4-35B-A3B-SubMoE-T2-GGUF)")
+    src.add_argument("--hf", default=None, help="Hugging Face repo, with an optional :tag or :file.gguf (e.g. kim2548TH/SubMoE-Inkling-GGUF or kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF:v2)")
     parser.add_argument("--llama-server", default=None, help="Path to llama-server binary (auto-detected)")
     parser.add_argument("--vram-gb", type=float, default=None, help="Override GPU VRAM in GB")
     parser.add_argument("--ram-gb", type=float, default=None, help="Override host system RAM in GB (for shard-2 tip)")
@@ -1442,8 +1450,8 @@ def main() -> None:
     parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (Qwen4/Qwen3; default 0.90)")
     parser.add_argument("--load-mode", default=None, help="Override -lm (Qwen4/Qwen3; 'none' keeps experts in RAM on CUDA)")
     parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max (Qwen4)")
-    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. stage4_wdeq_l2l5.engram; requires 67-line llama.cpp patch)")
-    parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for 98%% Thai Agent)")
+    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v1-memory.engram; requires 67-line llama.cpp patch)")
+    parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for a weaker effect)")
     parser.add_argument("--reasoning-budget", type=int, default=None, help="Optional thinking token budget for Inkling-2-Mini (e.g. 768 or -1 for unlimited)")
     parser.add_argument("--offload-layers", type=int, default=None, help="Override number of outer MoE layers offloaded to CPU RAM for Inkling-2-Mini")
     parser.add_argument("--ub", type=int, default=None, help="Override micro-batch size (-ub) for Inkling-2-Mini")
@@ -1605,7 +1613,7 @@ def main() -> None:
         if args.engram_file:
             print(f"Engram Mode  : {args.engram_file} (scales={args.engram_layer_scales or '1.0 default'}, +13 MiB GPU VRAM)")
         else:
-            print("Engram Mode  : OFF (Standalone stock llama.cpp; pass --engram-file stage4_wdeq_l2l5.engram for #1 BFCL 89.67%)")
+            print("Engram Mode  : OFF (stock llama.cpp is enough; --engram-file adds the experimental memory file)")
     else:
         shard2_rec = recommend_shard2_for_ram(ram_gib)
         print(f"Shard-2 Tip  : {shard2_rec['shard2_quant']} (~{shard2_rec['total_gb']} GB total) — {shard2_rec['reason']}")

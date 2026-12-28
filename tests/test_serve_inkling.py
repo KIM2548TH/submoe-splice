@@ -35,9 +35,14 @@ class InklingDetectionAndOffload(unittest.TestCase):
             self.assertFalse(S.is_inkling_loop_model(model=q))
 
     def test_detects_inkling_from_hf_repo_and_filename_without_touching_qwen(self):
+        self.assertTrue(S.is_inkling_loop_model(hf_repo="kim2548TH/SubMoE-Inkling-GGUF"))
+        self.assertTrue(S.is_inkling_loop_model(model="SubMoE-Inkling-v1.gguf"))
+        self.assertFalse(S.is_inkling_loop_model(hf_repo="kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF"))
+        self.assertFalse(S.is_inkling_loop_model(hf_repo="kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF:v2"))
+
+    def test_the_first_release_names_still_work(self):
         self.assertTrue(S.is_inkling_loop_model(hf_repo="kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF"))
         self.assertTrue(S.is_inkling_loop_model(model="Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf"))
-        self.assertFalse(S.is_inkling_loop_model(hf_repo="kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF"))
 
     def test_ot_pattern_never_spills_loop_core_for_up_to_12_layers(self):
         self.assertIsNone(S.make_inkling_ot_pattern(0))
@@ -94,21 +99,21 @@ class InklingDetectionAndOffload(unittest.TestCase):
     def test_build_command_supports_engram_and_scales(self):
         cmd, prof, _ = S.build_llama_command(
             vram_mib=8192,
-            model="Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+            model="SubMoE-Inkling-v1.gguf",
             ctx=16384,
             backend="CUDA",
-            engram_file="stage4_wdeq_l2l5.engram",
+            engram_file="SubMoE-Inkling-v1-memory.engram",
             engram_layer_scales="*:0.7",
             reasoning_budget=768,
         )
         self.assertEqual(prof["model_family"], "inkling2loop")
         self.assertIn("--engram-file", cmd)
-        self.assertIn("stage4_wdeq_l2l5.engram", cmd)
+        self.assertIn("SubMoE-Inkling-v1-memory.engram", cmd)
         self.assertIn("--engram-layer-scales", cmd)
         self.assertIn("*:0.7", cmd)
         self.assertIn("--reasoning-budget", cmd)
         self.assertIn("768", cmd)
-        self.assertIn("inkling-2-mini-submoe-loop", cmd)
+        self.assertIn("submoe-inkling-v1", cmd)
         self.assertNotIn("-cmoe", cmd)
         self.assertNotIn("--spec-type", cmd)
 
@@ -128,7 +133,7 @@ class InklingAutoTune(unittest.TestCase):
         gpu = {"name": "RTX 4060", "total_mib": 8192, "backend": "CUDA", "source": "nvidia-smi"}
         with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), redirect_stdout(io.StringIO()):
             e = S.autotune_inkling_server(
-                "llama-server", 8192, model="Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+                "llama-server", 8192, model="SubMoE-Inkling-v1.gguf",
                 ctx=65536, gpu=gpu, cache_path=os.path.join(d, "a.json"),
             )
         self.assertEqual(e["model_family"], "inkling2loop")
@@ -139,7 +144,7 @@ class InklingAutoTune(unittest.TestCase):
         buf = io.StringIO()
         argv = [
             "submoe-serve",
-            "-m", "Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+            "-m", "SubMoE-Inkling-v1.gguf",
             "--vram-gb", "8",
             "--dry-run",
         ]
@@ -165,7 +170,7 @@ class InklingAutoTune(unittest.TestCase):
         gpu = {"name": "RTX 4060", "total_mib": 8192, "backend": "CUDA", "source": "nvidia-smi"}
         with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), redirect_stdout(io.StringIO()):
             e = S.autotune_inkling_server(
-                "llama-server", 8192, model="Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+                "llama-server", 8192, model="SubMoE-Inkling-v1.gguf",
                 ctx=65536, gpu=gpu, cache_path=os.path.join(d, "a.json"),
             )
         self.assertEqual(e["offload_count"], 5)
@@ -174,9 +179,9 @@ class InklingAutoTune(unittest.TestCase):
         buf = io.StringIO()
         argv = [
             "submoe-serve",
-            "--hf", "kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF:Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+            "--hf", "kim2548TH/SubMoE-Inkling-GGUF:SubMoE-Inkling-v1.gguf",
             "--vram-gb", "8",
-            "--engram-file", "stage4_wdeq_l2l5.engram",
+            "--engram-file", "SubMoE-Inkling-v1-memory.engram",
             "--dry-run",
         ]
         with patch.object(sys, "argv", argv), \
@@ -186,8 +191,35 @@ class InklingAutoTune(unittest.TestCase):
         out = buf.getvalue()
         self.assertIn("Inkling-2-Mini (SubMoE-Loop)", out)
         self.assertIn("-c 16384", out)
-        self.assertIn("--engram-file stage4_wdeq_l2l5.engram", out)
+        self.assertIn("--engram-file SubMoE-Inkling-v1-memory.engram", out)
         self.assertNotIn("--spec-type", out)
+
+
+class HuggingFaceNames(unittest.TestCase):
+    """llama-server b13385 answers "no GGUF files found" to `-hf repo:file.gguf`; the file has to go in --hf-file."""
+
+    def command(self, hf):
+        out = io.StringIO()
+        argv = ["submoe-serve", "--hf", hf, "--llama-server", "/bin/true", "--vram-gb", "8", "--ctx", "16384", "--dry-run"]
+        with patch.object(sys, "argv", argv), redirect_stdout(out):
+            S.main()
+        return next(l for l in out.getvalue().splitlines() if l.startswith("Command")).split()
+
+    def test_a_file_name_goes_to_hf_file(self):
+        for repo, name in (
+            ("kim2548TH/SubMoE-Inkling-GGUF", "SubMoE-Inkling-v1.gguf"),
+            ("kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF", "Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf"),
+            ("kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", "Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf"),
+        ):
+            cmd = self.command(f"{repo}:{name}")
+            self.assertEqual(cmd[cmd.index("-hf") + 1], repo)
+            self.assertEqual(cmd[cmd.index("--hf-file") + 1], name)
+
+    def test_a_plain_repo_or_a_tag_is_passed_on_unchanged(self):
+        for ref in ("kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF", "unsloth/Qwen4-35B-A3B-GGUF:UD-IQ2_XXS"):
+            cmd = self.command(ref)
+            self.assertEqual(cmd[cmd.index("-hf") + 1], ref)
+            self.assertNotIn("--hf-file", cmd)
 
 
 class FirstDownload(unittest.TestCase):
