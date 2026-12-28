@@ -20,9 +20,11 @@ language:
 pipeline_tag: text-generation
 ---
 
-# SubMoE-Inkling v1
+# SubMoE-Inkling v1 — 26.4B Looped-Transformer MoE in 7.98 GB (Up to 124K on 8 GB VRAM)
 
-**A 7.98 GB model for 8 GB cards.** Good at calling tools, code and math, and it speaks Thai. Runs on stock `llama.cpp`.
+**Small (7.98 GB — 2.62× smaller than 20.92 GB Qwen4-35B-A3B Q4_K_S) · Smart (ties Q4_K_S at 91.87% across 1,255 tool-calling, coding, math & Thai exams; #1 Micro 88.21%) · Long Context (4K–124K under an 8 GB VRAM cap).**
+
+Runs Thinking Machines Lab's 26.4B Looped-MoE (`Inkling-2-Mini`: 24 physical layers looped 3× into 48 effective layers) as **one single self-contained GGUF** (fine-tuned attention weights already merged inside) on stock `llama.cpp`, Ollama, and LM Studio — no plugin needed. Measured under ≤8 GB VRAM limits on 16/11 GB cards: **90 tok/s at 4K**, **84 tok/s at 16K**, **53 tok/s at 64K**, and **34 tok/s at 124K** on RX 9070 XT (est. **45–55 tok/s** on RTX 4060 at short context; native 8 GB card not yet measured).
 
 [![Interactive explorer: see what is inside the model and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/?f=ink)
 
@@ -99,7 +101,6 @@ By memory speed we expect about 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an
 | **`SubMoE-Inkling-v1.gguf`** | 7.98 GB | The complete model (**fine-tuned attention LoRA is already merged inside**). This single file is all you need. |
 | `SubMoE-Inkling-v1-memory.engram` | 2.17 GB, in RAM | Experimental memory table. Text prediction gets 2.0 to 2.5 % better in Thai and English, but the exam mean is lower, so it is off by default. |
 | `SubMoE-Inkling-v1-memory-full.engram` | 3.26 GB, in RAM | An earlier, larger table, kept for research. |
-| `SubMoE-Inkling-v1-lora.pt` | 70 MB | **Already merged into `SubMoE-Inkling-v1.gguf`** — you do not need this file to run the model. Uploaded only for researchers who want to apply it to other quantizations. |
 
 The memory files need a [67-line llama.cpp patch](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini/llama_cpp_engram); then add `--engram-file SubMoE-Inkling-v1-memory.engram`.
 

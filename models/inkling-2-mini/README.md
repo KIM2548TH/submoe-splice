@@ -1,6 +1,8 @@
-# SubMoE-Inkling v1
+# SubMoE-Inkling v1 — 26.4B Looped-Transformer MoE in 7.98 GB (Up to 124K on 8 GB VRAM)
 
-**A 7.98 GB model for 8 GB cards, made from Inkling-2-Mini.** Good at calling tools, code and math, and it speaks Thai. Runs on stock `llama.cpp`.
+**Small (7.98 GB — 2.62× smaller than 20.92 GB Qwen4-35B-A3B Q4_K_S) · Smart (ties Q4_K_S at 91.87% across 1,255 tool-calling, coding, math & Thai exams; #1 Micro 88.21%) · Long Context (4K–124K under an 8 GB VRAM cap).**
+
+Runs Thinking Machines Lab's 26.4B Looped-MoE (`Inkling-2-Mini`: 24 physical layers looped 3× into 48 effective layers) as **one single self-contained GGUF** (fine-tuned attention LoRA already merged inside) on stock `llama.cpp`, Ollama, and LM Studio — no plugin needed.
 
 [![See inside the model](https://img.shields.io/badge/Explorer-see%20inside%20the%20model-teal.svg)](https://kim2548th.github.io/submoe-explorer/?f=ink)
 [![Paper: SubMoE-Inkling PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20PDF-red.svg)](paper/submoe_loop_engram.pdf)
@@ -24,10 +26,9 @@ On 28 December 2026 the page and its files got these shorter names.
 
 | Released name | Name in the paper, scripts and raw results | Notes |
 |---|---|---|
-| `SubMoE-Inkling-v1.gguf` | `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf`, "Standalone", "Flagship" | **All-in-one single file** (LoRA already merged inside) |
+| `SubMoE-Inkling-v1.gguf` | `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf`, "Standalone", "Flagship" | **All-in-one single file** (S2v3 attention LoRA permanently merged inside — no separate LoRA file needed) |
 | `SubMoE-Inkling-v1-memory.engram` | `stage4_wdeq_l2l5.engram`, "Stage 4 W_deq" | Optional experimental RAM memory sidecar (`2.17 GB`) |
 | `SubMoE-Inkling-v1-memory-full.engram` | `stage1_clean_55m_final.engram`, "Stage 1, 3 sites" | Earlier 3-site table (`3.26 GB`), research only |
-| `SubMoE-Inkling-v1-lora.pt` | `s2v3_final_lora.pt`, "S2v3" | Already merged into `.gguf` — standalone research copy only |
 
 ---
 

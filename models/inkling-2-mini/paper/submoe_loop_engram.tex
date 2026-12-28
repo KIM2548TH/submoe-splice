@@ -92,7 +92,7 @@ We freeze Stage~1 Engram 100\% (verified bit-identical by SHA-256 \texttt{fca5b0
 Rather than re-quantizing merged BF16 checkpoints (which destroys Unsloth's dynamic \texttt{imatrix} calibration across 3,072 expert tensors), we apply two zero-loss byte-level steps:
 \begin{enumerate}
   \item \textbf{Loop-Core Protection} (\texttt{splice\_submoe\_\allowbreak loop\_gguf.py}): Starting from \texttt{UD-IQ1\_S} (7.764\,GB), we splice raw quantized tensor payloads from \texttt{UD-Q2\_K\_XL} (9.139\,GB) and \texttt{UD-IQ1\_M} (8.05\,GB), preserving custom \texttt{T42/NVFP4} metadata. We compare three $<$8.00\,GB hypotheses: \texttt{downcore} (7.978\,GB: upgrades $3\times$ Loop-Core \texttt{ffn\_down\_exps} \texttt{L11, L17} $\to$ \texttt{NVFP4} alongside \texttt{L9}, \texttt{L17 gate\_up} $\to$ \texttt{IQ2\_XS}, plus \texttt{L4 k, L20 v, L21 rel}), \texttt{coregu} (7.928\,GB: 6 Loop-Core \texttt{gate\_up} + \texttt{output Q4\_K}), and \texttt{hybrid} (7.981\,GB).
-  \item \textbf{Bit-Exact Native-C LoRA-into-GGUF Merge} (\texttt{splice\_lora\_\allowbreak into\_gguf.py}): For each of the 120 high-precision attention tensors (\texttt{Q8\_0}:73, \texttt{Q6\_K}:19, \texttt{Q5\_K}:14, \texttt{Q4\_K}:11, \texttt{IQ3\_XXS}:3), we merge $W' = W_{\text{BF16}} + \frac{\alpha}{r}BA$, re-quantize \emph{only} that tensor using \texttt{libggml-base.so} native C quantizers ($\min \cos = 0.977335$), and overwrite its exact byte slot in-place (92.9\,s on CPU, 7,977,625,024 bytes, 0\% MoE expert alteration). End users thus receive one self-contained file (\texttt{SubMoE-Inkling-v1.gguf}) with the LoRA permanently baked in; \texttt{SubMoE-Inkling-v1-lora.pt} (70\,MB) is published solely as a standalone research copy.
+  \item \textbf{Bit-Exact Native-C LoRA-into-GGUF Merge} (\texttt{splice\_lora\_\allowbreak into\_gguf.py}): For each of the 120 high-precision attention tensors (\texttt{Q8\_0}:73, \texttt{Q6\_K}:19, \texttt{Q5\_K}:14, \texttt{Q4\_K}:11, \texttt{IQ3\_XXS}:3), we merge $W' = W_{\text{BF16}} + \frac{\alpha}{r}BA$, re-quantize \emph{only} that tensor using \texttt{libggml-base.so} native C quantizers ($\min \cos = 0.977335$), and overwrite its exact byte slot in-place (92.9\,s on CPU, 7,977,625,024 bytes, 0\% MoE expert alteration). End users thus receive one self-contained file (\texttt{SubMoE-Inkling-v1.gguf}) with the attention LoRA permanently baked in---no separate adapter file is required at runtime.
 \end{enumerate}
 
 \subsection{Production \texttt{\dd engram-file} in \texttt{llama.cpp} (\texttt{b13385})}
@@ -321,7 +321,7 @@ Table~\ref{tab:ledger} documents the full \$39.26 compute budget and released Hu
 \textbf{Stage / Artifact} & \textbf{Hardware} & \textbf{Time} & \textbf{USD} \\
 \midrule
 S1 Engram (54.33M tok, \texttt{-memory-full.engram}) & Modal 1$\times$H200 & 199.5\,m & \$18.05 \\
-S2 v3 Thinking LoRA (\texttt{-lora.pt}, baked in GGUF) & Modal 1$\times$H200 & 69.0\,m & \$5.73 \\
+S2 v3 Thinking LoRA (baked into \texttt{.gguf}) & Modal 1$\times$H200 & 69.0\,m & \$5.73 \\
 S3 BF16 Gate Alignment (150 steps) & Modal 1$\times$H200 & 37.6\,m & \$3.13 \\
 S4 $W_{\text{deq}}$ QAT (\texttt{-memory.engram}, 120 steps) & Modal 1$\times$H200 & 33.7\,m & \$3.10 \\
 Data Audits, Pilots \& Staging & Modal CPU/H200 & --- & \$9.25 \\
