@@ -2,52 +2,55 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
-[![Models: Inkling-2-Mini (<8 GB) & Qwen4-35B-A3B](https://img.shields.io/badge/Models-Inkling--2--Mini%20(%3C8GB)%20%26%20Qwen4--35B--A3B-orange.svg)](#repository-structure)
-[![Tests: 79/79 Passing](https://img.shields.io/badge/tests-79%2F79%20passing-brightgreen.svg)](tests)
+[![Models: SubMoE-Inkling & SubMoE-Qwen4](https://img.shields.io/badge/Models-SubMoE--Inkling%20%26%20SubMoE--Qwen4-orange.svg)](#the-models)
+[![Tests: 82/82 Passing](https://img.shields.io/badge/tests-82%2F82%20passing-brightgreen.svg)](tests)
 [![Paper: Qwen4 PDF](https://img.shields.io/badge/Paper-Qwen4%20PDF-red.svg)](paper/submoe_splice.pdf)
 [![Paper: Inkling-2-Mini](https://img.shields.io/badge/Paper-Inkling--2--Mini%20Report-blue.svg)](models/inkling-2-mini/paper/technical_report.md)
-[![HF: Inkling <8GB](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Inkling--2--Mini--SubMoE--Loop--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF)
+[![HF: SubMoE-Inkling](https://img.shields.io/badge/%F0%9F%A4%97%20HF-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
 [![Interactive explorer: see what is inside the models and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/)
 
-**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to explore **both model families** (`Qwen4-35B-A3B` and `Inkling-2-Mini < 8 GB`): block recipes read from GGUF headers, 10,240-expert maps, Pre-Loop RAM Engram diagrams, 1,255-item benchmarks, PC fit checker, and measured speeds. English and Thai.
+**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to see what is inside each model, which experts wake up for each language, what fits on your PC, and measured speeds. English and Thai.
 
 ---
 
-## Repository Structure (Two Model Families, One Core)
+## The models
 
-| Family | Folder | Flagship Release | Target GPU | Paper & Results |
-|---|---|---|---|---|
-| **1. Inkling-2-Mini** (`SubMoE-Loop` + `W_deq` RAM Engram) | [`models/inkling-2-mini/`](models/inkling-2-mini/README.md) | **🏆 `7.98 GB` Standalone GGUF** (`7.54 GiB` active VRAM, `90.6 tok/s` on RX 9070 XT; `91.87%` Macro5) + experimental `2.17 GB` `Stage 4 W_deq` RAM Engram preview | **`8 GB` VRAM footprint** (VRAM-limited `16K–124K` tested on 16/11 GB GPUs) | [Report](models/inkling-2-mini/paper/technical_report.md) · [LaTeX](models/inkling-2-mini/paper/submoe_loop_engram.tex) · [67-line Patch](models/inkling-2-mini/llama_cpp_engram/) · [JSONs](models/inkling-2-mini/results/) |
-| **2. Qwen4-35B-A3B & Qwen3-30B** (`SubMoE-Splice`) | [`models/qwen4-35b-a3b/`](models/qwen4-35b-a3b/README.md) | **`T2-Fast-v2` (`15.28 GB`)** + `Qwen3-30B T2` (`12.11 GB`) | **`4–16 GB` GPUs** (`47 tok/s` on 4 GB laptop; `142 tok/s` on 16 GB) | [Paper PDF](paper/submoe_splice.pdf) · [Exp 01–72 Index](results/README.md) · [`submoe-serve`](src/submoe/) |
+| Name | Size | Made for | Based on | Download |
+|---|---:|---|---|---|
+| **SubMoE-Inkling v1** *(new)* | 7.98 GB | 8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) |
+| **SubMoE-Qwen4 v2** | 15.28 GB | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
+| SubMoE-Qwen4 v1 | 15.12 GB | the same | Qwen4-35B-A3B | same page |
+| SubMoE-Qwen3 v1 | 12.11 GB | the same | Qwen3-30B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
 
-*Core Python package (`src/submoe/`, `pyproject.toml`, `tests/`) and existing Qwen4 paths (`results/`, `paper/`, `assets/`) stay at root so `pip install git+https://github.com/KIM2548TH/submoe-splice` and all published links continue working seamlessly.*
+Names are `SubMoE-<base model> v<number>`; a higher number replaces the one before it. **Files you already have keep working:** on the Qwen4 page v2 is there under both its new name, `SubMoE-Qwen4-v2`, and its first name, `SubMoE-T2-Fast-v2`. They are the same file. v1 is `SubMoE-T2`. The older notes and commands further down this page use the first names.
+
+All experiments are listed in [`results/README.md`](results/README.md).
 
 ---
 
 ## What's new (28 December 2026)
 
-- **New Model Family: `Inkling-2-Mini` (`SubMoE-Loop < 8 GB` + Optional Post-Quantization `W_deq` RAM Engram) — [`models/inkling-2-mini/`](models/inkling-2-mini/README.md).**
-  - **Fits Under `8 GB` VRAM (`7.54 GiB` active):** Zero-requantize loop-core `W_down` splicing (`downcore`, `7.978 GB` / `7.430 GiB`) + bit-exact native-C attention LoRA (`Box B v3`, `100%` `<|content_thinking|>`, `0` contamination) consumes **`7,724 MiB` (`7.543 GiB`)** active VRAM (`90.0–90.6 tok/s` measured on `1× RX 9070 XT` Vulkan; est. `~45–55 tok/s` on RTX 4060) and runs on **stock `llama.cpp`, Ollama, and LM Studio** with zero plugins.
-  - **Ties `2.62×` Larger `20.92 GB Qwen4 Q4_K_S` Across `1,255` Items (`Exp 72`, `0` rerun errors):**
+**SubMoE-Inkling v1: a 7.98 GB model for 8 GB cards.** It uses 7,724 MiB with a 4K context, and runs on stock `llama.cpp` without a plugin.
 
-    | Model | Size | 8 GB Fit? | BFCL (300) | IFEval `@768 / @unlim` | HE / + (164) | GSM8K (200) | Thai (50) | **Macro5 `@768 / @unlim`** | **Micro1255 `@768 / @unlim`** |
-    |---|---:|:---:|---:|---:|---:|---:|---:|---:|---:|
-    | **🏆 `Inkling SubMoE-Loop <8 GB` (Standalone Default)** | **`7.98 GB`** | **Yes ✅** | 89.00 | **81.52 / 82.44** | **96.34** / 87.80 | **96.50** | 96.00 | **91.87 / 92.06** | **88.21 / 88.61 (#1!)** |
-    | 🧪 `Inkling <8 GB + Stage 4 W_deq` (`@1.0`, Research Preview) | `7.98+2.17G` | Yes ✅ | **89.67** *(+0.67 vs OFF)* | 79.48 / 79.48 | 93.29 / 87.20 | 95.50 | 92.00 *(98% @0.7)* | 89.99 / 89.99 | 86.77 (#1 Engram @768) |
-    | `Inkling <8 GB + Stage 3 BF16` (`@0.7`) | `7.98+2.17G` | Yes ✅ | 88.00 | 78.74 / 80.59 | 95.12 / 87.80 | 96.00 | 94.00 | 90.37 / 90.74 | 86.45 / 87.25 |
-    | `Inkling Base` (`UD-Q2_K_XL`) | `9.14 GB` | No | 81.67 | 85.21 / 85.77 | 92.68 / 88.41 | 97.50 | 98.00 | 91.01 / 91.12 | 87.81 / 88.05 |
-    | `Qwen4 T2-Fast-v2` (`1.92×`) | `15.28 GB` | No | 88.67 | 80.41 / — | 93.29 / 86.59 | 97.00 | 100.0 | 91.87 / — | 87.49 / — |
-    | `Qwen4 Q4_K_S` (`2.62×`) | `20.92 GB` | No | 89.33 | 79.48 / 80.78 | 97.56 / 91.46 | 97.00 | 96.00 | 91.87 / 92.13 | 87.65 / 88.21 |
+| Model | Size | Tools (BFCL, 300) | Instructions (IFEval, 541) | Code (HumanEval / +, 164) | Math (GSM8K, 200) | Thai (50) | Mean of 5 | All 1,255 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **SubMoE-Inkling v1** | **7.98 GB** | 89.00 | 81.52 | 96.34 / 87.80 | 96.50 | 96.00 | **91.87** | **88.21** |
+| SubMoE-Inkling v1 + memory file (experimental) | 7.98 GB + 2.17 GB RAM | 89.67 | 79.48 | 93.29 / 87.20 | 95.50 | 92.00 | 89.99 | 86.77 |
+| Inkling-2-Mini, UD-Q2_K_XL | 9.14 GB | 81.67 | 85.21 | 92.68 / 88.41 | 97.50 | 98.00 | 91.01 | 87.81 |
+| SubMoE-Qwen4 v2 | 15.28 GB | 88.67 | 80.41 | 93.29 / 86.59 | 97.00 | 100.0 | 91.87 | 87.49 |
+| Qwen4-35B-A3B Q4_K_S | 20.92 GB | 89.33 | 79.48 | 97.56 / 91.46 | 97.00 | 96.00 | 91.87 | 87.65 |
 
-    Exact paired McNemar tests show **`Inkling SubMoE-Loop < 8 GB` (Standalone)** is statistically indistinguishable from `20.92 GB Qwen4 Q4_K_S` on all 5 suites (`p ≥ 0.359` at `@768`, `p ≥ 0.463` at `@unlim`), lifting `BFCL v3` by **`+7.33 pp`** over Base Inkling (`p = 0.00068***`). **Honest Caveat:** `IFEval` drops **`-3.70 pp` vs. Base Inkling** (`85.21% → 81.52%`, exact McNemar **`p = 0.0225`**; `-3.33 pp` at `@unlim`, `p = 0.0385`), though it remains ahead of `Qwen4 Q4_K_S` (`79.48% / 80.78%`).
-  - **Filled `4K–124K` E2E Speed (VRAM-Limited to `≤ 8 GB` on `16 GB RX 9070 XT` / `11 GB RTX 2080 Ti`) + Upgraded `submoe-serve` (`79/79` tests passing):** Across 47 real filled-context runs (up to `118,509` tokens), Loop-Aware Outer-Only offloading (pinning `100%` of `L6–L17` on GPU) delivers **`84.2 tok/s` (`16K`, `7,857 MiB` WDDM)**, **`1,090 pp / 53.5 tg` (`64K` WDDM, `7,875 MiB` via `-ub 512`)**, and **`621 pp / 34.4 tg` (`124K`, `8,048 MiB` Linux; `405 pp / 34.1 tg` at `7,729 MiB` WDDM)** on `RX 9070 XT` Vulkan—**`4.21×` faster** than naive `-ngl 16` (`8.1 tok/s`)—and **`61.8 / 37.3 / 28.5 tok/s`** (`16K / 64K / 124K`) on `2018 RTX 2080 Ti` CUDA + Xeon DDR4 (`+84.3%` prefill vs equal loop-layer offload), while `12–16 GB` GPUs run `124K` 100% on GPU at **`1,346 pp / 67.8 tg` (`10.5 GiB`, `-ub 1024`)**. `submoe-serve` now auto-detects `Inkling-2-Mini`, pins discrete GPUs (`-dev Vulkan0` avoiding a `6.5×` iGPU-split trap), supports `--auto-tune` (`33 s` once, `0.25 s` cached) & `--engram-file`, and passed full live E2E verification on both Vulkan and CUDA.
-  - **Experimental Research Preview — Post-Quantization `W_deq` RAM Engram in `llama.cpp` (`b13385`):** Clean **67-line patch** ([`models/inkling-2-mini/llama_cpp_engram/`](models/inkling-2-mini/llama_cpp_engram/)) with FP32 machine-epsilon parity (`cos = 1.0000000`), **`0 MiB` GPU table VRAM** (`+13 MiB` Q-gate, `88.1 tok/s` on RX 9070 XT). Calibrating only the `9.53 MB` `L2+L5` gates directly on all `194/194` dequantized `< 8 GB` GGUF tensors (`Stage 4 W_deq QAT`, `\$3.10`, `tables_unchanged = True`) eliminates BF16 quantization-shift inversion (`+0.0005 → -0.0014` vs `W_deq_OFF`), natively peaks at `scale = 1.0` (`val_th -2.16%`, `val_en -1.99%`, `th_16k -2.54%`, `BFCL 89.67%` = `+0.67 pp` / `+2/300` items vs Standalone, `p = 0.815`), and supports `--engram-layer-scales "*:0.7"` for `98.0%` Thai Agent. Because the frozen Stage 1 lookup table was only `54.33M` tokens, overall Macro5 currently trails Standalone (`89.99%` vs `91.87%`, `p = 0.120`); we publish it as a validated **`v1` conditional-memory foundation** for `v2` scaling (`500M+` tokens / Memory Grafting).
-- **Qwen4-35B-A3B Experiment Organization & Archive Updates — [`results/README.md`](results/README.md):**
-  - Added categorized experiment index (`results/README.md`) and Qwen4 family hub (`models/qwen4-35b-a3b/README.md`).
-  - Added **[Exp 54](results/exp54_wait_profile/README.md)** (direct step-timing breakdown), **[Exp 59](results/exp59_follow_up/README.md)** (`124K` follow-up `0.61–1.30 s` to first word on a 4 GB laptop), and **[Exp 71](results/exp71_qwen4_v3_cholesky/README.md)** (research-only negative result—no `v3` weights released—proving Zero-SGD Cholesky `W_down` fails Gate V3-0 on compact 256×512 experts, while verifying stock `llama.cpp` runs `n_ff=320` at `+59%` speed).
+Thinking was limited to 768 tokens. Without a limit v1 scores 92.06 and Q4_K_S 92.13 on the mean of five.
+
+- **Better than its base at tools, worse at following instructions.** Against Inkling-2-Mini: BFCL +7.33 points (p = 0.0007), IFEval -3.70 points (p = 0.022).
+- **Level with the 20.92 GB Qwen4 Q4_K_S** on each of the five exams (p ≥ 0.359).
+- **Speed** with memory use held under 8 GB: 84 tok/s at 16K, 53 at 64K and 34 at 124K on an RX 9070 XT; 62, 37 and 28 on an RTX 2080 Ti. Both cards are bigger than 8 GB, and we have not measured a real 8 GB card yet. We expect about 45 to 55 tok/s on an RTX 4060 at short context.
+- **The memory file is experimental.** It predicts Thai and English text slightly better (perplexity 2.0 to 2.5 % lower) but lowers the exam total, so leave it off unless you want to try it. It needs a [67-line patch](models/inkling-2-mini/llama_cpp_engram/).
+- **`submoe-serve` knows both families** and picks the settings for your card. With `--hf` and `--auto-tune` it now waits for the first download instead of giving up after two minutes, and `--hf repo:file.gguf` works (`llama-server` itself refuses a file name there). 82 tests pass.
+- **More experiments published:** [Exp 54](results/exp54_wait_profile/README.md) (where the time of one step goes), [Exp 59](results/exp59_follow_up/README.md) (0.6 to 1.3 s to the first word of a follow-up question at 124K on a 4 GB laptop) and [Exp 71](results/exp71_qwen4_v3_cholesky/README.md) (removing neurons from Qwen4 without training failed; nothing was released from it).
 
 ### Previous update (27 December 2026)
 

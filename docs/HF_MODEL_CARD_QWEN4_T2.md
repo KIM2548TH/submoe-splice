@@ -19,13 +19,13 @@ language:
 pipeline_tag: text-generation
 ---
 
-# Qwen4-35B-A3B SubMoE-T2-Fast-v2 (GGUF)
+# SubMoE-Qwen4 v2
 
 [![Interactive explorer: see what is inside the models and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/)
 
 **[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/)** to see which parts of each model we changed, which experts wake up for each language, what fits on your PC, and measured speeds. English and Thai.
 
-**Qwen4-35B-A3B that fits on a 16 GB card with the full 128K context, and reads a 120,000-token prompt in 4 minutes on a 4 GB laptop.**
+**Qwen4-35B-A3B for 4 to 16 GB cards. It fits on a 16 GB card with the full 128K context, and reads a 120,000-token prompt in 4 minutes on a 4 GB laptop.**
 Works in stock `llama.cpp`. No custom code is needed.
 
 - **16 GB card:** writes 139 tok/s, or 164 (code) to 194 (Thai) with the setting below. `Q4_K_S` does not fit and writes 65.
@@ -34,22 +34,35 @@ Works in stock `llama.cpp`. No custom code is needed.
 - **4 GB laptop:** an RTX 3050 Ti with 16 GB of RAM reads a real 120,000-token prompt in 4 minutes and then writes 37 to 38 tok/s. At 64K it writes 40 to 45.
 - **Quality:** 76.6 on a 29,793-question zero-shot exam (same task mean as `Q4_K_S` 76.5; `Q4_K_S` leads by 0.8 points micro), and **91.87 % macro / 87.49 % micro** on a **1,255-question generative Agent, Tool-Calling, IFEval, Coding & Thai suite** — a statistical tie with `Q4_K_S` (91.87 % / 87.65 %, `p = 0.92`) in a file 27 % smaller.
 
+## Run it
+
+```bash
+pip install git+https://github.com/KIM2548TH/submoe-splice
+
+submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF:v2 --ctx 65536 --auto-tune
+```
+
+You need [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) b13385 or newer; on NVIDIA take the CUDA build. The first start downloads 37 GB (26.8 GB with the smaller table below), then `--auto-tune` tries a few settings on your PC, keeps the fastest and remembers it. After that, open http://127.0.0.1:8080. To set everything yourself, see [Copy and run](#copy-and-run).
+
 ## Which file do I need?
 
 | File | Size | Use it when |
 |---|---|---|
-| **`Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf`** | 15.28 GB | **Start here.** Newest build, 25 December 2026 |
-| `Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00002-of-00002.gguf` | 21.76 GB | Needed with the file above (the n-gram table) |
-| `Qwen4-35B-A3B-SubMoE-T2-0000x-of-00002.gguf` | 15.12 + 21.76 GB | The older T2 build. Same quality, a little slower on a 6 GB card |
+| **`SubMoE-Qwen4-v2-00001-of-00002.gguf`** | 15.28 GB | **SubMoE-Qwen4 v2. Start here** (25 December 2026) |
+| `SubMoE-Qwen4-v2-00002-of-00002.gguf` | 21.76 GB | Needed with the file above (the n-gram table) |
+| `Qwen4-35B-A3B-SubMoE-T2-Fast-v2-0000x-of-00002.gguf` | 15.28 + 21.76 GB | The same v2 files under their first name, kept so old links and scripts still work |
+| `Qwen4-35B-A3B-SubMoE-T2-0000x-of-00002.gguf` | 15.12 + 21.76 GB | SubMoE-Qwen4 v1, the older build. Same quality, a little slower on a 6 GB card |
+
+**Download only one of the three.** In the tables below, `T2-Fast-v2` is v2 and `T2` is v1.
 
 **You can skip the 21.76 GB file:**
-- **You already have T2:** its shard 2 is the same file. Link it to the new name: `ln OLD NEW`, or on Windows `mklink /H NEW OLD`.
+- **You already have v1 (T2) or v2 under its first name:** its second file is the same one. Link it to the new name: `ln OLD NEW`, or on Windows `mklink /H NEW OLD`.
 - **Your PC has 32 GB of RAM or less:** use Unsloth's 11.52 GB version of the table. The total drops from 37.0 to 26.8 GB. All our GTX 1660 SUPER and laptop numbers use it.
 
 ```bash
-hf download kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --local-dir .
+hf download kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF SubMoE-Qwen4-v2-00001-of-00002.gguf --local-dir .
 hf download unsloth/Qwen4-35B-A3B-GGUF UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf --local-dir .
-mv UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00002-of-00002.gguf
+mv UD-IQ2_XXS/Qwen4-35B-A3B-UD-IQ2_XXS-00002-of-00002.gguf SubMoE-Qwen4-v2-00002-of-00002.gguf
 ```
 
 ## How fast is it?
@@ -116,7 +129,7 @@ Use a CUDA build of `llama.cpp` for NVIDIA and a Vulkan build for AMD and Intel.
 
 ```bash
 llama-server -hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF \
-  --hf-file Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
+  --hf-file SubMoE-Qwen4-v2-00001-of-00002.gguf \
   -ngl 99 -fa on -lzm auto -ctk q4_0 -ctv q4_0 -c 131072 -np 1 --port 8080
 ```
 
@@ -131,7 +144,7 @@ Some NVIDIA PCs crash with 2 ([llama.cpp issue 33673](https://github.com/ggml-or
 ### 6 GB NVIDIA card, 64K context
 
 ```bash
-llama-server -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
+llama-server -m SubMoE-Qwen4-v2-00001-of-00002.gguf \
   -ngl 99 -cmoe -lm none --moe-cache-mib 2500 --moe-cache-cpu-share 0 \
   -fa on -lzm auto -ctk q4_0 -ctv q4_0 -c 65536 -b 1024 -ub 1024 -np 1 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 --port 8080
@@ -146,7 +159,7 @@ llama-server -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
 
 ```bash
 pip install git+https://github.com/KIM2548TH/submoe-splice
-submoe-serve --model Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --ctx 65536 --auto-tune
+submoe-serve --model SubMoE-Qwen4-v2-00001-of-00002.gguf --ctx 65536 --auto-tune
 ```
 
 It tries a few settings, keeps the fastest and starts the server. This took 2 minutes on an RTX 2080 Ti and is remembered for next time. `llama-server` must be on your PATH, or add `--llama-server /path/to/llama-server`. It has not been run on a real AMD or Intel card yet.
@@ -155,7 +168,7 @@ It tries a few settings, keeps the fastest and starts the server. This took 2 mi
 
 **124K context:**
 ```bash
-llama-server -m Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf \
+llama-server -m SubMoE-Qwen4-v2-00001-of-00002.gguf \
   -ngl 99 -cmoe -fa on -lzm auto -ctk q4_0 -ctv q4_0 -c 126976 -b 1024 -ub 1024 -t 6 -np 1 -cram 0 \
   --spec-type draft-mtp -ctkd q4_0 -ctvd q4_0 --spec-draft-n-max 1 --spec-draft-p-min 0.0 --port 8080
 ```

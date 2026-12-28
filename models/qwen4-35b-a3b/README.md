@@ -1,9 +1,9 @@
-# Qwen4-35B-A3B & Qwen3-30B-A3B (`SubMoE-Splice`)
+# SubMoE-Qwen4 and SubMoE-Qwen3
 
 > **Training-free, zero-requantize GGUF whole-tensor splicing for 4 GB–16 GB consumer GPUs.**  
-> **Flagship:** `Qwen4-35B-A3B-SubMoE-T2-Fast-v2` (`15.28 GB`) — ties `20.92 GB Q4_K_S` at **`91.87%`** on `1,255` deterministic agent/coding/math/Thai items, runs on a **4 GB laptop at `47 tok/s` (`64K`)** and **`35–38 tok/s` (`124K`, `1.3 s` follow-up)**, and hits **`142 tok/s` (`128K`)** on a single `16 GB RX 9070 XT`.
+> **Newest:** SubMoE-Qwen4 v2 (`15.28 GB`) — ties `20.92 GB Q4_K_S` at **`91.87%`** on `1,255` deterministic agent/coding/math/Thai items, runs on a **4 GB laptop at `47 tok/s` (`64K`)** and **`35–38 tok/s` (`124K`, `1.3 s` follow-up)**, and hits **`142 tok/s` (`128K`)** on a single `16 GB RX 9070 XT`.
 
-*(Looking for our `< 8 GB` Looped-MoE + Post-Hoc Native RAM Engram flagship? See [`models/inkling-2-mini/`](../inkling-2-mini/README.md)!)*
+*(For a model that fits an 8 GB card, see [SubMoE-Inkling v1](../inkling-2-mini/README.md).)*
 
 ---
 
@@ -11,9 +11,9 @@
 
 | Model | File Size | Target Hardware | Key Result | Download |
 |---|---:|---|---|---|
-| **`Qwen4-35B-A3B-SubMoE-T2-Fast-v2`** *(Recommended)* | `15.28 GB` (+11.52 GB n-gram) | 4–16 GB GPUs | **91.87% Macro** (ties `20.92 GB Q4_K_S` on 1,255 items; `100%` Thai Agent), `47 tok/s` on 4 GB laptop | [HuggingFace](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) |
-| `Qwen4-35B-A3B-SubMoE-T2` | `15.12 GB` (+11.52 GB n-gram) | 4–16 GB GPUs | Original 25-block splice, `76.63%` 29,793Q 5-task mean | [HuggingFace](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) |
-| `Qwen3-30B-A3B-SubMoE-T2` | `12.11 GB` (single file) | 4–16 GB GPUs | 30-block 4-bit splice on Unsloth donors | [HuggingFace](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
+| **SubMoE-Qwen4 v2** *(recommended)*<br>`SubMoE-Qwen4-v2`, first called `Qwen4-35B-A3B-SubMoE-T2-Fast-v2` | `15.28 GB` (+11.52 GB n-gram) | 4–16 GB GPUs | **91.87% Macro** (ties `20.92 GB Q4_K_S` on 1,255 items; `100%` Thai Agent), `47 tok/s` on 4 GB laptop | [HuggingFace](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) |
+| SubMoE-Qwen4 v1<br>`Qwen4-35B-A3B-SubMoE-T2` | `15.12 GB` (+11.52 GB n-gram) | 4–16 GB GPUs | Original 25-block splice, `76.63%` 29,793Q 5-task mean | [HuggingFace](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) |
+| SubMoE-Qwen3 v1<br>`Qwen3-30B-A3B-SubMoE-T2` | `12.11 GB` (single file) | 4–16 GB GPUs | 30-block 4-bit splice on Unsloth donors | [HuggingFace](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
 
 ---
 
@@ -21,7 +21,7 @@
 
 ```bash
 pip install git+https://github.com/KIM2548TH/submoe-splice
-submoe-serve --model Qwen4-35B-A3B-SubMoE-T2-Fast-v2-00001-of-00002.gguf --ctx 65536 --auto-tune
+submoe-serve --hf kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF:v2 --ctx 65536 --auto-tune
 ```
 
 Full card-by-card copyable `llama-server` commands (4 GB, 6 GB, 16 GB) are also in the interactive [SubMoE Explorer](https://kim2548th.github.io/submoe-explorer/?f=qwen#settings).

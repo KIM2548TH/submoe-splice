@@ -2,7 +2,7 @@
 
 Experiments are separated cleanly by model family:
 - **Qwen4-35B-A3B & Qwen3-30B (`SubMoE-Splice`):** listed below (`results/` — kept in-place to preserve all published HuggingFace, Reddit, and Explorer links).
-- **Inkling-2-Mini (`SubMoE-Loop < 8 GB` + Post-Hoc Native Engram):** see [`models/inkling-2-mini/results/`](../models/inkling-2-mini/results/) and [`models/inkling-2-mini/paper/technical_report.md`](../models/inkling-2-mini/paper/technical_report.md).
+- **SubMoE-Inkling (from Inkling-2-Mini):** see [`models/inkling-2-mini/results/`](../models/inkling-2-mini/results/) and [`models/inkling-2-mini/paper/technical_report.md`](../models/inkling-2-mini/paper/technical_report.md).
 
 ---
 
@@ -34,7 +34,7 @@ Experiments are separated cleanly by model family:
 
 | Exp | Idea Tested | Verdict | Path |
 |---|---|---|---|
-| **Exp 71** | Zero-SGD Ridge Cholesky `W_down` recovery for neuron-pruned `Qwen4 v3` (`n_ff = 384/320`) | **NO-GO:** `+47–50%` train MSE collapses to `+3.8–4.5%` val (`6–10×` worse than unpruned `Q3_K` `W_down`); stock `llama.cpp` loading of `n_ff=320` proved `+59%` speed | [`exp71_qwen4_v3_cholesky/`](exp71_qwen4_v3_cholesky/README.md) |
+| **Exp 71** | Zero-SGD Ridge Cholesky `W_down` recovery for a neuron-pruned `Qwen4` (`n_ff = 384/320`) | **NO-GO:** `+47–50%` train MSE collapses to `+3.8–4.5%` val (`6–10×` worse than unpruned `Q3_K` `W_down`); stock `llama.cpp` loading of `n_ff=320` proved `+59%` speed | [`exp71_qwen4_v3_cholesky/`](exp71_qwen4_v3_cholesky/README.md) |
 | **Exp 58** | `22%` CPU gate-up neuron skip on 4 GB laptop (`T2-Fast-v2`) | **No measurable single-user gain** (may still help batched `L4` serving at `B=8..32`) | [`exp58_skip_v2_laptop/`](exp58_skip_v2_laptop/README.md) |
 | **Exp 51** | Dynamic MTP draft-length controller | No net gain over fixed `--spec-draft-n-max` | [`exp51_dynamic_mtp/`](exp51_dynamic_mtp/README.md) |
 | **Exp 49** | Expert grouping for next-expert prediction | Did not improve prediction accuracy | [`exp49_expert_prediction/`](exp49_expert_prediction/README.md) |

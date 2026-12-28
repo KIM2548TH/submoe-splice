@@ -1,21 +1,32 @@
-# SubMoE-Loop + Post-Quantization `W_deq` Native Engram (`Inkling-2-Mini`, `< 8 GB`)
+# SubMoE-Inkling v1
 
-> **A `7.98 GB` (`7.54 GiB` active VRAM) Looped-MoE Agent & Coding Model That Fits Inside `8 GB` GPUs (`90.0–90.6 tok/s` Measured on `RX 9070 XT` Vulkan; Est. `~45–55 tok/s` on `RTX 4060`) and Ties `2.62×` Larger `20.92 GB Qwen4 Q4_K_S` (`91.87%` on `1,255` Items, `#1` Micro `88.21% / 88.61%`) — Plus an Experimental `0 MiB` Table-VRAM `Stage 4 W_deq` RAM Engram Research Preview!**
+**A 7.98 GB model for 8 GB cards, made from Inkling-2-Mini.** Good at calling tools, code and math, and it speaks Thai. Runs on stock `llama.cpp`.
 
+[![See inside the model](https://img.shields.io/badge/Explorer-see%20inside%20the%20model-teal.svg)](https://kim2548th.github.io/submoe-explorer/?f=ink)
+[![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Download-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![HF: Inkling <8GB](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Inkling--2--Mini--SubMoE--Loop--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF)
-[![Interactive Explorer](https://img.shields.io/badge/Explorer-Interactive%20Demo-teal.svg)](https://kim2548th.github.io/submoe-explorer/?f=ink)
 
 ---
 
-## Highlights
+## In short
 
-- **True `8 GB` VRAM Footprint:** `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf` is **`7.978 GB` (`7.430 GiB`)**, consuming **`7,724 MiB` (`7.543 GiB`)** active single-GPU VRAM (`-ngl 99 -fa on -ctk q4_0 -ctv q4_0 -c 4096`) — leaving **`468 MiB` free** under `8,192 MiB`. Steady decode measured **`90.0–90.6 tok/s` on `1× RX 9070 XT` (`640 GB/s`, Vulkan)** (bandwidth-scaled expectation: `~45–55 tok/s` on RTX 4060 `272 GB/s`, `~65–75 tok/s` on RTX 3070/5060 `384–448 GB/s`).
-- **Ties `2.62×` Larger `20.92 GB` `Qwen4-35B-A3B Q4_K_S` Across `1,255` Items (with Honest Tradeoff):** Achieves **`91.87%` Official 5-Task Macro (`92.06%` unconstrained)** and **`#1` Pooled Micro (`88.21%` / `88.61%`, `1,107` / `1,112` of `1,255`)** — statistically indistinguishable from `Qwen4 Q4_K_S` on all 5 suites (exact McNemar `p ≥ 0.359`), while lifting `BFCL v3` by **`+7.33 pp`** over Base Inkling (`81.67% → 89.00%`, `p = 0.00068***`) and `HumanEval` by `+3.66 pp` (`92.68% → 96.34%`). **Honest Caveat:** Strict instruction following (`IFEval`) drops **`-3.70 pp` vs. Base Inkling** (`85.21% → 81.52%` at `@768`, exact McNemar **`p = 0.0225`**; `-3.33 pp` at `@unlim`, `85.77% → 82.44%`, `p = 0.0385`), though it remains `+1.66–2.03 pp` ahead of `20.92 GB Qwen4 Q4_K_S` (`79.48% / 80.78%`).
-- **Works Out-of-the-Box Everywhere (Day-1 Flagship Default):** Standard single-file GGUF runs immediately on stock `llama.cpp`, Ollama, and LM Studio with **zero custom plugins required** — **Standalone `< 8 GB` (`91.87%`) is the recommended production default**!
-- **Experimental Research Preview — Post-Quantization `W_deq` RAM Engram (`stage4_wdeq_l2l5.engram`, `2.174 GB` Host RAM, `+13 MiB` GPU VRAM):** Clean **67-line C++ patch** (`llama_cpp_engram/`) achieving FP32 machine-epsilon parity (`cos = 1.0000000`) and `88.1 tok/s` (RX 9070 XT). Calibrating only the `9.53 MB` `L2+L5` context gates directly on all `194/194` dequantized `7.98 GB` GGUF tensors (`Stage 4 W_deq QAT`, `\$3.10`, `tables_unchanged = True`) eliminates BF16 quantization-shift inversion (`+0.0005 → -0.0014` vs `W_deq_OFF`), natively peaks at `scale = 1.0`, cuts multilingual PPL (`th_16k -2.54%`, `val_th -2.16%`, `val_en -1.99%`), and reaches **`89.67%` `BFCL v3`** (`+8.00 pp` vs Base `p = 0.00012***`; `+0.67 pp` / `+2/300` items vs Standalone, statistical tie `p = 0.815`). **Honest Scope:** Because the frozen Stage 1 lookup table was trained on only `54.33M` tokens, overall 5-task macro currently trails Standalone (`89.99%` vs `91.87%`, Micro `86.77%` vs `88.21%`, `p = 0.120`); we release Stage 4 `W_deq` as a validated **`v1` conditional-memory architecture preview** ready to scale to `500M+` tokens in `v2` (pass `--engram-layer-scales "*:0.7"` on the same file for `98.00%` Thai Agent).
-- **64K & 124K Context Verified under Strict `≤ 8 GB` VRAM Caps (`4.21×` vs Naive Offload):** Measured by VRAM-limiting to `≤ 8 GB` (`≤ 8,192 MiB` Linux / `≤ 7,950 MiB` WDDM) on `RX 9070 XT` (`16 GB`, Vulkan + DDR5) and `2018 RTX 2080 Ti` (`11 GB`, CUDA + Xeon DDR4) *(not yet measured on a native 8 GB card — community `RTX 4060 / 3070 / RX 7600` benches welcome!)*. Because `40/48` effective layers use `SWA-1024`, a full `124K` `Q4_0` KV cache takes just **`1.13 GiB`**. Loop-Aware Outer-Only offload (keeping `100%` of the `3×` Loop Core `L6–L17` on GPU) delivers **`84.2 tok/s` at `16K` (`7,857 MiB` WDDM, 0 offload)**, **`1,090 pp / 53.5 tg` at `64K` WDDM (`7,875 MiB`, `L0–L3 -ub 512`)**, and **`621 pp / 34.4 tg` at `124K` (`8,048 MiB` Linux; `405 pp / 34.1 tg` at `7,729 MiB` WDDM)** on `RX 9070 XT` Vulkan—**`4.21×` faster** than naive `-ngl 16` (`8.1 tok/s`)—and **`61.8 / 37.3 / 28.5 tok/s` (`16K / 64K / 124K`)** on `2018 RTX 2080 Ti` CUDA + Xeon DDR4!
-- **1-Command Auto-Tuned Launcher (`submoe-serve`):** Auto-detects `Inkling-2-Mini` GGUF headers, pins the discrete GPU (`-dev Vulkan0` / `CUDA0`, preventing a `6.5×` multi-GPU/iGPU Vulkan split slowdown), picks optimal Loop-Aware `-ot` & `-ub`, and supports `--auto-tune` (`33 s` once, `0.25 s` cached), `--engram-file`, and `--help`.
+- **Fits an 8 GB card:** 7,724 MiB in use at a 4K context, all layers on the card.
+- **Scores 91.87** on the mean of five exams (1,255 questions), the same as the 20.92 GB Qwen4-35B-A3B Q4_K_S.
+- **Against its base model:** tool calling (BFCL) +7.33 points, p = 0.0007. Following strict instructions (IFEval) -3.70 points, p = 0.022.
+- **Speed:** 90 tok/s at 4K on an RX 9070 XT. With memory use held under 8 GB: 84 tok/s at 16K, 53 at 64K and 34 at 124K on that card; 62, 37 and 28 on an RTX 2080 Ti.
+- **Not measured on a real 8 GB card yet.** Both test cards are bigger (16 and 11 GB). By memory speed we expect 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an RTX 3070 or 5060 at short context.
+- **Optional memory file (experimental):** 2.17 GB in RAM and 13 MiB on the card. It predicts Thai and English text a little better (perplexity 2.0 to 2.5 % lower) but the exam mean drops to 89.99, so it is off by default.
+
+### Names in this folder
+
+On 28 December 2026 the page and its files got these shorter names.
+
+| Released name | Name in the paper, scripts and raw results |
+|---|---|
+| `SubMoE-Inkling-v1.gguf` | `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf`, "Standalone", "Flagship" |
+| `SubMoE-Inkling-v1-memory.engram` | `stage4_wdeq_l2l5.engram`, "Stage 4 W_deq" |
+| `SubMoE-Inkling-v1-memory-full.engram` | `stage1_clean_55m_final.engram`, "Stage 1, 3 sites" |
+| `SubMoE-Inkling-v1-lora.pt` | `s2v3_final_lora.pt`, "S2v3" |
 
 ---
 
@@ -24,12 +35,12 @@
 | Model / Mode | File Size | Active VRAM (`1 GPU`) | 8 GB Fit? | `1-GPU` Decode | `BFCL` (300) | `IFEval @768 / @unlim` (541) | `HumanEval / +` (164) | `GSM8K` (200) | `Thai` (50) | **Macro5 `@768 / @unlim`** | **Micro1255 `@768 / @unlim`** |
 |---|---:|---:|:---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Base `Inkling-2-Mini` (`UD-Q2_K_XL`) | `9.14 GB` | `8,832 MiB` | No | `87.0 t/s` | `81.67%` | `85.21 / 85.77%` | `92.68 / 88.41%` | `97.50%` | `98.00%` | `91.01 / 91.12%` | `87.81 / 88.05%` |
-| `S2v3-final` (`9.14 GB`, OFF) | `9.14 GB` | `8,832 MiB` | No | `87.0 t/s` | `85.33%` | `82.81 / 83.36%` | `95.12 / 89.02%` | `95.50%` | `98.00%` | `91.35 / 91.46%` | `87.65 / 87.89%` |
-| **🏆 `SubMoE-Loop < 8 GB` (Standalone Default)** | **`7.98 GB`** | **`7,724 MiB`** | **Yes ✅** | **`90.6 t/s`** | `89.00%` | **`81.52 / 82.44%`** | **`96.34` / `87.80%`** | **`96.50%`** | `96.00%` | **`91.87 / 92.06%`** | **`88.21 / 88.61%` (#1!)** |
-| 🧪 `< 8 GB` + `Stage 4 W_deq` (`@1.0`, Research Preview) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.1 t/s` | **`89.67%`** *(+0.67 pp vs OFF)* | `79.48 / 79.48%` | `93.29 / 87.20%` | `95.50%` | `92.00%` *(98% @0.7)* | `89.99 / 89.99%` | `86.77%` (#1 Engram @768) |
-| `< 8 GB` + `Stage 3 BF16` (`@0.7`) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.2 t/s` | `88.00%` | `78.74 / 80.59%` | `95.12 / 87.80%` | `96.00%` | `94.00%` | `90.37 / 90.74%` | `86.45 / 87.25%` |
-| `< 8 GB` + `Stage 1 K2` (`@0.5`) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.1 t/s` | `86.67%` | `79.30 / 80.41%` | `93.29` / **`89.02%`** | `94.00%` | **`98.00%`** | `90.25 / 90.47%` | `85.98 / 86.45%` |
-| `Qwen4-35B-A3B T2-Fast-v2` (`1.92×`) | `15.28 GB` | `~15.8 GiB` | No | `~75 t/s` | `88.67%` | `80.41% / —` | `93.29 / 86.59%` | `97.00%` | `100.0%` | `91.87% / —` | `87.49% / —` |
+| v1 recipe on the 9.14 GB file | `9.14 GB` | `8,832 MiB` | No | `87.0 t/s` | `85.33%` | `82.81 / 83.36%` | `95.12 / 89.02%` | `95.50%` | `98.00%` | `91.35 / 91.46%` | `87.65 / 87.89%` |
+| **SubMoE-Inkling v1** | **`7.98 GB`** | **`7,724 MiB`** | **Yes ✅** | **`90.6 t/s`** | `89.00%` | **`81.52 / 82.44%`** | **`96.34` / `87.80%`** | **`96.50%`** | `96.00%` | **`91.87 / 92.06%`** | **`88.21 / 88.61%` (#1!)** |
+| v1 + memory file (experimental) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.1 t/s` | **`89.67%`** *(+0.67 pp vs OFF)* | `79.48 / 79.48%` | `93.29 / 87.20%` | `95.50%` | `92.00%` *(98% @0.7)* | `89.99 / 89.99%` | `86.77%` (#1 Engram @768) |
+| v1 + earlier memory file (Stage 3, 0.7) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.2 t/s` | `88.00%` | `78.74 / 80.59%` | `95.12 / 87.80%` | `96.00%` | `94.00%` | `90.37 / 90.74%` | `86.45 / 87.25%` |
+| v1 + first memory file (Stage 1, 0.5) | `7.98+2.17G` | `7,737 MiB` | Yes ✅ | `88.1 t/s` | `86.67%` | `79.30 / 80.41%` | `93.29` / **`89.02%`** | `94.00%` | **`98.00%`** | `90.25 / 90.47%` | `85.98 / 86.45%` |
+| SubMoE-Qwen4 v2 | `15.28 GB` | `~15.8 GiB` | No | `~75 t/s` | `88.67%` | `80.41% / —` | `93.29 / 86.59%` | `97.00%` | `100.0%` | `91.87% / —` | `87.49% / —` |
 | `Qwen4-35B-A3B Q4_K_S` (`2.62×`) | `20.92 GB` | `>16 GiB` | No | `65.6 t/s` | `89.33%` | `79.48 / 80.78%` | `97.56 / 91.46%` | `97.00%` | `96.00%` | `91.87 / 92.13%` | `87.65 / 88.21%` |
 
 ![Pareto Size vs 1,255-Item Official Macro](paper/figures/fig1_pareto_size_vs_agent.png)
@@ -80,13 +91,13 @@ submoe-serve --help
 
 # 1-command launch from HuggingFace (auto-detects your GPU & VRAM!)
 submoe-serve \
-  --hf kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF:Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+  --hf kim2548TH/SubMoE-Inkling-GGUF \
   --ctx 65536 --auto-tune
 
-# Local GGUF + optional Stage 4 W_deq RAM Engram (#1 BFCL 89.67%, +13 MiB VRAM)
+# Local file with the experimental memory file
 submoe-serve \
-  -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
-  --engram-file stage4_wdeq_l2l5.engram \
+  -m SubMoE-Inkling-v1.gguf \
+  --engram-file SubMoE-Inkling-v1-memory.engram \
   --ctx 16384 --reasoning-budget 768
 ```
 *(First `--auto-tune` takes ~33 s and caches the winning placement in `~/.cache/submoe/autotune.json`; subsequent launches start in `0.25 s`!)*
@@ -102,7 +113,7 @@ submoe-serve \
 #### A. Quick 1-Liner via HuggingFace (`8 GB` GPU, `16K` 100% GPU — `84 tok/s` VK / `62 tok/s` CUDA)
 ```bash
 llama-server \
-  -hf kim2548TH/Inkling-2-Mini-SubMoE-Loop-GGUF:Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+  -hf kim2548TH/SubMoE-Inkling-GGUF \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 256 \
   -np 1 --jinja --reasoning-format deepseek --reasoning-budget 768 \
   --host 127.0.0.1 --port 8080
@@ -112,25 +123,25 @@ llama-server \
 #### B. `8 GB` GPU at **`64K` & `124K`** (Loop-Aware Outer-Only Offload — 100% Loop Core `L6–L17` on GPU!)
 ```bash
 # NVIDIA 8 GB (CUDA) — 64K Context (L0–L2 offloaded; use -ub 512 on Linux / -ub 256 on Windows WDDM)
-llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+llama-server -m SubMoE-Inkling-v1.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 256 \
   -ot "blk\.(0|1|2)\.ffn_.*_exps=CPU" -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
 # NVIDIA 8 GB (CUDA) — 124K Context (L0–L5 offloaded: 7,902 MiB WDDM w/ -ub 256, 8,132 MiB Linux w/ -ub 512)
-llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+llama-server -m SubMoE-Inkling-v1.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 256 \
   -ot "blk\.(0|1|2|3|4|5)\.ffn_.*_exps=CPU" -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
 # AMD 8 GB (Vulkan) — 64K WDDM Sweet Spot (L0–L3 + -ub 512: 1,090 pp / 53.5 tg @ 7,875 MiB!)
-llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+llama-server -m SubMoE-Inkling-v1.gguf \
   -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 \
   -ot "blk\.(0|1|2|3)\.ffn_.*_exps=CPU" -np 1 -t 8 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
 
 # AMD 8 GB (Vulkan) — 124K Context (outer 9 layers: -ub 512 Linux 8,048 MiB / -ub 256 WDDM 7,729 MiB)
-llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+llama-server -m SubMoE-Inkling-v1.gguf \
   -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 512 \
   -ot "blk\.(0|1|2|3|4|5|18|19|20)\.ffn_.*_exps=CPU" -np 1 -t 10 \
   --jinja --reasoning-format deepseek --reasoning-budget 768 --host 127.0.0.1 --port 8080
@@ -138,39 +149,39 @@ llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
 
 #### C. `12–16 GB` GPU (`124K` 100% Full-GPU — `1,346 pp / 67.8 tg` @ `10.5 GiB`!)
 ```bash
-llama-server -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
+llama-server -m SubMoE-Inkling-v1.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 1024 \
   -np 1 --jinja --reasoning-format deepseek --host 127.0.0.1 --port 8080
 ```
 
-### Option 3: Optional `Stage 4 W_deq` RAM Engram (`#1` BFCL `89.67%`, `+13 MiB` VRAM, `2.17 GB` RAM)
+### Option 3: the experimental memory file (2.17 GB of RAM)
 Build `llama-server` with our 67-line patch (supports **both CUDA & Vulkan**, see [`llama_cpp_engram/README.md`](llama_cpp_engram/README.md)), then add `--engram-file`:
 ```bash
 ./bin_engram/llama-server \
-  -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf \
-  --engram-file stage4_wdeq_l2l5.engram \
+  -m SubMoE-Inkling-v1.gguf \
+  --engram-file SubMoE-Inkling-v1-memory.engram \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 256 \
   -np 1 --jinja --reasoning-format deepseek --host 127.0.0.1 --port 8080
 ```
-- **Default (`scale = 1.0`, no extra flag):** All-time **`#1` BFCL `89.67%`**, `val_th -2.16%`, `val_en -1.99%`, `th_16k -2.54%`.
-- **Thai Agent Preset (`98.0%`):** Add `--engram-layer-scales "*:0.7"` on the exact same `stage4_wdeq_l2l5.engram` file.
+- **Full strength (default):** BFCL 89.67 (2 of 300 questions more than without it, a tie), Thai exam 92.0, mean of five 89.99.
+- **Weaker, `--engram-layer-scales "*:0.7"`:** Thai exam 98.0, BFCL 88.00.
 
 ### Option 4: Ollama & LM Studio
-- **Ollama:** Create a `Modelfile` containing `FROM ./Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf` + `PARAMETER num_ctx 16384`, then run `ollama create inkling-submoe -f Modelfile && ollama run inkling-submoe` (requires an Ollama release with `inkling2_loop` GGUF support).
-- **LM Studio:** Import `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf` directly, set **GPU Offload = Max**, enable **Flash Attention** + **Q4_0 KV Cache**, and select the **DeepSeek/Thinking** reasoning parser.
+- **Ollama:** Create a `Modelfile` containing `FROM ./SubMoE-Inkling-v1.gguf` + `PARAMETER num_ctx 16384`, then run `ollama create submoe-inkling -f Modelfile && ollama run submoe-inkling` (requires an Ollama release with `inkling2_loop` GGUF support).
+- **LM Studio:** Import `SubMoE-Inkling-v1.gguf` directly, set **GPU Offload = Max**, enable **Flash Attention** + **Q4_0 KV Cache**, and select the **DeepSeek/Thinking** reasoning parser.
 
 ### Quick API Verification (`OpenAI Tools + Thinking`) & Community Speed Check
 ```bash
 # Test OpenAI tool-calling against your running server:
 curl -s http://127.0.0.1:8080/v1/chat/completions -H "Content-Type: application/json" -d '{
-  "model": "inkling-2-mini-submoe-loop",
+  "model": "submoe-inkling-v1",
   "messages": [{"role": "user", "content": "What is the weather in Songkhla? Use the tool."}],
   "tools": [{"type":"function","function":{"name":"get_weather","parameters":{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}}}],
   "temperature": 0.6, "max_tokens": 512
 }'
 
 # 1-line speed check on YOUR 8 GB GPU (open a PR/issue with your GPU + DDR speed!):
-llama-bench -m Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf -ngl 99 -fa 1 -ctk q4_0 -ctv q4_0 -p 512,4096 -n 128
+llama-bench -m SubMoE-Inkling-v1.gguf -ngl 99 -fa 1 -ctk q4_0 -ctv q4_0 -p 512,4096 -n 128
 ```
 
 ---

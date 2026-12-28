@@ -32,8 +32,8 @@ cmake --build build-cuda --target llama-server llama-perplexity llama-bench -j$(
 ```
 
 ## Runtime Flags
-- `--engram-file <path.engram>`: Path to `S1ENGR01` binary sidecar (**recommended:** `stage4_wdeq_l2l5.engram` `2.174 GB`, calibrated directly on the `< 8 GB` `W_deq` weights; or full 3-site `stage1_clean_55m_final.engram` `3.261 GB`).
+- `--engram-file <path.engram>`: Path to `S1ENGR01` binary sidecar (**recommended:** `SubMoE-Inkling-v1-memory.engram` `2.174 GB`, calibrated directly on the `< 8 GB` `W_deq` weights; or full 3-site `SubMoE-Inkling-v1-memory-full.engram` `3.261 GB`).
 - `--engram-layer-scales <spec>`: Optional per-layer injection scale.
-  - For **`stage4_wdeq_l2l5.engram`**: **omit this flag** for the native `1.0` optimum (`#1` BFCL `89.67%`, `val_th -2.16%`, `val_en -1.99%`), or pass `*:0.7` for `98.0%` Thai Agent!
-  - For raw Stage 1 `stage1_clean_55m_final.engram`: use `2:0.5,5:0.5,18:0.0` (pre-loop knowledge-only).
+  - For **`SubMoE-Inkling-v1-memory.engram`**: **omit this flag** for the native `1.0` optimum (`#1` BFCL `89.67%`, `val_th -2.16%`, `val_en -1.99%`), or pass `*:0.7` for `98.0%` Thai Agent!
+  - For raw Stage 1 `SubMoE-Inkling-v1-memory-full.engram`: use `2:0.5,5:0.5,18:0.0` (pre-loop knowledge-only).
 - **Recommended Serving Flags:** Always pass `-fit off` (and `-dev Vulkan0` on AMD/laptops with an integrated GPU so `llama-server` does not split across dGPU + iGPU). On NVIDIA GPUs, prefer the **CUDA** build (`+62 MiB` compute buffer at `124K` vs `+790–953 MiB` on Vulkan).
