@@ -1230,7 +1230,10 @@ def autotune_inkling_server(
             return None
         return int(round(float(free_mib) - vram_cap_slack))
 
-    min_free_mib = 320 if (not is_cuda and ctx >= 65536 and vram_mib >= 7680) else 100
+    min_free_mib = 100
+    if not is_cuda and ctx >= 65536 and vram_mib >= 7680:
+        # The probes use a short prompt. On an RX 9070 XT a prompt that fills 124K took about 775 MiB more, one that fills 64K 275.
+        min_free_mib = 320 if ctx == 65536 else 900
 
     def probe(
         label: str,
@@ -1287,7 +1290,7 @@ def autotune_inkling_server(
         probes.append(r)
         return r
 
-    def keep_faster(r: Dict[str, object], allow_pp_win: bool = False) -> None:
+    def keep_faster(r: Dict[str, object], allow_pp_win: bool = False, write_floor: float = 0.98) -> None:
         nonlocal best
         if not r["ok"]:
             return
@@ -1297,7 +1300,7 @@ def autotune_inkling_server(
         if allow_pp_win:
             cur_pp = float(best.get("pp_tps") or 0.0)
             new_pp = float(r.get("pp_tps") or 0.0)
-            if cur_pp > 0 and new_pp >= cur_pp * 1.05 and float(r["score"]) >= float(best["score"]) * 0.98:
+            if cur_pp > 0 and new_pp >= cur_pp * 1.05 and float(r["score"]) >= float(best["score"]) * write_floor:
                 best = r
 
     best: Dict[str, object] = {"ok": False}
@@ -1411,7 +1414,7 @@ def autotune_inkling_server(
             off, ub, cm = int(base_prof["offload_count"]), int(base_prof["ub_size"]), int(base_prof["moe_cache_mib"])
             m_path = model or (best.get("model_path") if isinstance(best.get("model_path"), str) else None)
             outer_mib = (moe_expert_mib(m_path) or 0) // 2
-            modes: List[Tuple[Optional[str], float]] = [(None, 0.90)]
+            modes: List[Tuple[Optional[str], float]] = [(None, 0.90)] if is_cuda else []
             if can_pin_experts(outer_mib, available_ram_mib()):
                 modes.insert(0, ("none", 0.0))
             else:
@@ -1421,7 +1424,8 @@ def autotune_inkling_server(
                 if not r["ok"] and cm > 700:
                     cm -= 400
                     r = probe("Step 3 (retry smaller cache)", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
-                keep_faster(r)
+                # Reading speed counts here: with a prompt that fills the context this split was ahead in both on every card.
+                keep_faster(r, allow_pp_win=True, write_floor=0.95)
 
     key = make_inkling_autotune_key(
         gpu_name, str(hf_repo or model), ctx, workload=workload,

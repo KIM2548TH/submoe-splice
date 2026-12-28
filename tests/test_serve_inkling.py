@@ -228,6 +228,31 @@ class InklingAutoTune(unittest.TestCase):
         self.assertIn("-ot ", buf.getvalue())
         self.assertNotIn("-cmoe", buf.getvalue())
 
+    def test_autotune_8gb_amd_124k_leaves_room_for_a_long_prompt(self):
+        # Short-prompt numbers from an RX 9070 XT held under 8 GB. A real 118K prompt takes about 775 MiB more, and there
+        # the cached split reads 1,008 and writes 47 against 618 and 34.
+        measured = {(9, 512, 0): (44.06, 537.4, 988), (8, 512, 0): (44.67, 562.3, 710), (7, 512, 0): (46.13, 618.6, 451),
+                    (12, 512, 800): (43.25, 733.9, 987)}
+        modes = []
+
+        def fake_probe(*a, **k):
+            cm = int(k.get("cache_mib") or 0)
+            if cm:
+                modes.append(k["load_mode"])
+            tps, pp, free = measured.get((k["offload_count"], k["ub_size"], cm), (40.0, 500.0, 300))
+            return {"ok": True, "offload_count": k["offload_count"], "ot_pattern": S.make_inkling_ot_pattern(k["offload_count"]),
+                    "use_cmoe": False, "cache_mib": cm, "cpu_share": k.get("cpu_share"), "load_mode": k.get("load_mode"),
+                    "b_size": k["b_size"], "ub_size": k["ub_size"], "free_mib": free, "pp_tps": pp, "code_tps": tps, "prose_tps": tps}
+
+        gpu = {"name": "RX 7600", "total_mib": 8192, "backend": "Vulkan", "source": "llama-server"}
+        for ram, want in ((20000, (12, 800, "none")), (5000, (9, 0, None))):
+            with tempfile.TemporaryDirectory() as d, patch.object(S, "_run_inkling_probe", fake_probe), \
+                 patch.object(S, "moe_expert_mib", return_value=6400), patch.object(S, "available_ram_mib", return_value=ram), \
+                 patch.object(S.os, "name", "posix"), redirect_stdout(io.StringIO()):
+                e = S.autotune_inkling_server("llama-server", 8192, model="SubMoE-Inkling-v1.gguf", ctx=126976, gpu=gpu, cache_path=os.path.join(d, "a.json"))
+            self.assertEqual((e["offload_count"], e["moe_cache_mib"], e["load_mode"]), want)
+        self.assertEqual(modes, ["none"])  # on Vulkan the other load mode was slower in every run
+
     def test_probe_passes_the_cache_with_pinned_layers(self):
         seen = []
 
