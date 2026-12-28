@@ -1,0 +1,324 @@
+{
+  "tag": "S4-Wdeq-Under8GB-L2L5-1.0",
+  "selected_scale": "1.0",
+  "engram_bytes": 2174237860,
+  "ppl_matrix_under8gb": {
+    "OFF": {
+      "th_16k": 3.7438,
+      "val_th": 4.0744,
+      "val_en": 7.3954,
+      "val_py": 2.1813
+    },
+    "S4_Wdeq_1.0": {
+      "th_16k": 3.6487,
+      "val_th": 3.9864,
+      "val_en": 7.248,
+      "val_py": 2.1797
+    },
+    "S4_Wdeq_0.7": {
+      "th_16k": 3.6497,
+      "val_th": 3.9922,
+      "val_en": 7.2799,
+      "val_py": 2.1768
+    },
+    "S4_Wdeq_0.5": {
+      "th_16k": 3.6723,
+      "val_th": 4.0082,
+      "val_en": 7.3244,
+      "val_py": 2.1751
+    },
+    "S4_Wdeq_1.0_delta_pct": {
+      "th_16k": -2.54,
+      "val_th": -2.16,
+      "val_en": -1.993,
+      "val_py": -0.073
+    },
+    "S4_Wdeq_0.7_delta_pct": {
+      "th_16k": -2.513,
+      "val_th": -2.017,
+      "val_en": -1.562,
+      "val_py": -0.206
+    },
+    "S4_Wdeq_0.5_delta_pct": {
+      "th_16k": -1.91,
+      "val_th": -1.625,
+      "val_en": -0.96,
+      "val_py": -0.284
+    }
+  },
+  "single_gpu_speed_and_vram": [
+    {
+      "label": "S4_Wdeq_Under8GB_1.0",
+      "vram_loaded_mib": 7734,
+      "vram_active_mib": 7737,
+      "vram_active_gib": 7.556,
+      "fits_8gb_gpu": true,
+      "tg_tok_s_mean": 85.01,
+      "tg_steady_tok_s": 88.13,
+      "pp_tok_s_mean": 117.65,
+      "tg_runs": [
+        78.79,
+        88.17,
+        88.08
+      ]
+    }
+  ],
+  "stage4_3task": {
+    "macro3_pct": 91.65,
+    "pooled_514_pct": 91.05,
+    "pooled_514_correct": 468,
+    "total_items": 514,
+    "tasks": {
+      "bfcl": {
+        "n": 300,
+        "correct": 269,
+        "acc_pct": 89.67,
+        "clean_think_pct": 100.0,
+        "mean_ctok": 299.9,
+        "simple_pct": 90.0,
+        "multiple_pct": 86.25,
+        "parallel_pct": 90.0,
+        "irrelevance_pct": 93.33,
+        "callable_schema_valid_pct": 95.42
+      },
+      "humaneval": {
+        "n": 164,
+        "correct": 153,
+        "acc_pct": 93.29,
+        "clean_think_pct": 98.78,
+        "mean_ctok": 749.0,
+        "plus_pass1_pct": 87.2
+      },
+      "thai_agent": {
+        "n": 50,
+        "correct": 46,
+        "acc_pct": 92.0,
+        "clean_think_pct": 100.0,
+        "mean_ctok": 475.7,
+        "math_pct": 100.0,
+        "tool_pct": 93.33,
+        "instruction_pct": 90.0,
+        "logic_pct": 80.0
+      }
+    }
+  },
+  "ref_summary_514": {
+    "Standalone_Under8GB": {
+      "macro3_pct": 93.78,
+      "pooled_514_pct": 92.02
+    },
+    "S3_Under8GB_0.7": {
+      "macro3_pct": 92.37,
+      "pooled_514_pct": 90.86
+    },
+    "S3_Under8GB_1.0": {
+      "macro3_pct": 92.52,
+      "pooled_514_pct": 90.47
+    },
+    "Old_K2_Under8GB": {
+      "macro3_pct": 92.65,
+      "pooled_514_pct": 89.88
+    },
+    "Inkling_Base_9.14GB": {
+      "macro3_pct": 90.78,
+      "pooled_514_pct": 86.77
+    }
+  },
+  "auto_continue_check": {
+    "beats_s3_07_pooled514": true,
+    "th_16k_le_neg2_0": true,
+    "auto_continue_triggered": true
+  },
+  "paired_mcnemar_514": {
+    "Standalone_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "s4_pct": 89.67,
+        "ref_pct": 89.0,
+        "delta_pp": 0.67,
+        "wins": 10,
+        "losses": 8,
+        "p": 0.814529
+      },
+      "humaneval": {
+        "n": 164,
+        "s4_pct": 93.29,
+        "ref_pct": 96.34,
+        "delta_pp": -3.05,
+        "wins": 1,
+        "losses": 6,
+        "p": 0.125
+      },
+      "thai_agent": {
+        "n": 50,
+        "s4_pct": 92.0,
+        "ref_pct": 96.0,
+        "delta_pp": -4.0,
+        "wins": 1,
+        "losses": 3,
+        "p": 0.625
+      },
+      "pooled_514": {
+        "n": 514,
+        "s4_pct": 91.05,
+        "ref_pct": 92.02,
+        "delta_pp": -0.97,
+        "wins": 12,
+        "losses": 17,
+        "p": 0.458258
+      }
+    },
+    "S3_Under8GB_0.7": {
+      "bfcl": {
+        "n": 300,
+        "s4_pct": 89.67,
+        "ref_pct": 88.0,
+        "delta_pp": 1.67,
+        "wins": 11,
+        "losses": 6,
+        "p": 0.332306
+      },
+      "humaneval": {
+        "n": 164,
+        "s4_pct": 93.29,
+        "ref_pct": 95.12,
+        "delta_pp": -1.83,
+        "wins": 3,
+        "losses": 6,
+        "p": 0.507812
+      },
+      "thai_agent": {
+        "n": 50,
+        "s4_pct": 92.0,
+        "ref_pct": 94.0,
+        "delta_pp": -2.0,
+        "wins": 0,
+        "losses": 1,
+        "p": 1.0
+      },
+      "pooled_514": {
+        "n": 514,
+        "s4_pct": 91.05,
+        "ref_pct": 90.86,
+        "delta_pp": 0.19,
+        "wins": 14,
+        "losses": 13,
+        "p": 1.0
+      }
+    },
+    "S3_Under8GB_1.0": {
+      "bfcl": {
+        "n": 300,
+        "s4_pct": 89.67,
+        "ref_pct": 87.67,
+        "delta_pp": 2.0,
+        "wins": 13,
+        "losses": 7,
+        "p": 0.263176
+      },
+      "humaneval": {
+        "n": 164,
+        "s4_pct": 93.29,
+        "ref_pct": 93.9,
+        "delta_pp": -0.61,
+        "wins": 4,
+        "losses": 5,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "s4_pct": 92.0,
+        "ref_pct": 96.0,
+        "delta_pp": -4.0,
+        "wins": 0,
+        "losses": 2,
+        "p": 0.5
+      },
+      "pooled_514": {
+        "n": 514,
+        "s4_pct": 91.05,
+        "ref_pct": 90.47,
+        "delta_pp": 0.58,
+        "wins": 17,
+        "losses": 14,
+        "p": 0.7201
+      }
+    },
+    "Old_K2_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "s4_pct": 89.67,
+        "ref_pct": 86.67,
+        "delta_pp": 3.0,
+        "wins": 14,
+        "losses": 5,
+        "p": 0.063568
+      },
+      "humaneval": {
+        "n": 164,
+        "s4_pct": 93.29,
+        "ref_pct": 93.29,
+        "delta_pp": 0.0,
+        "wins": 5,
+        "losses": 5,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "s4_pct": 92.0,
+        "ref_pct": 98.0,
+        "delta_pp": -6.0,
+        "wins": 0,
+        "losses": 3,
+        "p": 0.25
+      },
+      "pooled_514": {
+        "n": 514,
+        "s4_pct": 91.05,
+        "ref_pct": 89.88,
+        "delta_pp": 1.17,
+        "wins": 19,
+        "losses": 13,
+        "p": 0.377086
+      }
+    },
+    "Inkling_Base_9.14GB": {
+      "bfcl": {
+        "n": 300,
+        "s4_pct": 89.67,
+        "ref_pct": 81.67,
+        "delta_pp": 8.0,
+        "wins": 31,
+        "losses": 7,
+        "p": 0.000116
+      },
+      "humaneval": {
+        "n": 164,
+        "s4_pct": 93.29,
+        "ref_pct": 92.68,
+        "delta_pp": 0.61,
+        "wins": 8,
+        "losses": 7,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "s4_pct": 92.0,
+        "ref_pct": 98.0,
+        "delta_pp": -6.0,
+        "wins": 0,
+        "losses": 3,
+        "p": 0.25
+      },
+      "pooled_514": {
+        "n": 514,
+        "s4_pct": 91.05,
+        "ref_pct": 86.77,
+        "delta_pp": 4.28,
+        "wins": 39,
+        "losses": 17,
+        "p": 0.004562
+      }
+    }
+  }
+}

@@ -1,0 +1,239 @@
+{
+  "status": "completed",
+  "out_jsonl": "~/submoe-inkling2-loop/data/box_b_v3_thinking.jsonl",
+  "out_bytes": 782379944,
+  "total_rows": 8704,
+  "total_real_toks_4k": 25042928,
+  "total_asst_toks_4k": 6403450,
+  "total_padded_toks_4k": 26122240,
+  "asst_token_share_by_pillar_pct": {
+    "coding_swe": 25.2,
+    "ifeval": 5.8,
+    "thai_reasoning": 4.1,
+    "tool_calling": 56.8,
+    "when2call": 8.1
+  },
+  "assertions": {
+    "think_tag_pct": 100.0,
+    "think_in_4096_pct": 100.0,
+    "skip_no_asst_at_4096": 0,
+    "foreign_tags": 0,
+    "raw_human_json": 0,
+    "exp72_items_checked": 1255,
+    "exp72_overlap_exact": 0,
+    "exp72_overlap_13gram": 0
+  },
+  "drops": {
+    "foreign_tag": 6,
+    "exp72_13g": 1
+  },
+  "per_source": {
+    "DeepSeek-V4.1-Flash-Agentic": {
+      "n": 645,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 77.8,
+      "tok_p50": 16357,
+      "tok_p90": 30509,
+      "real_toks_4k": 2624678,
+      "asst_toks_4k": 607315,
+      "padded_toks_4k": 2641920,
+      "buckets": {
+        "4096": 645
+      }
+    },
+    "Nemotron-SFT-SWE-v3": {
+      "n": 2396,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 99.2,
+      "tok_p50": 41963,
+      "tok_p90": 71838,
+      "real_toks_4k": 9814016,
+      "asst_toks_4k": 757258,
+      "padded_toks_4k": 9814016,
+      "buckets": {
+        "4096": 2396
+      }
+    },
+    "UltraData-Code-Agent": {
+      "n": 1,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 100.0,
+      "tok_p50": 15208,
+      "tok_p90": 15208,
+      "real_toks_4k": 4096,
+      "asst_toks_4k": 110,
+      "padded_toks_4k": 4096,
+      "buckets": {
+        "4096": 1
+      }
+    },
+    "UltraData-Search-Agent": {
+      "n": 2497,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 100.0,
+      "tok_p50": 37362,
+      "tok_p90": 90225,
+      "real_toks_4k": 10225675,
+      "asst_toks_4k": 3030323,
+      "padded_toks_4k": 10227712,
+      "buckets": {
+        "4096": 2497
+      }
+    },
+    "step2b_When2Call": {
+      "n": 1027,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 0.0,
+      "tok_p50": 596,
+      "tok_p90": 806,
+      "real_toks_4k": 608186,
+      "asst_toks_4k": 517747,
+      "padded_toks_4k": 877568,
+      "buckets": {
+        "512": 340,
+        "1024": 687
+      }
+    },
+    "step2b_sc2_python_instruct": {
+      "n": 1014,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 0.0,
+      "tok_p50": 1020,
+      "tok_p90": 1247,
+      "real_toks_4k": 1022732,
+      "asst_toks_4k": 855920,
+      "padded_toks_4k": 1546752,
+      "buckets": {
+        "1024": 513,
+        "2048": 498,
+        "512": 3
+      }
+    },
+    "step2b_thai_qa_replay_clean": {
+      "n": 561,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 0.0,
+      "tok_p50": 562,
+      "tok_p90": 915,
+      "real_toks_4k": 319983,
+      "asst_toks_4k": 264019,
+      "padded_toks_4k": 451072,
+      "buckets": {
+        "512": 245,
+        "1024": 314,
+        "2048": 2
+      }
+    },
+    "step2b_tulu3_ifeval_replay": {
+      "n": 563,
+      "has_think_pct": 100.0,
+      "has_tc_4k_pct": 0.0,
+      "tok_p50": 771,
+      "tok_p90": 939,
+      "real_toks_4k": 423562,
+      "asst_toks_4k": 370758,
+      "padded_toks_4k": 559104,
+      "buckets": {
+        "512": 44,
+        "1024": 514,
+        "2048": 5
+      }
+    }
+  },
+  "samples_3": {
+    "when2call": {
+      "source": "step2b_When2Call",
+      "tok_len": 242,
+      "asst_4096": 134,
+      "unmasked_head": "<|content_thinking|>The user asks: list [20,15,25,30,22,18,28]. Find the 4 largest numbers. Need answer. Need be careful: \"4 largest numbers\" could mean values, not positions. Sort descending: 30,28,25,22,"
+    },
+    "thai": {
+      "source": "step2b_thai_qa_replay_clean",
+      "tok_len": 185,
+      "asst_4096": 98,
+      "unmasked_head": "<|content_thinking|>The user greets in Thai and asks if I'm okay today. I should respond warmly and naturally in Thai, confirming I'm fine, and offer help. Keep it friendly and concise.<|end_message|><|content_text|>สวัสดีครับ วันเสาร์นี้โอเค"
+    },
+    "tool_call": {
+      "source": "DeepSeek-V4.1-Flash-Agentic",
+      "tok_len": 11731,
+      "asst_4096": 216,
+      "unmasked_head": "<|content_thinking|>Let me investigate.<|end_message|>list_files<|content_invoke_tool_json|>{\"name\":\"list_files\",\"args\":{}}<|end_message|>read_file<|content_invoke_tool_json|>{\"name\":\"read_file\",\"args\":{\"path\":\"src/shipper.js\""
+    }
+  },
+  "h200_projections_4096": {
+    "ep_1_0": {
+      "epochs": 1.0,
+      "real_toks_M": 25.04,
+      "padded_toks_M": 26.12,
+      "train_min": 132.5,
+      "total_min": 140.0,
+      "est_usd": 11.65
+    },
+    "ep_1_5": {
+      "epochs": 1.5,
+      "real_toks_M": 37.56,
+      "padded_toks_M": 39.18,
+      "train_min": 198.8,
+      "total_min": 206.3,
+      "est_usd": 17.16
+    },
+    "ep_2_0": {
+      "epochs": 2.0,
+      "real_toks_M": 50.09,
+      "padded_toks_M": 52.24,
+      "train_min": 265.1,
+      "total_min": 272.6,
+      "est_usd": 22.67
+    },
+    "recommended_for_580_usd": {
+      "epochs": 1.0,
+      "real_toks_M": 25.04,
+      "padded_toks_M": 26.12,
+      "train_min": 132.5,
+      "total_min": 140.0,
+      "est_usd": 11.65
+    }
+  },
+  "wall_s": 1206.4,
+  "balanced_train_mix": {
+    "total_rows": 4396,
+    "bytes": 149657747,
+    "sha256": "3f39fa2908e1f2f2f1514d7370fa3f643d43f2c864afc77b1e0f596e03ad0a2f",
+    "counts_by_source": {
+      "DeepSeek-V4.1-Flash-Agentic": 500,
+      "Nemotron-SFT-SWE-v3": 280,
+      "UltraData-Code-Agent": 1,
+      "UltraData-Search-Agent": 450,
+      "step2b_When2Call": 1027,
+      "step2b_sc2_python_instruct": 1014,
+      "step2b_thai_qa_replay_clean": 561,
+      "step2b_tulu3_ifeval_replay": 563
+    },
+    "est_real_toks_1ep": 7402906,
+    "est_asst_toks_1ep": 3113948,
+    "est_padded_toks_1ep": 8476672,
+    "asst_token_share_by_pillar_pct": {
+      "coding_swe": 30.3,
+      "ifeval": 11.9,
+      "thai_reasoning": 8.5,
+      "tool_calling": 32.7,
+      "when2call": 16.6
+    },
+    "h200_proj_1_45ep": {
+      "epochs": 1.45,
+      "real_toks_M": 10.73,
+      "padded_toks_M": 12.29,
+      "train_min": 62.4,
+      "total_min": 69.9,
+      "est_usd": 5.81
+    },
+    "h200_proj_1_50ep": {
+      "epochs": 1.5,
+      "real_toks_M": 11.1,
+      "padded_toks_M": 12.72,
+      "train_min": 64.5,
+      "total_min": 72.0,
+      "est_usd": 5.99
+    }
+  }
+}

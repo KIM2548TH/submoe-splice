@@ -1,0 +1,182 @@
+{
+  "ppl_matrix_under8gb": {
+    "OFF": {
+      "th_16k": 3.7438,
+      "val_th": 4.0744,
+      "val_en": 7.3954,
+      "val_py": 2.1813
+    },
+    "ALL3_1.0": {
+      "th_16k": 3.6046,
+      "val_th": 3.9642,
+      "val_en": 7.2775,
+      "val_py": 2.1829
+    },
+    "K1_L2L5_1.0": {
+      "th_16k": 3.6508,
+      "val_th": 3.997,
+      "val_en": 7.2669,
+      "val_py": 2.1793
+    },
+    "K2_L2L5_0.5": {
+      "th_16k": 3.6745,
+      "val_th": 4.0096,
+      "val_en": 7.3317,
+      "val_py": 2.1793
+    },
+    "ALL3_1.0_delta_pct": {
+      "th_16k": -3.718,
+      "val_th": -2.705,
+      "val_en": -1.594,
+      "val_py": 0.073
+    },
+    "K1_L2L5_1.0_delta_pct": {
+      "th_16k": -2.484,
+      "val_th": -1.9,
+      "val_en": -1.738,
+      "val_py": -0.092
+    },
+    "K2_L2L5_0.5_delta_pct": {
+      "th_16k": -1.851,
+      "val_th": -1.59,
+      "val_en": -0.861,
+      "val_py": -0.092
+    }
+  },
+  "single_gpu_speed_and_vram": [
+    {
+      "label": "K1_Under8GB_L2L5_1.0",
+      "vram_loaded_mib": 7734,
+      "vram_active_mib": 7737,
+      "vram_active_gib": 7.556,
+      "tg_tok_s_mean": 85.0,
+      "tg_steady_tok_s": 87.98,
+      "pp_tok_s_mean": 121.57,
+      "tg_runs": [
+        79.02,
+        88.01,
+        87.96
+      ]
+    },
+    {
+      "label": "K2_Under8GB_L2L5_0.5",
+      "vram_loaded_mib": 7734,
+      "vram_active_mib": 7737,
+      "vram_active_gib": 7.556,
+      "tg_tok_s_mean": 85.01,
+      "tg_steady_tok_s": 88.07,
+      "pp_tok_s_mean": 124.04,
+      "tg_runs": [
+        78.9,
+        88.06,
+        88.08
+      ]
+    }
+  ],
+  "arms": {
+    "K1-Under8GB-L2L5-1.0": {
+      "tag": "K1-Under8GB-L2L5-1.0",
+      "macro3_pct": 90.76,
+      "total_items": 514,
+      "tasks": {
+        "bfcl": {
+          "overall_pct": 85.0,
+          "correct": 255,
+          "n": 300,
+          "callable_schema_valid_pct": 92.5,
+          "simple_pct": 89.0,
+          "multiple_pct": 83.75,
+          "parallel_pct": 76.67,
+          "irrelevance_pct": 88.33
+        },
+        "humaneval": {
+          "base_pass1_pct": 93.29,
+          "plus_pass1_pct": 86.59,
+          "correct": 153,
+          "n": 164
+        },
+        "thai_agent": {
+          "overall_pct": 94.0,
+          "correct": 47,
+          "n": 50,
+          "math_pct": 100.0,
+          "tool_pct": 93.33,
+          "instruction_pct": 90.0,
+          "logic_pct": 90.0
+        }
+      },
+      "reasoning_diag": {
+        "bfcl": {
+          "n": 300,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 98.67,
+          "mean_ctok": 338.3
+        },
+        "humaneval": {
+          "n": 164,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 98.78,
+          "mean_ctok": 772.5
+        },
+        "thai_agent": {
+          "n": 50,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 100.0,
+          "mean_ctok": 504.3
+        }
+      }
+    },
+    "K2-Under8GB-L2L5-0.5": {
+      "tag": "K2-Under8GB-L2L5-0.5",
+      "macro3_pct": 92.65,
+      "total_items": 514,
+      "tasks": {
+        "bfcl": {
+          "overall_pct": 86.67,
+          "correct": 260,
+          "n": 300,
+          "callable_schema_valid_pct": 95.83,
+          "simple_pct": 91.0,
+          "multiple_pct": 85.0,
+          "parallel_pct": 80.0,
+          "irrelevance_pct": 88.33
+        },
+        "humaneval": {
+          "base_pass1_pct": 93.29,
+          "plus_pass1_pct": 89.02,
+          "correct": 153,
+          "n": 164
+        },
+        "thai_agent": {
+          "overall_pct": 98.0,
+          "correct": 49,
+          "n": 50,
+          "math_pct": 100.0,
+          "tool_pct": 100.0,
+          "instruction_pct": 100.0,
+          "logic_pct": 90.0
+        }
+      },
+      "reasoning_diag": {
+        "bfcl": {
+          "n": 300,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.33,
+          "mean_ctok": 319.9
+        },
+        "humaneval": {
+          "n": 164,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 98.78,
+          "mean_ctok": 758.2
+        },
+        "thai_agent": {
+          "n": 50,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 100.0,
+          "mean_ctok": 474.0
+        }
+      }
+    }
+  }
+}

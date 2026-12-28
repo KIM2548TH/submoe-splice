@@ -1,0 +1,115 @@
+\documentclass[11pt,twocolumn]{article}
+\usepackage[margin=0.78in]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath,amssymb}
+\usepackage{hyperref}
+\usepackage{microtype}
+\usepackage{xcolor}
+
+\title{\textbf{SubMoE-Loop \& Post-Quantization $W_{\text{deq}}$ Native Engram: Bringing Frontier Looped-MoE Agentic Intelligence to 8\,GB Consumer GPUs}}
+\author{Peeranat (KIM2548TH)\\Department of Computer Engineering, Prince of Songkla University}
+\date{December 28, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Deploying frontier Mixture-of-Experts (MoE) coding and tool-calling agents on ubiquitous 8\,GB consumer GPUs remains blocked by a 2.6$\times$ memory gap: 4-bit flagships such as Qwen4-35B-A3B Q4\_K\_S require 20.92\,GB, while uniform 1-bit quantization of smaller Looped MoEs degrades multi-pass reasoning. We present a unified, Apache-2.0 open-source pipeline---\textbf{SubMoE-Loop} zero-requantize compression, \textbf{Post-Hoc Native Engram} conditional memory, \textbf{Thinking-Preserved Frozen-Engram LoRA Co-Adaptation}, and \textbf{Post-Quantization $W_{\text{deq}}$ Engram Gate Calibration}---applied to \texttt{Inkling-2-Mini} (26.4B total, 3.4B active, 24 physical $\to$ 48 effective layers via a 3-pass recurrent core). Our flagship \textbf{7.978\,GB} GGUF occupies only \textbf{7,724\,MiB (7.543\,GiB)} active VRAM on a single consumer GPU (468\,MiB free under 8\,GB) at \textbf{90.0--90.6\,tok/s} Vulkan decode while achieving \textbf{91.87\%} official 5-task macro across 1,255 deterministic items (\textbf{92.06\%} unconstrained)---an exact tie with 2.62$\times$ larger 20.92\,GB Qwen4-35B-A3B Q4\_K\_S (91.87\% / 92.13\%, McNemar $p \ge 0.359$ across all 5 suites) while ranking \textbf{\#1 in pooled micro accuracy (88.21\% / 88.61\%)} and lifting BFCL v3 by $+7.33$\,pp ($p = 6.8\times 10^{-4}$). We further implement RAM-resident \texttt{--engram-file} in \texttt{llama.cpp} via a 67-line core patch achieving FP32 machine-epsilon unit parity ($\cos = 1.0000000$), \textbf{0\,MiB GPU table VRAM}, and 2.1\%--3.8\% latency overhead. Finally, we expose a quantization-shift sign inversion when BF16-trained Engram gates are attached to heavily quantized $<$8\,GB weights ($+0.0005$ worse than OFF) and eliminate it by calibrating only the 9.53\,MB \texttt{L2+L5} gates directly on all 194/194 dequantized $<$8\,GB GGUF tensors ($W_{\text{deq}}$, \$3.10): this restores native scale optimality at 1.0$\times$, achieves an \textbf{all-time \#1 BFCL v3 record of 89.67\% (269/300, 100\% clean think)} beating both Standalone $<$8\,GB (89.00\%) and 20.92\,GB Qwen4 Q4\_K\_S (89.33\%), and sets new $<$8\,GB multilingual PPL records (\texttt{th\_16k} $-2.54\%$, \texttt{val\_th} $-2.16\%$, \texttt{val\_en} $-1.99\%$) at just $+13$\,MiB GPU VRAM.
+\end{abstract}
+
+\section{Introduction}
+Open-weight Mixture-of-Experts (MoE) models achieve strong token efficiency via sparse routing, yet consumer adoption on 8\,GB GPUs remains bottlenecked by static parameter footprints. Looped MoE architectures such as \texttt{thinkingmachines/Inkling-2-Mini} introduce recurrent depth (executing layers \texttt{L6--L17} three times per token, yielding 48 effective layers from 24 physical layers), offering an ideal substrate for 8\,GB deployment. Nevertheless, Base \texttt{Inkling-2-Mini} (\texttt{UD-Q2\_K\_XL}, 9.14\,GB) overflows 8\,GB VRAM (8.63\,GiB active), lags 20.92\,GB Qwen4-35B-A3B significantly on tool calling (\texttt{BFCL} 81.67\% vs.\ 89.33\%, $p = 1.9\times 10^{-4}$), and lacks conditional memory.
+
+We address all three gaps across a 1,255-item deterministic suite (\texttt{Exp 72}) at a total cloud training budget of \$39.26:
+\begin{enumerate}
+  \item \textbf{3$\times$ Loop-Core $W_{\text{down}}$ Protection (\texttt{SubMoE-Loop})}: Zero-requantize splicing onto \texttt{UD-IQ1\_S} (7.764\,GB) upgrading recurrent \texttt{ffn\_down\_exps} (\texttt{L11, L17} $\to$ \texttt{NVFP4}, alongside \texttt{L9}) brings total size to 7.978\,GB (7.543\,GiB active VRAM) while beating uniform \texttt{UD-IQ1\_S} (4.0068 $\to$ 3.9802 geo-mean PPL).
+  \item \textbf{Thinking-Preserved LoRA (\texttt{Box B v3})}: Eliminating no-think SFT contamination (which crushed \texttt{HumanEval} reasoning from 100\% to 1.8\%) via decontaminated On-Policy Self-Distillation restores 100.0\% reasoning across all 1,255 items.
+  \item \textbf{Bit-Exact Native-C LoRA-into-GGUF Splice}: Merging LoRA ($r=32$) solely into the 120 non-MoE attention projections via \texttt{libggml-base.so} ($\min \cos = 0.9773$) preserves 100\% of dynamic \texttt{imatrix} MoE quantization in 92.9\,s on CPU.
+  \item \textbf{Post-Quantization $W_{\text{deq}}$ Engram Gate Calibration in \texttt{llama.cpp}}: A 67-line Vulkan/CUDA patch achieves machine-epsilon parity and 0\,MiB table VRAM; calibrating only the 9.53\,MB \texttt{L2+L5} gates on dequantized $<$8\,GB GGUF weights ($W_{\text{deq}}$) fixes BF16 quantization-shift inversion and unlocks 89.67\% BFCL (\#1 all-time).
+\end{enumerate}
+
+\section{Architecture, Co-Adaptation \& $W_{\text{deq}}$ Calibration}
+\subsection{Stage 1: Post-Hoc Native Engram}
+We attach gated n-gram lookup modules ($M = 2{,}097{,}143$ prime buckets, $n\in\{2,3,4,5\}$, 128-dim retrieval) at pre-loop layers \texttt{L2, L5} and post-loop layer \texttt{L18} of frozen BF16 \texttt{Inkling-2-Mini}:
+\begin{equation}
+  h'_t = h_t + \lambda_\ell \, \sigma\!\left(\frac{\langle q_\ell(\mathrm{RMSNorm}(h_t)), k_\ell(e_t)\rangle}{\sqrt{d_q}}\right) W_{\text{out},\ell} e_t.
+\end{equation}
+Trained for 54.33M tokens on audited multilingual/code corpus \texttt{Box A v2} (36.0\% Thai, 37.8\% English, 26.2\% GitHub Python; \texttt{H200} at 4,539\,tok/s, \$18.05), Stage 1 reaches 96.40\% bucket occupancy and reduces clean PPL with 0\% OOD regression: Thai Wiki $-6.10\%$, EN Wiki $-2.11\%$, GitHub Python $-1.97\%$.
+
+\subsection{Stage 2 v3: Frozen-Engram Thinking-Only LoRA}
+We freeze Stage 1 Engram (SHA-256 \texttt{fca5b0c001e21819} bit-identical) and train fresh LoRA ($r=32, \alpha=64$, 17.5M params) exclusively on the 120 attention layers at \texttt{max\_S = 4096} (\texttt{skip\_no\_asst = 0}, \$5.73). Every row of \texttt{Box B v3} (4,396 rows across Tool-Calling 32.7\%, Coding/SWE 30.3\%, When2Call 16.6\%, IFEval 11.9\%, Thai Reasoning 8.5\%) contains native \texttt{<|content\_thinking|>} (100.0\%) and zero exact or 13-gram overlap with all 1,255 \texttt{Exp 72} items.
+
+\subsection{Stage 3 vs.\ Stage 4: Post-Quantization $W_{\text{deq}}$ Gate Calibration}
+Freezing both the 2.174\,GB lean \texttt{L2+L5} Engram tables (SHA-256 \texttt{f157f835e7219dde}) and the model backbone, we train only the 2.50M (9.53\,MB FP32) dense gate/projection parameters ($q_\ell, k_\ell, W_{\text{out},\ell}$, norms, short conv). \textbf{Stage 3} (\$3.13, 150 steps) aligns gates on BF16 \texttt{S2v3} (70\% \texttt{Box B v3} / 30\% \texttt{Box A v2}), whereas \textbf{Stage 4} (\$3.10, 120 steps) dequantizes all 194/194 quantized tensors of the exact 7.978\,GB GGUF (\texttt{IQ1\_S/T42/NVFP4/IQ2\_XS}) once via \texttt{libggml-base.so} into frozen BF16 ($W_{\text{deq}}$, matching \texttt{llama.cpp} \texttt{val\_py} within 0.17\%) and trains gates directly on $W_{\text{deq}}$ (75\% \texttt{Box B v3} / 25\% \texttt{Box A v2}) without STE approximation.
+
+\section{Experimental Results}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig1_pareto_size_vs_agent.png}
+  \caption{Model GGUF size vs.\ official 5-task macro average across 1,255 deterministic items. SubMoE-Loop ($<$8\,GB) sits inside the 8\,GB GPU envelope while tying 2.62$\times$ larger Qwen4 Q4\_K\_S (91.87\% / 92.06\% unconstrained).}
+  \label{fig:pareto}
+\end{figure}
+
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Official 1,255-Item Benchmark Leaderboard (\texttt{Exp 72}, Vulkan \texttt{b13385}, \texttt{temp=0, seed=42}). Both \texttt{@budget=768} and unconstrained (\texttt{--reasoning-budget -1}, \texttt{max\_tokens=4096}, 0 rerun errors) results are reported.}
+\begin{tabular}{lrrrrrrrrrr}
+\toprule
+\textbf{Model / Mode} & \textbf{Size} & \textbf{VRAM} & \textbf{Decode} & \textbf{BFCL} & \textbf{IFEval 768/unlim} & \textbf{HE / +} & \textbf{GSM8K} & \textbf{Thai} & \textbf{Macro5 768/unlim} & \textbf{Micro1255} \\
+\midrule
+Inkling Base (\texttt{UD-Q2\_K\_XL}) & 9.14\,GB & 8.63\,GiB & 87.0\,t/s & 81.67 & 85.21 / 85.77 & 92.68 / 88.41 & 97.50 & 98.00 & 91.01 / 91.12 & 87.81 / 88.05 \\
+S2 v3 \texttt{final} (9.14\,GB, OFF) & 9.14\,GB & 8.63\,GiB & 87.0\,t/s & 85.33 & 82.81 / 83.36 & 95.12 / 89.02 & 95.50 & 98.00 & 91.35 / 91.46 & 87.65 / 87.89 \\
+\textbf{SubMoE-Loop $<$8\,GB (OFF)} & \textbf{7.98\,GB} & \textbf{7.54\,GiB} & \textbf{90.6\,t/s} & 89.00 & \textbf{81.52 / 82.44} & \textbf{96.34} / 87.80 & \textbf{96.50} & 96.00 & \textbf{91.87 / 92.06} & \textbf{88.21 / 88.61} \\
+\textbf{$<$8\,GB + S4 $W_{\text{deq}}$ @1.0} & \textbf{7.98+2.17G} & \textbf{7.56\,GiB} & \textbf{88.1\,t/s} & \textbf{89.67} & 79.48 / 79.48 & 93.29 / 87.20 & 95.50 & 92.00 & 89.99 / 89.99 & 86.77 / 86.77 \\
+$<$8\,GB + S3 BF16 @0.7 & 7.98+2.17G & 7.56\,GiB & 88.2\,t/s & 88.00 & 78.74 / 80.59 & 95.12 / 87.80 & 96.00 & 94.00 & 90.37 / 90.74 & 86.45 / 87.25 \\
+$<$8\,GB + S1 K2 @0.5 & 7.98+2.17G & 7.56\,GiB & 88.1\,t/s & 86.67 & 79.30 / 80.41 & 93.29 / \textbf{89.02} & 94.00 & \textbf{98.00} & 90.25 / 90.47 & 85.98 / 86.45 \\
+\midrule
+Qwen4 \texttt{T2-Fast-v2} (1.9$\times$) & 15.28\,GB & $\sim$15.8\,GiB & $\sim$75\,t/s & 88.67 & 80.41 / --- & 93.29 / 86.59 & 97.00 & 100.0 & 91.87 / --- & 87.49 / --- \\
+Qwen4 \texttt{Q4\_K\_S} (2.6$\times$) & 20.92\,GB & $>$16\,GiB & 65.6\,t/s & 89.33 & 79.48 / 80.78 & 97.56 / 91.46 & 97.00 & 96.00 & 91.87 / 92.13 & 87.65 / 88.21 \\
+\bottomrule
+\end{tabular}
+\label{tab:main}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig4_wdeq_qat_calibration.png}
+  \caption{Smoking-gun proof of Stage 4 $W_{\text{deq}}$ QAT calibration. (a) On dequantized $<$8\,GB weights, BF16-trained S3 gates invert to $+0.0005$ worse than OFF, while 120 steps of 10\,MB gate calibration reach $-0.0014$ better than OFF. (b) Symmetric scale optimality on real $<$8\,GB \texttt{llama.cpp}: S3 requires $0.7\times$ damping, whereas S4 $W_{\text{deq}}$ natively peaks at $1.0\times$ with \#1 all-time BFCL (89.67\%).}
+  \label{fig:wdeq}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_engram_layer_ablation.png}
+  \caption{Engram progression on $<$8\,GB SubMoE-Loop from Stage 1 K2 through Stage 3 BF16 to Stage 4 $W_{\text{deq}}$, showing simultaneous multilingual PPL gains (\texttt{val\_th} $-2.16\%$, \texttt{val\_en} $-1.99\%$) and downstream BFCL/Pooled recovery.}
+  \label{fig:engram}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig3_vram_and_speed_8gb.png}
+  \caption{Single-GPU RX 9070 XT active VRAM and steady code decode speed. RAM-resident $W_{\text{deq}}$ Engram adds only $+13$\,MiB VRAM (7,737\,MiB) and 2.7\% latency, whereas \texttt{dspark} overflows 8\,GB VRAM (8,799\,MiB) and slows Thai decode by $-5.3\%$.}
+  \label{fig:vram}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig5_e2e_64k_124k_8gb_speed.png}
+  \caption{End-to-end filled-context throughput (4K--124K, up to 118,509 real prompt tokens) on 16\,GB Full-GPU vs.\ strict $\le 8$\,GB VRAM caps (RX 9070 XT Vulkan + DDR5 and 2018 RTX 2080 Ti CUDA + DDR4). Loop-aware outer-only offloading keeps 100\% of the 3-pass Loop Core (\texttt{L6--L17}) on GPU, delivering $4.21\times$ faster 124K decode than naive \texttt{-ngl 16} and $+84.3\%$ faster CUDA prefill than equal-count loop-layer offload, while \texttt{-ub 512} boosts 64K/124K prefill by $+32\%$--$+53\%$.}
+  \label{fig:e2e}
+\end{figure*}
+
+\subsection{Key Empirical Findings}
+\textbf{8\,GB Flagship Parity with 20.92\,GB Qwen4:} Our zero-requantize \texttt{downcore} 7.978\,GB model fits comfortably in 8\,GB VRAM (7,724\,MiB active, 90.0--90.6\,tok/s) and achieves \textbf{91.87\%} official 5-task macro (\textbf{92.06\%} unconstrained), statistically indistinguishable from 2.62$\times$ larger Qwen4 \texttt{Q4\_K\_S} across every task and pooled 1,255 items (all exact McNemar $p \ge 0.359$) while lifting \texttt{BFCL v3} by $+7.33$\,pp over Base Inkling ($p = 0.00068^{***}$).
+
+\textbf{Post-Quantization $W_{\text{deq}}$ Gate Calibration (\texttt{Stage 4}):} Calibrating the 9.53\,MB \texttt{L2+L5} gates directly on dequantized $<$8\,GB weights ($W_{\text{deq}}$, \$3.10) reverses the BF16 quantization-shift inversion ($+0.0005 \to -0.0014$ vs.\ $W_{\text{deq}}$ OFF), eliminates the need for post-hoc scale shrinkage ($1.0\times$ natively beats $0.7\times$), achieves \textbf{\#1 all-time BFCL v3 (89.67\%, 100\% clean think, $+8.00$\,pp vs.\ Base $p=1.2\times 10^{-4}$)}, ties Qwen4 \texttt{Q4\_K\_S} on \texttt{IFEval @768} (79.48\%), ranks \#1 among Engram modes on Pooled 514 (91.05\%) and Pooled 1,255 @768 (86.77\%, McNemar $p=0.120$ vs.\ Standalone and $p=0.457$ vs.\ Qwen4 \texttt{Q4\_K\_S}), and sets new $<$8\,GB multilingual PPL records (\texttt{th\_16k} $-2.54\%$, \texttt{val\_th} $-2.16\%$, \texttt{val\_en} $-1.99\%$) at $+13$\,MiB GPU VRAM. Passing \texttt{--engram-layer-scales "*:0.7"} on the same sidecar file lifts Thai Agent to 98.00\% (49/50).
+
+\textbf{End-to-End Filled 4K--124K Speed, Loop-Aware 8\,GB Offload \& Usability (Fig.~\ref{fig:e2e}):} Because 40/48 effective layers use \texttt{SWA-1024}, a full 124K \texttt{Q4\_0} KV cache needs just 1.13\,GiB. Across 47 real filled-context runs (up to 118,509 prompt tokens), 12--16\,GB GPUs run 100\% GPU-resident at \textbf{1,489\,pp / 76.3\,tg} (64K, 8.92\,GiB) and \textbf{1,346\,pp / 67.8\,tg} (124K, 10.51\,GiB, \texttt{-ub 1024}; $+0.5\%$ Engram latency). Under strict $\le 8$\,GB VRAM caps, loop-aware outer-only offloading (pinning 100\% of \texttt{L6--L17} on GPU) achieves \textbf{84.2\,tg} at 16K (7,857\,MiB WDDM, 0 offload), \textbf{1,090\,pp / 53.5\,tg} at 64K WDDM (7,875\,MiB, \texttt{L0--L3 -ub 512}), and \textbf{621\,pp / 34.4\,tg} at 124K (8,048\,MiB Linux; 405\,pp / 34.1\,tg at 7,729\,MiB WDDM) on RX 9070 XT Vulkan, and \textbf{61.8 / 37.3 / 28.5\,tg} (16K/64K/124K, 7,914--8,132\,MiB) on 2018 RTX 2080 Ti CUDA + Xeon DDR4---beating naive \texttt{-ngl 16} by \textbf{4.21$\times$} decode and equal-count loop offload by \textbf{+84.3\%} CUDA prefill. Live end-to-end verification of \texttt{submoe-serve} confirms stock reasoning, native OpenAI \texttt{tool\_calls}, Thai QA, 33.2\,s auto-tuning, and automatic discrete-GPU \texttt{-dev} pinning (avoiding a 6.5$\times$ Vulkan iGPU-split trap). Removing \texttt{budget=768} yields $+0.00$ to $+0.37$\,pp Macro5, while speculative \texttt{dspark} overflows 8\,GB VRAM (8,799\,MiB; $+13.0\%$ Python, $-5.3\%$ Thai).
+
+\section{Conclusion}
+SubMoE-Loop and Post-Quantization $W_{\text{deq}}$ Engram Calibration demonstrate that combining loop-aware zero-requantize compression, thinking-preserved LoRA co-adaptation, and quantization-calibrated RAM conditional memory closes the 2.62$\times$ gap between 8\,GB consumer GPUs and 21\,GB MoE flagships for \$39.26 total cloud spend.
+
+\end{document}

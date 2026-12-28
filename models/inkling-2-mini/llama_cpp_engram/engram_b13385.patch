@@ -1,0 +1,284 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index fba9105..bee119e 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -2452,6 +2452,20 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.no_extra_bufts = !value;
+         }
+     ).set_env("LLAMA_ARG_REPACK"));
++    add_opt(common_arg(
++        {"--engram-file"}, "FNAME",
++        "path to Post-Hoc Native Engram sidecar file (.engram, S1ENGR01 format)",
++        [](common_params & params, const std::string & value) {
++            params.engram_file = value;
++        }
++    ).set_env("LLAMA_ENGRAM_FILE"));
++    add_opt(common_arg(
++        {"--engram-layer-scales"}, "SPEC",
++        "per-layer Engram residual scales (e.g. '2:1.0,5:1.0,18:0.0'; default 1.0 for all sites)",
++        [](common_params & params, const std::string & value) {
++            params.engram_layer_scales = value;
++        }
++    ).set_env("LLAMA_ENGRAM_LAYER_SCALES"));
+     add_opt(common_arg(
+         {"--no-host"},
+         "bypass host buffer allowing extra buffers to be used",
+diff --git a/common/common.cpp b/common/common.cpp
+index d04911c..5c16636 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1708,7 +1708,9 @@ struct llama_model_params common_model_params_to_llama(common_params & params) {
+     mparams.tensor_split    = params.tensor_split;
+     mparams.check_tensors   = params.check_tensors;
+     mparams.use_extra_bufts = !params.no_extra_bufts;
+-    mparams.no_host         = params.no_host;
++    mparams.no_host             = params.no_host;
++    mparams.engram_file         = params.engram_file.empty() ? nullptr : params.engram_file.c_str();
++    mparams.engram_layer_scales = params.engram_layer_scales.empty() ? nullptr : params.engram_layer_scales.c_str();
+ 
+     if (params.kv_overrides.empty()) {
+         mparams.kv_overrides = NULL;
+diff --git a/common/common.h b/common/common.h
+index 80b972b..1472ecc 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -616,6 +616,8 @@ struct common_params {
+     bool no_extra_bufts    = false; // disable extra buffer types (used for weight repacking)
+     bool no_host           = false; // bypass host buffer allowing extra buffers to be used
+     bool load_mtp          = false; // load MTP/NextN layers
++    std::string engram_file;        // optional Post-Hoc Native Engram sidecar (.engram)
++    std::string engram_layer_scales;// optional per-layer Engram scales (e.g. '2:1.0,5:1.0,18:0.0')
+ 
+     bool single_turn       = false; // single turn chat conversation
+ 
+diff --git a/include/llama.h b/include/llama.h
+index 3fb2bb3..e53080c 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -359,6 +359,11 @@ extern "C" {
+         // override key-value pairs of the model meta data
+         const struct llama_model_kv_override * kv_overrides;
+ 
++        // optional Post-Hoc Native Engram sidecar file (.engram, S1ENGR01 format)
++        const char * engram_file;
++        // optional per-layer Engram residual scales (e.g. '2:1.0,5:1.0,18:0.0')
++        const char * engram_layer_scales;
++
+         // Keep the booleans together to avoid misalignment during copy-by-value.
+         bool vocab_only;      // only load the vocabulary, no weights
+         bool check_tensors;   // validate model tensor data
+diff --git a/src/CMakeLists.txt b/src/CMakeLists.txt
+index 426c487..5aec11d 100644
+--- a/src/CMakeLists.txt
++++ b/src/CMakeLists.txt
+@@ -29,6 +29,7 @@ set(LLAMA_CORE_SOURCES
+     llama-kv-cache-dsv4.cpp
+     llama-memory.cpp
+     llama-moe-cache.cpp
++    llama-engram.cpp
+     llama-memory-hybrid.cpp
+     llama-memory-hybrid-iswa.cpp
+     llama-memory-hybrid-idx.cpp
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index f074ae5..5ff63a8 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-context.h"
++#include "llama-engram.h"
+ 
+ #include "ggml.h"
+ #include "llama-arch.h"
+@@ -174,6 +175,7 @@ llama_context::llama_context(
+     model(model),
+     cvec(std::make_unique<llama_adapter_cvec>()),
+     loras(std::make_unique<llama_adapter_loras>()),
++    engram_hist(std::make_unique<llama_engram_history>()),
+     // MTP uses the embd input for the hidden state
+     balloc(std::make_unique<llama_batch_allocr>(model.hparams.n_pos_per_embd(),
+                 llm_arch_supports_mixed_batch(model.arch) && params.ctx_type == LLAMA_CONTEXT_TYPE_DEFAULT)) {
+@@ -3359,6 +3361,7 @@ llm_graph_params llama_context::graph_params(
+         /*.mctx        =*/ mctx,
+         /*.cross       =*/ &cross,
+         /*.moe_cache   =*/ moe_cache.get(),
++        /*.engram_hist =*/ engram_hist.get(),
+         /*.layer_inp_dev =*/ layer_inp_dev,
+         /*.layer_inp_src =*/ supports_embd_row() ? cparams.ctx_other->get_layer_inp_dev() : nullptr,
+         /*.h_nextn_dev   =*/ cparams.embeddings_nextn_dev ? h_nextn_dev : nullptr,
+diff --git a/src/llama-context.h b/src/llama-context.h
+index 2da9e49..1ee10d7 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -17,6 +17,7 @@
+ #include <vector>
+ 
+ struct llama_model;
++struct llama_engram_history;
+ class llama_batch_allocr;
+ class llama_moe_cache;
+ 
+@@ -355,6 +356,7 @@ private:
+ 
+     llama_adapter_cvec_ptr  cvec;
+     llama_adapter_loras_ptr loras;
++    mutable std::unique_ptr<llama_engram_history> engram_hist;
+ 
+     llama_cross cross; // TODO: tmp for handling cross-attention - need something better probably
+ 
+diff --git a/src/llama-graph.h b/src/llama-graph.h
+index 84e7e41..fbd0132 100644
+--- a/src/llama-graph.h
++++ b/src/llama-graph.h
+@@ -100,6 +100,7 @@ struct llama_cross {
+     std::vector<std::set<llama_seq_id>> seq_ids_enc;
+ };
+ 
++struct llama_engram_history;
+ struct llm_graph_params;
+ 
+ //
+@@ -903,6 +904,7 @@ struct llm_graph_params {
+     const llama_memory_context_i * mctx;
+     const llama_cross            * cross;
+     const llama_moe_cache        * moe_cache;
++    llama_engram_history         * engram_hist = nullptr;
+ 
+     ggml_tensor * layer_inp_dev = nullptr; // own layer input device buffer (write)
+     ggml_tensor * layer_inp_src = nullptr; // ctx_other's layer input device buffer (read)
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 0d41abe..a9a8763 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-model.h"
++#include "llama-engram.h"
+ 
+ #include "llama-arch.h"
+ #include "llama-ext.h"
+@@ -1579,6 +1580,14 @@ llama_model::llama_model(const llama_model_params & params) : params(params), pi
+         this->params.tensor_split = pimpl->tensor_split_owned.data();
+     }
+     pimpl->has_tensor_overrides = params.tensor_buft_overrides && params.tensor_buft_overrides[0].pattern;
++    if (params.engram_file && params.engram_file[0]) {
++        engram_file_owned = params.engram_file;
++        this->params.engram_file = engram_file_owned.c_str();
++    }
++    if (params.engram_layer_scales && params.engram_layer_scales[0]) {
++        engram_layer_scales_owned = params.engram_layer_scales;
++        this->params.engram_layer_scales = engram_layer_scales_owned.c_str();
++    }
+ }
+ 
+ llama_model::~llama_model() {
+@@ -2212,6 +2221,20 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
+ 
+     load_tensors_hadamard();
+ 
++    {
++        const char * engram_path = params.engram_file;
++        if (!engram_path || !engram_path[0]) {
++            engram_path = getenv("LLAMA_ENGRAM_FILE");
++        }
++        const char * scales_spec = params.engram_layer_scales;
++        if (!scales_spec || !scales_spec[0]) {
++            scales_spec = getenv("LLAMA_ENGRAM_LAYER_SCALES");
++        }
++        if (arch == LLM_ARCH_INKLING2_LOOP && engram_path && engram_path[0]) {
++            engram = llama_engram::load(engram_path, *this, scales_spec);
++        }
++    }
++
+     return true;
+ }
+ 
+@@ -3742,6 +3765,8 @@ llama_model_params llama_model_default_params() {
+         /*.progress_callback           =*/ nullptr,
+         /*.progress_callback_user_data =*/ nullptr,
+         /*.kv_overrides                =*/ nullptr,
++        /*.engram_file                 =*/ nullptr,
++        /*.engram_layer_scales         =*/ nullptr,
+         /*.vocab_only                  =*/ false,
+         /*.check_tensors               =*/ false,
+         /*.use_extra_bufts             =*/ true,
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 438f62f..7abb823 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -816,6 +816,8 @@ struct llama_rope_params {
+     ggml_tensor * k_norm  = nullptr; // K norm weight applied after RoPE, a K-shift has to undo it
+ };
+ 
++struct llama_engram;
++
+ struct llama_model {
+     llm_type type = LLM_TYPE_UNKNOWN;
+     llm_arch arch = LLM_ARCH_UNKNOWN;
+@@ -1014,6 +1016,11 @@ struct llama_model {
+     // for keeping track of associated LoRA adapters
+     std::unordered_set<llama_adapter_lora *> loras;
+ 
++    // optional Post-Hoc Native Engram sidecar (0 MB GPU table VRAM)
++    std::unique_ptr<llama_engram> engram;
++    std::string engram_file_owned;
++    std::string engram_layer_scales_owned;
++
+     // which tensors can be prefetched - driven by TENSOR_READ_LAZY
+     std::unordered_set<const ggml_tensor *> can_prefetch;
+ 
+diff --git a/src/models/inkling2-loop.cpp b/src/models/inkling2-loop.cpp
+index 6d6732f..16cac96 100644
+--- a/src/models/inkling2-loop.cpp
++++ b/src/models/inkling2-loop.cpp
+@@ -1,4 +1,5 @@
+ #include "models.h"
++#include "../llama-engram.h"
+ 
+ int llama_model_inkling2_loop::layer_phys(int il) const {
+     return il < n_phys ? il : core_start + (il - n_phys) % (core_end - core_start);
+@@ -81,12 +82,33 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+     auto * cur = build_inputs();
+     std::vector<ggml_tensor *> blocks;
+ 
++    llm_graph_input_engram * inp_eng = nullptr;
++    if (m.engram && m.engram->n_active_sites > 0 && params.engram_hist) {
++        auto uptr = std::make_unique<llm_graph_input_engram>(m.engram.get(), params.engram_hist, n_tokens);
++        for (uint32_t si = 0; si < m.engram->n_sites; ++si) {
++            if (!m.engram->sites[si].active()) {
++                continue;
++            }
++            uptr->inp_k[si] = ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, m.engram->q_dim, n_tokens);
++            uptr->inp_v[si] = ggml_new_tensor_2d(ctx0, GGML_TYPE_F32, m.engram->hidden_size, n_tokens);
++            ggml_set_input(uptr->inp_k[si]);
++            ggml_set_input(uptr->inp_v[si]);
++        }
++        inp_eng = static_cast<llm_graph_input_engram *>(res->add_input(std::move(uptr)));
++    }
++
+     // DSpark target features are indexed by layer visit, not by cache slot
+     int visit = 0;
+ 
+     for (int il = 0; il < start; ++il) {
+         res->t_layer_inp[visit++] = cur;
+         cur = build_layer(il, il, cur, blocks);
++        if (inp_eng) {
++            const int si = m.engram->find_site(il);
++            if (si >= 0) {
++                cur = m.engram->build_site(ctx0, gf, si, cur, inp_eng->inp_k[si], inp_eng->inp_v[si]);
++            }
++        }
+     }
+ 
+     // every pass starts from the prelude output
+@@ -117,6 +139,12 @@ llama_model_inkling2_loop::graph::graph(const llm_graph_params & params) : llama
+     for (int il = end; il < m.n_phys; ++il) {
+         res->t_layer_inp[visit++] = cur;
+         cur = build_layer(il, il, cur, blocks);
++        if (inp_eng) {
++            const int si = m.engram->find_site(il);
++            if (si >= 0) {
++                cur = m.engram->build_site(ctx0, gf, si, cur, inp_eng->inp_k[si], inp_eng->inp_v[si]);
++            }
++        }
+     }
+     GGML_ASSERT(visit == n_layer);
+     build_output(cur, blocks);

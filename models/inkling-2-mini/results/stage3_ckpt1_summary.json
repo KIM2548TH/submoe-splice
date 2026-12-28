@@ -1,0 +1,211 @@
+{
+  "tag": "S3-Under8GB-L2L5-1.0",
+  "engram_bytes": 2174237860,
+  "ppl_matrix_under8gb": {
+    "OFF": {
+      "th_16k": 3.7438,
+      "val_th": 4.0744,
+      "val_en": 7.3954,
+      "val_py": 2.1813
+    },
+    "S3_L2L5_1.0": {
+      "th_16k": 3.6545,
+      "val_th": 3.9971,
+      "val_en": 7.2611,
+      "val_py": 2.1786
+    },
+    "S3_L2L5_0.7": {
+      "th_16k": 3.648,
+      "val_th": 3.9971,
+      "val_en": 7.2851,
+      "val_py": 2.1759
+    },
+    "S3_L2L5_1.0_delta_pct": {
+      "th_16k": -2.385,
+      "val_th": -1.897,
+      "val_en": -1.816,
+      "val_py": -0.124
+    },
+    "S3_L2L5_0.7_delta_pct": {
+      "th_16k": -2.559,
+      "val_th": -1.897,
+      "val_en": -1.491,
+      "val_py": -0.248
+    }
+  },
+  "single_gpu_speed_and_vram": [
+    {
+      "label": "S3_Under8GB_L2L5_1.0",
+      "vram_loaded_mib": 7734,
+      "vram_active_mib": 7737,
+      "vram_active_gib": 7.556,
+      "fits_8gb_gpu": true,
+      "tg_tok_s_mean": 85.09,
+      "tg_steady_tok_s": 88.16,
+      "pp_tok_s_mean": 107.51,
+      "tg_runs": [
+        78.94,
+        88.17,
+        88.14
+      ]
+    }
+  ],
+  "stage3_3task": {
+    "macro3_pct": 92.52,
+    "total_items": 514,
+    "tasks": {
+      "bfcl": {
+        "n": 300,
+        "correct": 263,
+        "acc_pct": 87.67,
+        "clean_think_pct": 98.67,
+        "mean_ctok": 310.3,
+        "simple_pct": 88.0,
+        "multiple_pct": 83.75,
+        "parallel_pct": 85.0,
+        "irrelevance_pct": 95.0,
+        "callable_schema_valid_pct": 92.92
+      },
+      "humaneval": {
+        "n": 164,
+        "correct": 154,
+        "acc_pct": 93.9,
+        "clean_think_pct": 98.17,
+        "mean_ctok": 789.1,
+        "plus_pass1_pct": 87.8
+      },
+      "thai_agent": {
+        "n": 50,
+        "correct": 48,
+        "acc_pct": 96.0,
+        "clean_think_pct": 100.0,
+        "mean_ctok": 505.3,
+        "math_pct": 100.0,
+        "tool_pct": 93.33,
+        "instruction_pct": 100.0,
+        "logic_pct": 90.0
+      }
+    }
+  },
+  "ref_macro3": {
+    "Standalone_Under8GB": 93.78,
+    "Old_K2_Under8GB": 92.65,
+    "Inkling_Base_9.14GB": 90.78
+  },
+  "paired_mcnemar_514": {
+    "Standalone_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "s3_pct": 87.67,
+        "ref_pct": 89.0,
+        "delta_pp": -1.33,
+        "wins": 10,
+        "losses": 14,
+        "p": 0.541256
+      },
+      "humaneval": {
+        "n": 164,
+        "s3_pct": 93.9,
+        "ref_pct": 96.34,
+        "delta_pp": -2.44,
+        "wins": 3,
+        "losses": 7,
+        "p": 0.34375
+      },
+      "thai_agent": {
+        "n": 50,
+        "s3_pct": 96.0,
+        "ref_pct": 96.0,
+        "delta_pp": 0.0,
+        "wins": 1,
+        "losses": 1,
+        "p": 1.0
+      },
+      "pooled_514": {
+        "n": 514,
+        "s3_pct": 90.47,
+        "ref_pct": 92.02,
+        "delta_pp": -1.56,
+        "wins": 14,
+        "losses": 22,
+        "p": 0.242985
+      }
+    },
+    "Old_K2_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "s3_pct": 87.67,
+        "ref_pct": 86.67,
+        "delta_pp": 1.0,
+        "wins": 12,
+        "losses": 9,
+        "p": 0.663624
+      },
+      "humaneval": {
+        "n": 164,
+        "s3_pct": 93.9,
+        "ref_pct": 93.29,
+        "delta_pp": 0.61,
+        "wins": 4,
+        "losses": 3,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "s3_pct": 96.0,
+        "ref_pct": 98.0,
+        "delta_pp": -2.0,
+        "wins": 0,
+        "losses": 1,
+        "p": 1.0
+      },
+      "pooled_514": {
+        "n": 514,
+        "s3_pct": 90.47,
+        "ref_pct": 89.88,
+        "delta_pp": 0.58,
+        "wins": 16,
+        "losses": 13,
+        "p": 0.711071
+      }
+    },
+    "Inkling_Base_9.14GB": {
+      "bfcl": {
+        "n": 300,
+        "s3_pct": 87.67,
+        "ref_pct": 81.67,
+        "delta_pp": 6.0,
+        "wins": 31,
+        "losses": 13,
+        "p": 0.00956
+      },
+      "humaneval": {
+        "n": 164,
+        "s3_pct": 93.9,
+        "ref_pct": 92.68,
+        "delta_pp": 1.22,
+        "wins": 8,
+        "losses": 6,
+        "p": 0.790527
+      },
+      "thai_agent": {
+        "n": 50,
+        "s3_pct": 96.0,
+        "ref_pct": 98.0,
+        "delta_pp": -2.0,
+        "wins": 0,
+        "losses": 1,
+        "p": 1.0
+      },
+      "pooled_514": {
+        "n": 514,
+        "s3_pct": 90.47,
+        "ref_pct": 86.77,
+        "delta_pp": 3.7,
+        "wins": 39,
+        "losses": 20,
+        "p": 0.018337
+      }
+    }
+  }
+}

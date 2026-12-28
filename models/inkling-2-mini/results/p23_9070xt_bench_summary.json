@@ -1,0 +1,300 @@
+{
+  "vulkan_engram_parity": {
+    "th_16k": {
+      "off": 3.6218,
+      "on": 3.4567,
+      "delta_pct": -4.559
+    },
+    "val_th": {
+      "off": 3.9796,
+      "on": 3.8702,
+      "delta_pct": -2.749
+    },
+    "val_en": {
+      "off": 7.1416,
+      "on": 7.0144,
+      "delta_pct": -1.781
+    },
+    "val_py": {
+      "off": 2.1396,
+      "on": 2.1377,
+      "delta_pct": -0.089
+    }
+  },
+  "p3_shootout": {
+    "shootout": {
+      "IQ1_S": {
+        "val_th": 4.1064,
+        "val_en": 7.163,
+        "val_py": 2.187,
+        "geo_mean": 4.0068
+      },
+      "downcore": {
+        "val_th": 4.0625,
+        "val_en": 7.1004,
+        "val_py": 2.186,
+        "geo_mean": 3.9802
+      },
+      "coregu": {
+        "val_th": 4.1162,
+        "val_en": 7.1238,
+        "val_py": 2.1763,
+        "geo_mean": 3.9962
+      },
+      "hybrid": {
+        "val_th": 4.0683,
+        "val_en": 7.1343,
+        "val_py": 2.1778,
+        "geo_mean": 3.9835
+      }
+    },
+    "winner": "downcore"
+  },
+  "single_gpu_speed_and_vram": [
+    {
+      "label": "P2_S2v3_9.14GB_EngramOFF",
+      "gguf_bytes": 9138716608,
+      "gguf_gb": 9.1387,
+      "gguf_gib": 8.5111,
+      "vram_loaded_mib": 8828,
+      "vram_active_mib": 8832,
+      "vram_active_gib": 8.625,
+      "tg_tok_s_mean": 84.06,
+      "pp_tok_s_mean": 108.34,
+      "tg_runs": [
+        78.22,
+        87.0,
+        86.95
+      ],
+      "completion_tokens": [
+        256,
+        256,
+        256
+      ]
+    },
+    {
+      "label": "P2_S2v3_9.14GB_EngramON",
+      "gguf_bytes": 9138716608,
+      "gguf_gb": 9.1387,
+      "gguf_gib": 8.5111,
+      "vram_loaded_mib": 8849,
+      "vram_active_mib": 8852,
+      "vram_active_gib": 8.645,
+      "tg_tok_s_mean": 81.03,
+      "pp_tok_s_mean": 114.89,
+      "tg_runs": [
+        75.45,
+        83.84,
+        83.78
+      ],
+      "completion_tokens": [
+        256,
+        256,
+        256
+      ]
+    },
+    {
+      "label": "P3_SubMoELoop_Under8GB_EngramOFF",
+      "gguf_bytes": 7977625024,
+      "gguf_gb": 7.9776,
+      "gguf_gib": 7.4297,
+      "vram_loaded_mib": 7721,
+      "vram_active_mib": 7724,
+      "vram_active_gib": 7.543,
+      "tg_tok_s_mean": 86.74,
+      "pp_tok_s_mean": 123.75,
+      "tg_runs": [
+        80.29,
+        89.83,
+        90.1
+      ],
+      "completion_tokens": [
+        256,
+        256,
+        256
+      ]
+    },
+    {
+      "label": "P3_SubMoELoop_Under8GB_EngramON",
+      "gguf_bytes": 7977625024,
+      "gguf_gb": 7.9776,
+      "gguf_gib": 7.4297,
+      "vram_loaded_mib": 7741,
+      "vram_active_mib": 7744,
+      "vram_active_gib": 7.562,
+      "tg_tok_s_mean": 83.39,
+      "pp_tok_s_mean": 121.53,
+      "tg_runs": [
+        77.05,
+        86.49,
+        86.65
+      ],
+      "completion_tokens": [
+        256,
+        256,
+        256
+      ]
+    }
+  ],
+  "arms": {
+    "S2v3-final-9.14GB-EngramON": {
+      "tag": "S2v3-final-9.14GB-EngramON",
+      "macro3_pct": 90.48,
+      "total_items": 514,
+      "total_ctok": 222431,
+      "tasks": {
+        "bfcl": {
+          "overall_pct": 88.33,
+          "correct": 265,
+          "n": 300,
+          "callable_schema_valid_pct": 97.92,
+          "simple_pct": 91.0,
+          "multiple_pct": 88.75,
+          "parallel_pct": 83.33,
+          "irrelevance_pct": 88.33
+        },
+        "humaneval": {
+          "base_pass1_pct": 95.12,
+          "plus_pass1_pct": 88.41,
+          "correct": 156,
+          "n": 164
+        },
+        "thai_agent": {
+          "overall_pct": 88.0,
+          "correct": 44,
+          "n": 50,
+          "math_pct": 100.0,
+          "tool_pct": 93.33,
+          "instruction_pct": 70.0,
+          "logic_pct": 80.0
+        }
+      },
+      "reasoning_diag": {
+        "bfcl": {
+          "n": 300,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.67,
+          "mean_ctok": 295.0
+        },
+        "humaneval": {
+          "n": 164,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.39,
+          "mean_ctok": 674.6
+        },
+        "thai_agent": {
+          "n": 50,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 98.0,
+          "mean_ctok": 466.3
+        }
+      }
+    },
+    "SubMoE-Loop-Under8GB-S2v3": {
+      "tag": "SubMoE-Loop-Under8GB-S2v3",
+      "macro3_pct": 93.78,
+      "total_items": 514,
+      "total_ctok": 240834,
+      "tasks": {
+        "bfcl": {
+          "overall_pct": 89.0,
+          "correct": 267,
+          "n": 300,
+          "callable_schema_valid_pct": 95.42,
+          "simple_pct": 90.0,
+          "multiple_pct": 87.5,
+          "parallel_pct": 90.0,
+          "irrelevance_pct": 88.33
+        },
+        "humaneval": {
+          "base_pass1_pct": 96.34,
+          "plus_pass1_pct": 87.8,
+          "correct": 158,
+          "n": 164
+        },
+        "thai_agent": {
+          "overall_pct": 96.0,
+          "correct": 48,
+          "n": 50,
+          "math_pct": 100.0,
+          "tool_pct": 93.33,
+          "instruction_pct": 100.0,
+          "logic_pct": 90.0
+        }
+      },
+      "reasoning_diag": {
+        "bfcl": {
+          "n": 300,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.67,
+          "mean_ctok": 309.1
+        },
+        "humaneval": {
+          "n": 164,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.39,
+          "mean_ctok": 749.9
+        },
+        "thai_agent": {
+          "n": 50,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 100.0,
+          "mean_ctok": 502.5
+        }
+      }
+    },
+    "SubMoE-Loop-Under8GB-S2v3-EngramON": {
+      "tag": "SubMoE-Loop-Under8GB-S2v3-EngramON",
+      "macro3_pct": 91.78,
+      "total_items": 514,
+      "total_ctok": 244152,
+      "tasks": {
+        "bfcl": {
+          "overall_pct": 86.67,
+          "correct": 260,
+          "n": 300,
+          "callable_schema_valid_pct": 95.42,
+          "simple_pct": 89.0,
+          "multiple_pct": 81.25,
+          "parallel_pct": 86.67,
+          "irrelevance_pct": 90.0
+        },
+        "humaneval": {
+          "base_pass1_pct": 92.68,
+          "plus_pass1_pct": 86.59,
+          "correct": 152,
+          "n": 164
+        },
+        "thai_agent": {
+          "overall_pct": 96.0,
+          "correct": 48,
+          "n": 50,
+          "math_pct": 100.0,
+          "tool_pct": 93.33,
+          "instruction_pct": 90.0,
+          "logic_pct": 100.0
+        }
+      },
+      "reasoning_diag": {
+        "bfcl": {
+          "n": 300,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 99.67,
+          "mean_ctok": 303.9
+        },
+        "humaneval": {
+          "n": 164,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 98.17,
+          "mean_ctok": 767.1
+        },
+        "thai_agent": {
+          "n": 50,
+          "has_reasoning_pct": 100.0,
+          "clean_think_pct": 96.0,
+          "mean_ctok": 543.4
+        }
+      }
+    }
+  }
+}

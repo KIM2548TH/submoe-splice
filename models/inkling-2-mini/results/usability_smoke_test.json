@@ -1,0 +1,293 @@
+{
+  "schema_version": "usability_smoke_v1",
+  "generated_at": "2026-12-28T22:43:51+0700",
+  "model": "Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf",
+  "engram_file": "stage4_wdeq_l2l5.engram",
+  "summary": {
+    "stock_unpatched_b13385_cuda": {
+      "A_reasoning": true,
+      "B_tools_native_json": true,
+      "C_thai_with_reasoning_budget_768": true,
+      "C_thai_unbounded_temp0_cuda": false,
+      "vram_active_mib": 8006.0,
+      "fits_8gb_gpu": true,
+      "leaked_thinking_tags": false
+    },
+    "patched_b13385_vulkan_standalone": {
+      "A_reasoning": true,
+      "B_tools_native_json": true,
+      "C_thai_unbounded": true,
+      "vram_active_mib": 7910.8,
+      "fits_8gb_gpu": true,
+      "leaked_thinking_tags": false
+    },
+    "patched_b13385_vulkan_engram_1_0": {
+      "B_tools_native_json": true,
+      "C_thai_unbounded": true,
+      "vram_active_mib": 7910.1,
+      "fits_8gb_gpu": true,
+      "engram_scale_verified_log": "scales=[2:1.00,5:1.00]"
+    },
+    "patched_b13385_vulkan_engram_0_7": {
+      "C_thai_unbounded": true,
+      "vram_active_mib": 7881.2,
+      "fits_8gb_gpu": true,
+      "engram_scale_verified_log": "scales=[2:0.70,5:0.70]"
+    },
+    "patched_b13385_cuda_engram_1_0": {
+      "B_tools_native_json": true,
+      "C_thai_unbounded": true,
+      "vram_active_mib": 8016.0,
+      "fits_8gb_gpu": true,
+      "engram_log_verified": "2.174 GB mmap RAM, 4.52 MiB device Q-gate, 0.00 MiB table VRAM, sites=[2,5]"
+    }
+  },
+  "cuda_suites": {
+    "backend": "cuda",
+    "gpu": "NVIDIA GeForce RTX 2080 Ti, 11264 MiB",
+    "generated_at": "2026-12-28T22:23:59+0700",
+    "modes": [
+      {
+        "mode": "cuda_stock_unpatched_b13385",
+        "backend": "cuda",
+        "ld_library_path": "~/submoe-inkling2-loop/bin",
+        "engram_enabled": false,
+        "engram_scale_arg": null,
+        "tests": {
+          "A_reasoning": {
+            "pass": true,
+            "has_reasoning_content": true,
+            "has_content": true,
+            "finish_reason": "stop",
+            "reasoning_chars": 458,
+            "content_chars": 643,
+            "leaked_tags_in_content": false,
+            "contains_84": true,
+            "reasoning_preview": "The train travels 120 km in 1.5 hours, then 90 km in 1 hour.\n\nTotal distance = 120 + 90 = 210 km\nTotal time = 1.5 + 1 = 2.5 hours\n\nAverage speed = total distance / total time = 210 / 2.5 = 84 km/h\n\nLet me verify: 210 / 2",
+            "content_preview": "# Average Speed for the Trip\n\n## Step 1: Find the total distance\n$$120 \\text{ km} + 90 \\text{ km} = 210 \\text{ km}$$\n\n## Step 2: Find the total time\n$$1.5 \\text{ hours} + 1 \\text{ hour} = 2.5 \\text{ hours}$$\n\n## Step 3: Calculate the average speed\n$$\\text{Aver",
+            "tg_tok_s": 66.34
+          },
+          "B_tools": {
+            "pass": true,
+            "tool_calls_count": 1,
+            "tool_name": "get_weather",
+            "arguments_json_valid": true,
+            "parsed_arguments": {
+              "city": "Hat Yai",
+              "unit": "celsius"
+            },
+            "finish_reason": "tool_calls",
+            "leaked_tags_in_content": false
+          },
+          "C_thai_unbounded_temp0_note": {
+            "pass": false,
+            "thai_char_count": 0,
+            "finish_reason": "length",
+            "reasoning_chars": 3750,
+            "content_chars": 0,
+            "leaked_tags_in_content": false,
+            "content_preview": "",
+            "tg_tok_s": 62.65
+          },
+          "C_thai_budget768": {
+            "extra_flags": [
+              "--reasoning-budget",
+              "768"
+            ],
+            "max_tokens": 1536,
+            "pass": true,
+            "thai_char_count": 232,
+            "finish_reason": "stop",
+            "reasoning_chars": 1980,
+            "content_chars": 417,
+            "leaked_tags_in_content": false,
+            "content_preview": "ข้อดี 3 ข้อ:\n\n1. **ลดหน่วยความจำ KV cache**: Q4_0 เก็บ key/value เป็น 4-bit ทำให้ cache เล็กลงประมาณครึ่งหนึ่งหรือมากกว่า ช่วยให้โมเดลใหญ่ขึ้น/context ยาวขึ้นบน GPU 8GB  \n2. **ลดการใช้ bandwidth/latency**: ข้อมูล attention ที่ต้องอ่าน/เขียนน้อยลง ทำให้ inference เร็วขึ้นและลดการกระตุก  \n3. **รองรับ context ยาวขึ้นได้**: พื้นที่ที่ประหยัดได้ใช้เพิ่ม context w",
+            "tg_tok_s": 66.22
+          },
+          "C_thai_unbounded_max3072": {
+            "extra_flags": [],
+            "max_tokens": 3072,
+            "pass": false,
+            "thai_char_count": 0,
+            "finish_reason": "length",
+            "reasoning_chars": 7282,
+            "content_chars": 0,
+            "leaked_tags_in_content": false,
+            "content_preview": "",
+            "tg_tok_s": 65.01
+          }
+        },
+        "vram_loaded_mib": 7968.0,
+        "vram_active_mib": 8006.0,
+        "fits_8gb_gpu": true,
+        "engram_log_lines": [],
+        "status": "ok",
+        "all_passed": false,
+        "all_passed_recommended_budget768": true,
+        "ux_finding": "On Stock unpatched b13385 CUDA with greedy temperature=0.0 and NO --reasoning-budget, the Thai prompt looped inside <think> until max_tokens; passing the recommended --reasoning-budget 768 (or enabling Stage 4 Engram, or running on Vulkan) resolved it cleanly with finish_reason=stop, fluent Thai output, and 0 leaked tags."
+      },
+      {
+        "mode": "cuda_patched_engram_default_1.0",
+        "backend": "cuda",
+        "ld_library_path": "~/submoe-inkling2-loop/bin_engram",
+        "engram_enabled": true,
+        "engram_scale_arg": null,
+        "tests": {
+          "B_tools": {
+            "pass": true,
+            "tool_calls_count": 1,
+            "tool_name": "get_weather",
+            "arguments_json_valid": true,
+            "parsed_arguments": {
+              "city": "Hat Yai",
+              "unit": "celsius"
+            },
+            "finish_reason": "tool_calls",
+            "leaked_tags_in_content": false
+          },
+          "C_thai": {
+            "pass": true,
+            "thai_char_count": 252,
+            "finish_reason": "stop",
+            "reasoning_chars": 2266,
+            "content_chars": 406,
+            "leaked_tags_in_content": false,
+            "content_preview": "- ลดหน่วยความจำ KV cache ลงประมาณ 4 เท่าเทียบ FP16 (4-bit block-wise) ทำให้โมเดล/context ใหญ่ขึ้นพอดีกับ VRAM 8GB  \n- ลดการอ่าน/เขียนข้อมูลระหว่าง GPU และลด bandwidth/latency ช่วยให้รันเร็วขึ้นและใช้ context ยาวขึ้น  \n- เพิ่มพื้นที่ว่างสำหรับ weights/activations และลดความเสี่ยง OOM บนการ์ด 8GB  \n\nหมายเหตุ: Q4_0 อาจเสียคุณภาพเล็กน้อยเมื่อเทียบ FP16/FP32 แต่ข้",
+            "tg_tok_s": 60.78
+          }
+        },
+        "vram_loaded_mib": 7978.0,
+        "vram_active_mib": 8016.0,
+        "fits_8gb_gpu": true,
+        "engram_log_lines": [
+          "0.02.554.982 I llama_engram: loaded '/var/tmp/ink2_e2e_cu/stage4_wdeq_l2l5.engram' (2.174 GB mmap RAM, 4.52 MiB device Q-gate, 0.00 MiB table VRAM, sites=[2,5], orders=[2,3,4,5], buckets=2097143, max_ratio=0.150)"
+        ],
+        "status": "ok",
+        "all_passed": true
+      }
+    ]
+  },
+  "vulkan_suites": {
+    "backend": "vulkan",
+    "gpu": "AMD Radeon RX 9070 XT (16 GB, Vulkan b13385)",
+    "generated_at": "2026-12-28T22:41:54+0700",
+    "modes": [
+      {
+        "mode": "vk_standalone_no_engram",
+        "backend": "vulkan",
+        "ld_library_path": "~/submoe-inkling2-loop/bin_engram_vk",
+        "engram_enabled": false,
+        "engram_scale_arg": null,
+        "tests": {
+          "A_reasoning": {
+            "pass": true,
+            "has_reasoning_content": true,
+            "has_content": true,
+            "finish_reason": "stop",
+            "reasoning_chars": 714,
+            "content_chars": 282,
+            "leaked_tags_in_content": false,
+            "contains_84": true,
+            "reasoning_preview": "The user asks a physics/math problem: train travels 120 km in 1.5 hours, then 90 km in 1 hour. What is average speed for entire trip?\n\nAverage speed = total distance / total time.\n\nTotal distance = 120 + 90 = 210 km.\nTot",
+            "content_preview": "Average speed = total distance ÷ total time.\n\n- Total distance: 120 km + 90 km = 210 km  \n- Total time: 1.5 h + 1 h = 2.5 h  \n\n\\[\nv_{avg}=\\frac{210}{2.5}=84\\text{ km/h}\n\\]\n\n**Answer: 84 km/h**\n\nNote: it’s not the average of 80 km/h and 90 km/h; the time-weight",
+            "tg_tok_s": 84.62
+          },
+          "B_tools": {
+            "pass": true,
+            "tool_calls_count": 1,
+            "tool_name": "get_weather",
+            "arguments_json_valid": true,
+            "parsed_arguments": {
+              "city": "Hat Yai",
+              "unit": "celsius"
+            },
+            "finish_reason": "tool_calls",
+            "leaked_tags_in_content": false
+          },
+          "C_thai": {
+            "pass": true,
+            "thai_char_count": 263,
+            "finish_reason": "stop",
+            "reasoning_chars": 3945,
+            "content_chars": 413,
+            "leaked_tags_in_content": false,
+            "content_preview": "ข้อดี 3 ข้อ:\n\n1. **ลดหน่วยความจำ KV cache**: Q4_0 ทำให้ค่า key/value เล็กลงมาก ช่วยลดการใช้ VRAM และลดโอกาส OOM บน GPU 8GB  \n2. **รันบริบทยาว/batch ได้มากขึ้น**: พื้นที่ว่างเพิ่ม ทำให้ใช้ context ยาวขึ้น หรือหลายคำขอพร้อมกันได้บน 8GB  \n3. **ลดแบนด์วิธ/latency**: ข้อมูล KV ที่ต้องอ่าน/เขียนน้อยลง ช่วยให้ attention เร็วขึ้นและเสถียรขึ้น  \n\nหมายเหตุ: Q4_0 เป็น ",
+            "tg_tok_s": 89.44
+          }
+        },
+        "vram_loaded_mib": 7865.5,
+        "vram_active_mib": 7910.8,
+        "fits_8gb_gpu": true,
+        "engram_log_lines": [],
+        "status": "ok",
+        "all_passed": true
+      },
+      {
+        "mode": "vk_patched_engram_default_1.0",
+        "backend": "vulkan",
+        "ld_library_path": "~/submoe-inkling2-loop/bin_engram_vk",
+        "engram_enabled": true,
+        "engram_scale_arg": null,
+        "tests": {
+          "B_tools": {
+            "pass": true,
+            "tool_calls_count": 1,
+            "tool_name": "get_weather",
+            "arguments_json_valid": true,
+            "parsed_arguments": {
+              "city": "Hat Yai",
+              "unit": "celsius"
+            },
+            "finish_reason": "tool_calls",
+            "leaked_tags_in_content": false
+          },
+          "C_thai": {
+            "pass": true,
+            "thai_char_count": 204,
+            "finish_reason": "stop",
+            "reasoning_chars": 1457,
+            "content_chars": 250,
+            "leaked_tags_in_content": false,
+            "content_preview": "1) ลดหน่วยความจำ KV Cache ลงประมาณ 4 เท่า ทำให้โมเดล/บริบทยาวขึ้นพอดีกับการ์ดจอ 8GB  \n2) ลดการโหลด/เขียนข้อมูลบน GPU ทำให้เร็วขึ้นและลดความเสี่ยง OOM  \n3) ประหยัดแบนด์วิธและพื้นที่ว่างสำหรับน้ำหนักโมเดล/แอคทีวิชัน แต่คุณภาพอาจลดเล็กน้อยตามการควอนไทซ์",
+            "tg_tok_s": 87.62
+          }
+        },
+        "vram_loaded_mib": 7878.6,
+        "vram_active_mib": 7910.1,
+        "fits_8gb_gpu": true,
+        "engram_log_lines": [
+          "0.01.415.499 I llama_engram: loaded '/var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram' (active=2/2, scales=[2:1.00,5:1.00], active_mmap=2.174 GB / 2.174 GB file, device Q-gate=4.52 MiB, 0.00 MiB table VRAM, orders=[2,3,4,5], buckets=2097143, max_ratio=0.150)"
+        ],
+        "status": "ok",
+        "all_passed": true
+      },
+      {
+        "mode": "vk_patched_engram_scale_0.7",
+        "backend": "vulkan",
+        "ld_library_path": "~/submoe-inkling2-loop/bin_engram_vk",
+        "engram_enabled": true,
+        "engram_scale_arg": "0.7",
+        "tests": {
+          "C_thai": {
+            "pass": true,
+            "thai_char_count": 143,
+            "finish_reason": "stop",
+            "reasoning_chars": 2381,
+            "content_chars": 232,
+            "leaked_tags_in_content": false,
+            "content_preview": "- ลดหน่วยความจำ KV Cache ลงมาก ทำให้โมเดล/context ยาวขึ้นรันบน GPU 8GB ได้  \n- ลด bandwidth/latency ของ attention ทำให้ decode เร็วขึ้นและลดโอกาส OOM  \n- สมดุลระหว่างคุณภาพกับประสิทธิภาพ เหมาะกับการ์ดจอ 8GB ที่ต้องประหยัดหน่วยความจำ",
+            "tg_tok_s": 85.2
+          }
+        },
+        "vram_loaded_mib": 7878.6,
+        "vram_active_mib": 7881.2,
+        "fits_8gb_gpu": true,
+        "engram_log_lines": [
+          "0.01.468.684 I llama_engram: loaded '/var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram' (active=2/2, scales=[2:0.70,5:0.70], active_mmap=2.174 GB / 2.174 GB file, device Q-gate=4.52 MiB, 0.00 MiB table VRAM, orders=[2,3,4,5], buckets=2097143, max_ratio=0.150)"
+        ],
+        "status": "ok",
+        "all_passed": true
+      }
+    ]
+  }
+}

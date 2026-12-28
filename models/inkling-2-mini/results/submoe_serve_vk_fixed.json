@@ -1,0 +1,116 @@
+{
+  "backend": "vulkan",
+  "help_check": {
+    "ok": true,
+    "rc": 0,
+    "elapsed_s": 2.84
+  },
+  "autotune_fresh_8gb_64k": {
+    "ok": true,
+    "rc": 0,
+    "elapsed_s": 33.17,
+    "stdout_tail": "[auto-tune inkling] Probe 0 (offload=3, -ub 256) ...\n[auto-tune inkling]   code=57.42 prose=65.55 score=61.35 pp=580.08 free=498 MiB\n[auto-tune inkling] Step 1.1: pull 1 outer layer back to GPU (offload=2, -ub 256) ...\n[auto-tune inkling]   code=69.37 prose=79.34 score=74.19 pp=654.66 free=279 MiB\n[auto-tune inkling] Step 2: test -ub 512 (offload=2, -ub 512) ...\n[auto-tune inkling]   code=69.8 prose=78.64 score=74.09 pp=766.41 free=109 MiB\n[auto-tune inkling] Winner saved to /tmp/submoe_at_vulkan_qqn7iork.json: offload=2 (-ot blk\\.(0|1)\\.ffn_.*_exps=CPU), -ub 512 (code=69.8, prose=78.64, score=74.09)\nModel Family : Inkling-2-Mini (SubMoE-Loop)\nGPU Detected : AMD Radeon RX 9070 XT (RADV GFX1201) (8.0 GB VRAM)\nRAM Detected : 60.5 GB\nEngram Mode  : OFF (Standalone stock llama.cpp; pass --engram-file stage4_wdeq_l2l5.engram for #1 BFCL 89.67%)\nTuning Mode  : autotune-fresh (/tmp/submoe_at_vulkan_qqn7iork.json)\nProfile      : 8 GB VRAM Tier (Inkling SubMoE-Loop, Vulkan): 100% Loop Core L6-L17 on GPU, 2 outer layer(s) in RAM + 64K Q4_0 KV -ub 512\nCommand      : ~/submoe-inkling2-loop/bin_engram_vk/llama-server -m /var/tmp/ink2_e2e_vk/Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 --jinja --reasoning-format deepseek -ot blk\\.(0|1)\\.ffn_.*_exps=CPU -np 1 -t 8 --host 127.0.0.1 --port 8080 --alias inkling-2-mini-submoe-loop\n",
+    "stderr_tail": "",
+    "cache_entry": {
+      "model_family": "inkling2loop",
+      "probe_protocol": "inkling_loop_aware_v4",
+      "offload_count": 2,
+      "ot_pattern": "blk\\.(0|1)\\.ffn_.*_exps=CPU",
+      "b_size": 2048,
+      "ub_size": 512,
+      "effective_free_mib": 109,
+      "code_tps": 69.8,
+      "prose_tps": 78.64,
+      "score": 74.09,
+      "workload": "balanced",
+      "engram_file": null,
+      "engram_layer_scales": null,
+      "tuned_at": "2026-12-28T23:10:55+0700",
+      "probes": [
+        {
+          "ok": true,
+          "offload_count": 3,
+          "ot_pattern": "blk\\.(0|1|2)\\.ffn_.*_exps=CPU",
+          "b_size": 2048,
+          "ub_size": 256,
+          "free_mib": 8610,
+          "pp_tps": 580.08,
+          "code_tps": 57.42,
+          "prose_tps": 65.55,
+          "effective_free_mib": 498,
+          "score": 61.35
+        },
+        {
+          "ok": true,
+          "offload_count": 2,
+          "ot_pattern": "blk\\.(0|1)\\.ffn_.*_exps=CPU",
+          "b_size": 2048,
+          "ub_size": 256,
+          "free_mib": 8391,
+          "pp_tps": 654.66,
+          "code_tps": 69.37,
+          "prose_tps": 79.34,
+          "effective_free_mib": 279,
+          "score": 74.19
+        },
+        {
+          "ok": true,
+          "offload_count": 2,
+          "ot_pattern": "blk\\.(0|1)\\.ffn_.*_exps=CPU",
+          "b_size": 2048,
+          "ub_size": 512,
+          "free_mib": 8221,
+          "pp_tps": 766.41,
+          "code_tps": 69.8,
+          "prose_tps": 78.64,
+          "effective_free_mib": 109,
+          "score": 74.09
+        }
+      ]
+    }
+  },
+  "autotune_cache_hit": {
+    "ok": true,
+    "rc": 0,
+    "elapsed_s": 0.25,
+    "stdout_tail": "Auto-Tune    : Loaded cached result for gpu=amd_radeon_rx_9070_xt_(radv_gfx1201)|v=8192|model=Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf:sz=7977625024|ctx=65536|wl=balanced|be=vulkan|eng=off:default|p=4_ink\nModel Family : Inkling-2-Mini (SubMoE-Loop)\nGPU Detected : AMD Radeon RX 9070 XT (RADV GFX1201) (8.0 GB VRAM)\nRAM Detected : 60.5 GB\nEngram Mode  : OFF (Standalone stock llama.cpp; pass --engram-file stage4_wdeq_l2l5.engram for #1 BFCL 89.67%)\nTuning Mode  : autotune-cache (/tmp/submoe_at_vulkan_qqn7iork.json)\nProfile      : 8 GB VRAM Tier (Inkling SubMoE-Loop, Vulkan): 100% Loop Core L6-L17 on GPU, 2 outer layer(s) in RAM + 64K Q4_0 KV -ub 512\nCommand      : ~/submoe-inkling2-loop/bin_engram_vk/llama-server -m /var/tmp/ink2_e2e_vk/Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 --jinja --reasoning-format deepseek -ot blk\\.(0|1)\\.ffn_.*_exps=CPU -np 1 -t 8 --host 127.0.0.1 --port 8080 --alias inkling-2-mini-submoe-loop\n"
+  },
+  "live_serve_8gb_16k_engram": {
+    "ok": true,
+    "A_reasoning": {
+      "ok": true,
+      "content": "17:50",
+      "has_reasoning": true,
+      "tps": 69.24
+    },
+    "B_tools": {
+      "ok": true,
+      "tool_calls": [
+        {
+          "type": "function",
+          "function": {
+            "name": "get_weather",
+            "arguments": "{\"city\":\"Songkhla\",\"unit\":\"celsius\"}"
+          },
+          "id": "CbOGsLtagYJoVPBzLGByfpic3N8HTQZF"
+        }
+      ],
+      "tps": 85.61
+    },
+    "C_thai": {
+      "ok": true,
+      "content": "\u0e01\u0e23\u0e38\u0e07\u0e40\u0e17\u0e1e\u0e21\u0e2b\u0e32\u0e19\u0e04\u0e23",
+      "has_reasoning": true,
+      "tps": 87.03
+    },
+    "engram_log_verified": true,
+    "vram_active_mib": 7915.1,
+    "fits_8gb": true,
+    "banner_head": "Model Family : Inkling-2-Mini (SubMoE-Loop)\nGPU Detected : AMD Radeon RX 9070 XT (RADV GFX1201) (8.0 GB VRAM)\nRAM Detected : 60.5 GB\nEngram Mode  : /var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram (scales=1.0 default, +13 MiB GPU VRAM)\nTuning Mode  : instant-profile\nProfile      : 8 GB VRAM Tier (Inkling SubMoE-Loop, Vulkan): 100% Full GPU (-ngl 99) + 16K Q4_0 KV -ub 512 + RAM Engram (stage4_wdeq_l2l5.engram)\nCommand      : ~/submoe-inkling2-loop/bin_engram_vk/llama-server -m /var/tmp/ink2_e2e_vk/Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 512 --jinja --reasoning-format deepseek --reasoning-budget 768 --engram-file /var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram -np 1 -t 8 --host 127.0.0.1 --port 57049 --alias inkling-2-mini-submoe-loop\nWARNING: radv is not a conformant Vulkan implementation, testing use only.\nWARNING: radv is not a conformant Vulkan implementation, testing use only.\n0.00.146.412 I srv  llama_server: initializing ...\n0.00.146.423 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)\n0.00.147.140 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)\n0.00.148.791 I srv    load_model: loading model '/var/tmp/ink2_e2e_vk/Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf'\n0.00.285.159 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect\n0.01.276.280 I cmn          init: llama threadpool init, n_threads = 8\n0.02.135.706 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 16384, kv_unified = 'false'\n0.02.137.518 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0.02.137.564 I srv  server_run_i: model loaded",
+    "engram_lines": [
+      "Engram Mode  : /var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram (scales=1.0 default, +13 MiB GPU VRAM)",
+      "Profile      : 8 GB VRAM Tier (Inkling SubMoE-Loop, Vulkan): 100% Full GPU (-ngl 99) + 16K Q4_0 KV -ub 512 + RAM Engram (stage4_wdeq_l2l5.engram)",
+      "Command      : ~/submoe-inkling2-loop/bin_engram_vk/llama-server -m /var/tmp/ink2_e2e_vk/Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 512 --jinja --reasoning-format deepseek --reasoning-budget 768 --engram-file /var/tmp/ink2_e2e_vk/stage4_wdeq_l2l5.engram -np 1 -t 8 --host 127.0.0.1 --port 57049 --alias inkling-2-mini-submoe-loop"
+    ]
+  }
+}

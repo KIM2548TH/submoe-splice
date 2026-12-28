@@ -1,0 +1,111 @@
+{
+  "experiment": "Exp72_Full_1255_Stage2_v3_final_9.14GB",
+  "winner_ckpt": "final",
+  "shootout": {
+    "ckpt_ep1": {
+      "bfcl": 87.33,
+      "he": 93.29,
+      "thai": 96.0,
+      "macro3": 92.207
+    },
+    "final": {
+      "bfcl": 85.33,
+      "he": 95.12,
+      "thai": 98.0,
+      "macro3": 92.817
+    },
+    "ckpt_mid": {
+      "bfcl": 87.0,
+      "he": 93.29,
+      "thai": 98.0,
+      "macro3": 92.763
+    }
+  },
+  "macro5_official_pct": 91.35,
+  "total_items": 1255,
+  "tasks": {
+    "bfcl": {
+      "overall_pct": 85.33,
+      "correct": 256,
+      "n": 300,
+      "callable_schema_valid_pct": 95.0,
+      "simple_pct": 89.0,
+      "multiple_pct": 82.5,
+      "parallel_pct": 86.67,
+      "irrelevance_pct": 81.67
+    },
+    "humaneval": {
+      "base_pass1_pct": 95.12,
+      "plus_pass1_pct": 89.02,
+      "correct": 156,
+      "n": 164
+    },
+    "ifeval": {
+      "prompt_strict_pct": 82.81,
+      "prompt_loose_pct": 85.77,
+      "inst_strict_pct": 86.33,
+      "correct": 448,
+      "n": 541
+    },
+    "gsm8k": {
+      "overall_pct": 95.5,
+      "correct": 191,
+      "n": 200
+    },
+    "thai_agent": {
+      "overall_pct": 98.0,
+      "correct": 49,
+      "n": 50,
+      "math_pct": 100.0,
+      "tool_pct": 100.0,
+      "instruction_pct": 90.0,
+      "logic_pct": 100.0
+    }
+  },
+  "reasoning_diagnostic": {
+    "bfcl": {
+      "n": 300,
+      "has_reasoning": 300,
+      "has_reasoning_pct": 100.0,
+      "mean_rlen_chars": 765.8,
+      "mean_ctok": 294.5,
+      "clean_think_pct": 99.67
+    },
+    "humaneval": {
+      "n": 164,
+      "has_reasoning": 164,
+      "has_reasoning_pct": 100.0,
+      "mean_rlen_chars": 1810.5,
+      "mean_ctok": 698.3,
+      "clean_think_pct": 99.39
+    },
+    "ifeval": {
+      "n": 541,
+      "has_reasoning": 541,
+      "has_reasoning_pct": 100.0,
+      "mean_rlen_chars": 2386.0,
+      "mean_ctok": 930.0,
+      "clean_think_pct": 92.98
+    },
+    "gsm8k": {
+      "n": 200,
+      "has_reasoning": 200,
+      "has_reasoning_pct": 100.0,
+      "mean_rlen_chars": 1303.8,
+      "mean_ctok": 466.3,
+      "clean_think_pct": 100.0
+    },
+    "thai_agent": {
+      "n": 50,
+      "has_reasoning": 50,
+      "has_reasoning_pct": 100.0,
+      "mean_rlen_chars": 1184.6,
+      "mean_ctok": 484.4,
+      "clean_think_pct": 100.0
+    }
+  },
+  "baselines_ref": {
+    "Inkling-2-Mini_Base_9.14GB_macro5": 91.01,
+    "Qwen4_Q4_K_S_20.92GB_macro5": 91.87
+  }
+}

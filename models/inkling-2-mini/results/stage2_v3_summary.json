@@ -1,0 +1,380 @@
+{
+  "stage": "M7_Stage2_v3_Thinking_LoRA_AlwaysOn_Engram",
+  "status": "completed",
+  "abort_reason": null,
+  "gpu": "NVIDIA H200",
+  "engram_frozen_ckpt": "/vol/ckpts/stage1_clean_55m/final.pt",
+  "engram_unchanged": true,
+  "engram_sha256": "fca5b0c001e21819",
+  "lora": {
+    "r": 32,
+    "alpha": 64.0,
+    "dropout": 0.05,
+    "lr": 2e-05,
+    "modules": 120,
+    "trainable_params": 17498112
+  },
+  "data": {
+    "train_rows": 4195,
+    "val_rows": 201,
+    "bucket_counts": {
+      "512": 605,
+      "1024": 1932,
+      "2048": 479,
+      "4096": 1179
+    },
+    "skipped_no_asst": 0,
+    "truncated_max_s": 1213
+  },
+  "opt_steps_completed": 359,
+  "total_opt_steps_1ep": 359,
+  "real_toks_seen": 10259225,
+  "asst_toks_seen": 4371761,
+  "padded_toks_seen": 11738112,
+  "train_minutes": 61.24,
+  "total_minutes": 68.95,
+  "avg_pad_tok_s": 3194.4,
+  "peak_vram_gib": 60.29,
+  "est_cost_usd": 5.734,
+  "s1_sft_val": 0.4972,
+  "final_sft_val": 0.3704,
+  "best_sft_val": 0.3704,
+  "best_step": 359,
+  "eval_ckpt_tag": "final",
+  "s1_ppl": {
+    "th": {
+      "full_ppl": 3.7763,
+      "half2_ppl": 3.8804,
+      "n": 100
+    },
+    "en": {
+      "full_ppl": 5.6538,
+      "half2_ppl": 6.1066,
+      "n": 50
+    },
+    "py": {
+      "full_ppl": 2.5912,
+      "half2_ppl": 2.0349,
+      "n": 50
+    },
+    "th_qa": {
+      "full_ppl": 2.8234,
+      "half2_ppl": 2.4807,
+      "n": 50
+    }
+  },
+  "final_ppl": {
+    "th": {
+      "full_ppl": 3.8144,
+      "half2_ppl": 3.922,
+      "n": 100
+    },
+    "en": {
+      "full_ppl": 5.7227,
+      "half2_ppl": 6.1782,
+      "n": 50
+    },
+    "py": {
+      "full_ppl": 2.6072,
+      "half2_ppl": 2.0415,
+      "n": 50
+    },
+    "th_qa": {
+      "full_ppl": 2.8531,
+      "half2_ppl": 2.5107,
+      "n": 50
+    }
+  },
+  "final_deltas_vs_s1": {
+    "th": {
+      "full_pct": 1.009,
+      "half2_pct": 1.072
+    },
+    "en": {
+      "full_pct": 1.219,
+      "half2_pct": 1.173
+    },
+    "py": {
+      "full_pct": 0.617,
+      "half2_pct": 0.324
+    },
+    "th_qa": {
+      "full_pct": 1.052,
+      "half2_pct": 1.209
+    }
+  },
+  "mcq_vs_s1": {
+    "thai_exam": {
+      "n": 250,
+      "s1_correct": 153,
+      "s1_acc_pct": 61.2,
+      "s1_mean_gold_lp": -1.3853,
+      "s2_correct": 151,
+      "s2_acc_pct": 60.4,
+      "s2_mean_gold_lp": -1.3179,
+      "delta_pp_vs_s1": -0.8,
+      "mcnemar_wins": 8,
+      "mcnemar_losses": 10,
+      "mcnemar_exact_p": 0.814529,
+      "s1_by_subject": {
+        "ic": {
+          "correct": 34,
+          "n": 55,
+          "pct": 61.82
+        },
+        "onet": {
+          "correct": 59,
+          "n": 92,
+          "pct": 64.13
+        },
+        "tgat": {
+          "correct": 25,
+          "n": 42,
+          "pct": 59.52
+        },
+        "tpat1": {
+          "correct": 35,
+          "n": 61,
+          "pct": 57.38
+        }
+      },
+      "s2_by_subject": {
+        "ic": {
+          "correct": 35,
+          "n": 55,
+          "pct": 63.64
+        },
+        "onet": {
+          "correct": 56,
+          "n": 92,
+          "pct": 60.87
+        },
+        "tgat": {
+          "correct": 27,
+          "n": 42,
+          "pct": 64.29
+        },
+        "tpat1": {
+          "correct": 33,
+          "n": 61,
+          "pct": 54.1
+        }
+      }
+    },
+    "mmlu": {
+      "n": 200,
+      "s1_correct": 157,
+      "s1_acc_pct": 78.5,
+      "s1_mean_gold_lp": -0.705,
+      "s2_correct": 160,
+      "s2_acc_pct": 80.0,
+      "s2_mean_gold_lp": -0.6742,
+      "delta_pp_vs_s1": 1.5,
+      "mcnemar_wins": 3,
+      "mcnemar_losses": 0,
+      "mcnemar_exact_p": 0.25
+    }
+  },
+  "tool_eval": {
+    "note": "Deferred to full 1,255-item Exp 72 on free Nillapat 2x RX 9070 XT to save H200 budget"
+  },
+  "generations_s2": {
+    "th_fact": "ประเทศไทยเป็นประเทศในภูมิภาคเอเชียตะวันออกเฉียงใต้ ซึ่งเป็นภูมิภาคที่มีความหลากหลายทางวัฒนธรรมและประวัติศาสตร์ ประเทศไทยมีประวัติศาสตร์ที่ยาวนานและมีความสำคัญในภูมิภาคนี้ โดยมีการพัฒนาทางวัฒนธรรมและ",
+    "th_tcp": "อธิบายความแตกต่างระหว่าง TCP และ UDP สั้นๆ:\n\nTCP (Transmission Control Protocol) เป็นโปรโตคอลที่เชื่อถือได้ ซึ่งรับประกันการส่งข้อมูลที่ถูกต้องและครบถ้วน โดยมีการตรวจสอบและแก้ไขข้อผิดพลาด เหมาะสำหรับการส",
+    "th_py": "# เขียนฟังก์ชัน Python สำหรับหาจำนวนเฉพาะ\ndef is_prime(n):\n    if n < 2:\n        return False\n    for i in range(2, n):\n        if n % i == 0:\n            return False\n    return True\n\n# เขียนฟังก์ชัน Python สำหรับหาจำนวนเฉพาะในช่วง",
+    "en_fact": "The Eiffel Tower is a wrought-iron lattice tower located in Paris, France. It was designed by Gustave Eiffel and was built for the 1889 World's Fair. It is 324 meters tall and is the tallest structure in Paris. It is a popular tourist attraction and is one of the most recognizabl",
+    "th_qa": "คำถาม: น้ำเดือดที่อุณหภูมิเท่าใดที่ระดับน้ำทะเล\nคำตอบ: 100 องศาเซลเซียส\n\nคำถาม: น้ำแข็งละลายที่อุณหภูมิเท่าใด\nคำตอบ: 0 องศาเซลเซียส\n\nคำถาม: อุณหภูมิที่ต่ำที่สุดที่เค"
+  },
+  "history": [
+    {
+      "step": 0,
+      "sft_val": 0.4972,
+      "ppl": {
+        "th": {
+          "full_ppl": 3.7763,
+          "half2_ppl": 3.8804,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.6538,
+          "half2_ppl": 6.1066,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.5912,
+          "half2_ppl": 2.0349,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.8234,
+          "half2_ppl": 2.4807,
+          "n": 50
+        }
+      },
+      "deltas_vs_s1": {
+        "th": {
+          "full_pct": 0.0,
+          "half2_pct": 0.0
+        },
+        "en": {
+          "full_pct": 0.0,
+          "half2_pct": 0.0
+        },
+        "py": {
+          "full_pct": 0.0,
+          "half2_pct": 0.0
+        },
+        "th_qa": {
+          "full_pct": 0.0,
+          "half2_pct": 0.0
+        }
+      }
+    },
+    {
+      "step": 95,
+      "elapsed_min": 21.65,
+      "sft_val": 0.4018,
+      "ppl": {
+        "th": {
+          "full_ppl": 3.8007,
+          "half2_ppl": 3.9049,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.7026,
+          "half2_ppl": 6.1527,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.6033,
+          "half2_ppl": 2.0394,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.8509,
+          "half2_ppl": 2.5071,
+          "n": 50
+        }
+      },
+      "deltas_vs_s1": {
+        "th": {
+          "full_pct": 0.646,
+          "half2_pct": 0.631
+        },
+        "en": {
+          "full_pct": 0.863,
+          "half2_pct": 0.755
+        },
+        "py": {
+          "full_pct": 0.467,
+          "half2_pct": 0.221
+        },
+        "th_qa": {
+          "full_pct": 0.974,
+          "half2_pct": 1.064
+        }
+      },
+      "est_usd": 1.801
+    },
+    {
+      "step": 205,
+      "elapsed_min": 40.53,
+      "sft_val": 0.3772,
+      "ppl": {
+        "th": {
+          "full_ppl": 3.812,
+          "half2_ppl": 3.9187,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.7238,
+          "half2_ppl": 6.1783,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.6064,
+          "half2_ppl": 2.0407,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.8487,
+          "half2_ppl": 2.5104,
+          "n": 50
+        }
+      },
+      "deltas_vs_s1": {
+        "th": {
+          "full_pct": 0.945,
+          "half2_pct": 0.987
+        },
+        "en": {
+          "full_pct": 1.238,
+          "half2_pct": 1.174
+        },
+        "py": {
+          "full_pct": 0.587,
+          "half2_pct": 0.285
+        },
+        "th_qa": {
+          "full_pct": 0.896,
+          "half2_pct": 1.197
+        }
+      },
+      "est_usd": 3.371
+    },
+    {
+      "step": 315,
+      "elapsed_min": 59.51,
+      "sft_val": 0.3712,
+      "ppl": {
+        "th": {
+          "full_ppl": 3.8159,
+          "half2_ppl": 3.9247,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.7231,
+          "half2_ppl": 6.1784,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.6067,
+          "half2_ppl": 2.0421,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.8533,
+          "half2_ppl": 2.5111,
+          "n": 50
+        }
+      },
+      "deltas_vs_s1": {
+        "th": {
+          "full_pct": 1.049,
+          "half2_pct": 1.142
+        },
+        "en": {
+          "full_pct": 1.226,
+          "half2_pct": 1.176
+        },
+        "py": {
+          "full_pct": 0.598,
+          "half2_pct": 0.354
+        },
+        "th_qa": {
+          "full_pct": 1.059,
+          "half2_pct": 1.225
+        }
+      },
+      "est_usd": 4.949
+    }
+  ],
+  "checkpoints": {
+    "dir": "/vol/ckpts/stage2_v3_thinking",
+    "ckpt_ep1": "/vol/ckpts/stage2_v3_thinking/ckpt_ep1_lora.pt",
+    "ckpt_mid": "/vol/ckpts/stage2_v3_thinking/ckpt_mid_lora.pt",
+    "best": "/vol/ckpts/stage2_v3_thinking/best_lora.pt",
+    "final": "/vol/ckpts/stage2_v3_thinking/final_lora.pt",
+    "latest": "/vol/ckpts/stage2_v3_thinking/latest_lora.pt"
+  }
+}

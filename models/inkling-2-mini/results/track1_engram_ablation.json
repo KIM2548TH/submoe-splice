@@ -1,0 +1,293 @@
+{
+  "total_wall_s": 8533.3,
+  "use_kv_cache": true,
+  "arms": {
+    "arm1_s2lora_only": {
+      "ppl": {
+        "th": {
+          "full_ppl": 4.0188,
+          "half2_ppl": 4.0684,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.7789,
+          "half2_ppl": 6.2154,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.658,
+          "half2_ppl": 2.0662,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.7844,
+          "half2_ppl": 2.4703,
+          "n": 50
+        }
+      },
+      "mcq": {
+        "thai_exam": {
+          "correct": 161,
+          "n": 250,
+          "acc_pct": 64.4,
+          "mean_gold_lp": -1.3014
+        },
+        "mmlu": {
+          "correct": 159,
+          "n": 200,
+          "acc_pct": 79.5,
+          "mean_gold_lp": -0.684
+        }
+      },
+      "tasks": {
+        "bfcl": {
+          "correct": 31,
+          "n": 40,
+          "acc_pct": 77.5,
+          "has_reasoning_pct": 5.0,
+          "mean_rlen": 13.5,
+          "mean_ctok": 88.4,
+          "wall_s": 1105.8,
+          "by_sub": {
+            "irrelevance": {
+              "correct": 9,
+              "n": 10,
+              "pct": 90.0
+            },
+            "multiple": {
+              "correct": 8,
+              "n": 10,
+              "pct": 80.0
+            },
+            "parallel": {
+              "correct": 6,
+              "n": 10,
+              "pct": 60.0
+            },
+            "simple": {
+              "correct": 8,
+              "n": 10,
+              "pct": 80.0
+            }
+          }
+        },
+        "humaneval": {
+          "correct": 15,
+          "n": 20,
+          "acc_pct": 75.0,
+          "has_reasoning_pct": 0.0,
+          "mean_rlen": 0.0,
+          "mean_ctok": 152.3,
+          "wall_s": 935.3,
+          "by_sub": {
+            "all": {
+              "correct": 15,
+              "n": 20,
+              "pct": 75.0
+            }
+          },
+          "plus_pass1_pct": 70.0
+        },
+        "thai_agent": {
+          "correct": 20,
+          "n": 50,
+          "acc_pct": 40.0,
+          "has_reasoning_pct": 6.0,
+          "mean_rlen": 11.8,
+          "mean_ctok": 165.7,
+          "wall_s": 2479.2,
+          "by_sub": {
+            "instruction": {
+              "correct": 7,
+              "n": 10,
+              "pct": 70.0
+            },
+            "logic": {
+              "correct": 5,
+              "n": 10,
+              "pct": 50.0
+            },
+            "math": {
+              "correct": 1,
+              "n": 15,
+              "pct": 6.67
+            },
+            "tool": {
+              "correct": 7,
+              "n": 15,
+              "pct": 46.67
+            }
+          }
+        }
+      },
+      "wall_s": 4520.3
+    },
+    "arm2_engram_plus_s2lora": {
+      "ppl": {
+        "th": {
+          "full_ppl": 3.7902,
+          "half2_ppl": 3.8908,
+          "n": 100
+        },
+        "en": {
+          "full_ppl": 5.668,
+          "half2_ppl": 6.1155,
+          "n": 50
+        },
+        "py": {
+          "full_ppl": 2.6042,
+          "half2_ppl": 2.042,
+          "n": 50
+        },
+        "th_qa": {
+          "full_ppl": 2.7967,
+          "half2_ppl": 2.4806,
+          "n": 50
+        }
+      },
+      "mcq": {
+        "thai_exam": {
+          "correct": 153,
+          "n": 250,
+          "acc_pct": 61.2,
+          "mean_gold_lp": -1.3231
+        },
+        "mmlu": {
+          "correct": 160,
+          "n": 200,
+          "acc_pct": 80.0,
+          "mean_gold_lp": -0.7018
+        }
+      },
+      "tasks": {
+        "bfcl": {
+          "correct": 26,
+          "n": 40,
+          "acc_pct": 65.0,
+          "has_reasoning_pct": 7.5,
+          "mean_rlen": 17.2,
+          "mean_ctok": 89.0,
+          "wall_s": 1109.0,
+          "by_sub": {
+            "irrelevance": {
+              "correct": 7,
+              "n": 10,
+              "pct": 70.0
+            },
+            "multiple": {
+              "correct": 7,
+              "n": 10,
+              "pct": 70.0
+            },
+            "parallel": {
+              "correct": 5,
+              "n": 10,
+              "pct": 50.0
+            },
+            "simple": {
+              "correct": 7,
+              "n": 10,
+              "pct": 70.0
+            }
+          }
+        },
+        "humaneval": {
+          "correct": 15,
+          "n": 20,
+          "acc_pct": 75.0,
+          "has_reasoning_pct": 0.0,
+          "mean_rlen": 0.0,
+          "mean_ctok": 127.6,
+          "wall_s": 784.9,
+          "by_sub": {
+            "all": {
+              "correct": 15,
+              "n": 20,
+              "pct": 75.0
+            }
+          },
+          "plus_pass1_pct": 70.0
+        },
+        "thai_agent": {
+          "correct": 28,
+          "n": 50,
+          "acc_pct": 56.0,
+          "has_reasoning_pct": 24.0,
+          "mean_rlen": 60.5,
+          "mean_ctok": 136.8,
+          "wall_s": 2082.5,
+          "by_sub": {
+            "instruction": {
+              "correct": 7,
+              "n": 10,
+              "pct": 70.0
+            },
+            "logic": {
+              "correct": 3,
+              "n": 10,
+              "pct": 30.0
+            },
+            "math": {
+              "correct": 5,
+              "n": 15,
+              "pct": 33.33
+            },
+            "tool": {
+              "correct": 13,
+              "n": 15,
+              "pct": 86.67
+            }
+          }
+        }
+      },
+      "wall_s": 3976.4
+    }
+  },
+  "arm2_vs_arm1_ppl_delta_pct": {
+    "th": {
+      "full_pct": -5.688,
+      "half2_pct": -4.365
+    },
+    "en": {
+      "full_pct": -1.919,
+      "half2_pct": -1.607
+    },
+    "py": {
+      "full_pct": -2.024,
+      "half2_pct": -1.171
+    },
+    "th_qa": {
+      "full_pct": 0.442,
+      "half2_pct": 0.417
+    }
+  },
+  "mcq_mcnemar_arm2_vs_arm1": {
+    "thai_exam": {
+      "wins": 12,
+      "losses": 20,
+      "exact_p": 0.215327
+    },
+    "mmlu": {
+      "wins": 3,
+      "losses": 2,
+      "exact_p": 1.0
+    }
+  },
+  "task_mcnemar_arm2_vs_arm1": {
+    "bfcl": {
+      "wins": 1,
+      "losses": 6,
+      "exact_p": 0.125
+    },
+    "humaneval": {
+      "wins": 1,
+      "losses": 1,
+      "exact_p": 1.0
+    },
+    "thai_agent": {
+      "wins": 12,
+      "losses": 4,
+      "exact_p": 0.076813
+    }
+  }
+}
