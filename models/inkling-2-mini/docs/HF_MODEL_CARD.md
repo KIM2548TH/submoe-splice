@@ -96,15 +96,15 @@ By memory speed we expect about 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an
 
 | File | Size | What it is |
 |---|---:|---|
-| **`SubMoE-Inkling-v1.gguf`** | 7.98 GB | The model. This is all you need. |
+| **`SubMoE-Inkling-v1.gguf`** | 7.98 GB | The complete model (**fine-tuned attention LoRA is already merged inside**). This single file is all you need. |
 | `SubMoE-Inkling-v1-memory.engram` | 2.17 GB, in RAM | Experimental memory table. Text prediction gets 2.0 to 2.5 % better in Thai and English, but the exam mean is lower, so it is off by default. |
 | `SubMoE-Inkling-v1-memory-full.engram` | 3.26 GB, in RAM | An earlier, larger table, kept for research. |
-| `SubMoE-Inkling-v1-lora.pt` | 70 MB | The fine-tuned attention weights on their own, for research. |
+| `SubMoE-Inkling-v1-lora.pt` | 70 MB | **Already merged into `SubMoE-Inkling-v1.gguf`** — you do not need this file to run the model. Uploaded only for researchers who want to apply it to other quantizations. |
 
 The memory files need a [67-line llama.cpp patch](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini/llama_cpp_engram); then add `--engram-file SubMoE-Inkling-v1-memory.engram`.
 
 ## How it was made
 
-Tensors from three Unsloth quantizations of Inkling-2-Mini are combined without quantizing the experts again: the layers that run three times per word get better precision, the rest stay small. The attention layers were fine-tuned on examples that keep the model's thinking. [Full report, scripts and raw results](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini).
+Tensors from three Unsloth quantizations of Inkling-2-Mini are combined without quantizing the experts again: the layers that run three times per word get better precision, the rest stay small. The attention layers were fine-tuned on examples that keep the model's thinking, then merged directly into `SubMoE-Inkling-v1.gguf`. [Paper PDF](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/paper/submoe_loop_engram.pdf) · [Full report, scripts and raw results](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini).
 
 License: Apache-2.0, the same as the base model [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini).

@@ -5,7 +5,7 @@
 [![Models: SubMoE-Inkling & SubMoE-Qwen4](https://img.shields.io/badge/Models-SubMoE--Inkling%20%26%20SubMoE--Qwen4-orange.svg)](#the-models)
 [![Tests: 82/82 Passing](https://img.shields.io/badge/tests-82%2F82%20passing-brightgreen.svg)](tests)
 [![Paper: Qwen4 PDF](https://img.shields.io/badge/Paper-Qwen4%20PDF-red.svg)](paper/submoe_splice.pdf)
-[![Paper: Inkling-2-Mini](https://img.shields.io/badge/Paper-Inkling--2--Mini%20Report-blue.svg)](models/inkling-2-mini/paper/technical_report.md)
+[![Paper: SubMoE-Inkling PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20PDF-red.svg)](models/inkling-2-mini/paper/submoe_loop_engram.pdf)
 [![HF: SubMoE-Inkling](https://img.shields.io/badge/%F0%9F%A4%97%20HF-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)

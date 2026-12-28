@@ -3,6 +3,7 @@
 **A 7.98 GB model for 8 GB cards, made from Inkling-2-Mini.** Good at calling tools, code and math, and it speaks Thai. Runs on stock `llama.cpp`.
 
 [![See inside the model](https://img.shields.io/badge/Explorer-see%20inside%20the%20model-teal.svg)](https://kim2548th.github.io/submoe-explorer/?f=ink)
+[![Paper: SubMoE-Inkling PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20PDF-red.svg)](paper/submoe_loop_engram.pdf)
 [![Hugging Face](https://img.shields.io/badge/%F0%9F%A4%97%20Download-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
@@ -21,12 +22,12 @@
 
 On 28 December 2026 the page and its files got these shorter names.
 
-| Released name | Name in the paper, scripts and raw results |
-|---|---|
-| `SubMoE-Inkling-v1.gguf` | `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf`, "Standalone", "Flagship" |
-| `SubMoE-Inkling-v1-memory.engram` | `stage4_wdeq_l2l5.engram`, "Stage 4 W_deq" |
-| `SubMoE-Inkling-v1-memory-full.engram` | `stage1_clean_55m_final.engram`, "Stage 1, 3 sites" |
-| `SubMoE-Inkling-v1-lora.pt` | `s2v3_final_lora.pt`, "S2v3" |
+| Released name | Name in the paper, scripts and raw results | Notes |
+|---|---|---|
+| `SubMoE-Inkling-v1.gguf` | `Inkling-2-Mini-SubMoE-Loop-S2v3-final.gguf`, "Standalone", "Flagship" | **All-in-one single file** (LoRA already merged inside) |
+| `SubMoE-Inkling-v1-memory.engram` | `stage4_wdeq_l2l5.engram`, "Stage 4 W_deq" | Optional experimental RAM memory sidecar (`2.17 GB`) |
+| `SubMoE-Inkling-v1-memory-full.engram` | `stage1_clean_55m_final.engram`, "Stage 1, 3 sites" | Earlier 3-site table (`3.26 GB`), research only |
+| `SubMoE-Inkling-v1-lora.pt` | `s2v3_final_lora.pt`, "S2v3" | Already merged into `.gguf` — standalone research copy only |
 
 ---
 
@@ -188,7 +189,7 @@ llama-bench -m SubMoE-Inkling-v1.gguf -ngl 99 -fa 1 -ctk q4_0 -ctv q4_0 -p 512,4
 
 ## Folder Structure (Part of the `KIM2548TH/submoe-splice` Monorepo)
 
-- [`paper/technical_report.md`](paper/technical_report.md) & [`paper/submoe_loop_engram.tex`](paper/submoe_loop_engram.tex) — Complete Technical Report & arXiv LaTeX paper + 5 publication figures
+- [`paper/submoe_loop_engram.pdf`](paper/submoe_loop_engram.pdf), [`paper/submoe_loop_engram.tex`](paper/submoe_loop_engram.tex), [`paper/ARXIV_SUBMISSION_METADATA.md`](paper/ARXIV_SUBMISSION_METADATA.md) & [`paper/technical_report.md`](paper/technical_report.md) — Compiled arXiv-ready PDF paper, LaTeX source & submission tarball, metadata, full Technical Report, and 5 publication figures
 - [`llama_cpp_engram/`](llama_cpp_engram/) — Clean 67-line `llama.cpp` `b13385` patch (CUDA & Vulkan, with `LLM_ARCH_INKLING2_LOOP` draft-model guard) + `llama-engram.{h,cpp}`
 - [`scripts/`](scripts/) — Zero-requantize `< 8 GB` `SubMoE-Loop` splicer, native-C LoRA-into-GGUF splicer, Engram sidecar exporter & gate patcher, `W_deq` CPU dequantizer verifier, On-Policy `Box B v3` pipeline, and Stages 1–4 H200 training scripts
 - [`results/`](results/) — Complete audited JSON results (`grand_finale_1255_summary.json`, Stage 3 & Stage 4 `W_deq` modal + `1,255`-item McNemar summaries, `e2e_speed_64k_124k_8gb.json`, `ub_serve_{vk,cu}.json`, `usability_smoke_test.json`, `submoe_serve_vk_fixed.json`)
