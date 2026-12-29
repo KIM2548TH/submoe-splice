@@ -61,7 +61,8 @@ llama-server -m SubMoE-Inkling-v1.gguf \
   -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1900 --moe-cache-cpu-share 0 \
   --jinja --reasoning-format deepseek --reasoning-budget 768
 
-# NVIDIA 4 GB, 16K. For 64K use -c 65536 and --moe-cache-mib 1100
+# NVIDIA 4 GB, 16K. For 64K use -c 65536 and --moe-cache-mib 1100.
+# For 124K use -c 126976, --moe-cache-mib 800 and -ub 512
 llama-server -m SubMoE-Inkling-v1.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 1024 -ub 1024 -np 1 -t 6 \
   -cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 \
@@ -103,7 +104,7 @@ Real prompts that fill the context, with memory use held under 8 GB. **Both test
 
 **Faster settings since 29 December 2026.** At 64K and 124K the model now writes 14 to 39 % faster and reads 3 to 63 % faster than with our first settings, on the same file and the same cards. `submoe-serve` uses them by itself; update it with `pip install -U git+https://github.com/KIM2548TH/submoe-splice`. They need about 7.5 GB of free RAM. With less, the script keeps the old split. [All runs](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/results/loop_on_card_cache_speed.json)
 
-**A real 4 GB laptop** (RTX 3050 Ti, 16 GB of RAM) reads 349 and writes 30 tok/s at 16K after an 8,000-token prompt, and 258 / 22 at 64K after a 60,000-token prompt.
+**A real 4 GB laptop** (RTX 3050 Ti, 16 GB of RAM) reads 349 and writes 30 tok/s at 16K after an 8,000-token prompt, 258 / 22 at 64K after a 60,000-token prompt, and 163 / 16 at 124K after a 120,000-token prompt. Reading that last prompt takes about 12 minutes the first time.
 
 **Editing code?** Add `--ngram` to `submoe-serve` (or `--spec-type ngram-mod` to `llama-server`). The model then guesses ahead from text already in the chat. Copying a Python file with small changes went from 63 to 160 tok/s on the RTX 2080 Ti at 16K. New text gets no faster, and short Thai or edit answers were up to 30 % slower on small cards, so it is off by default.
 

@@ -358,6 +358,42 @@
     "math": 21.88
    },
    "peak_vram_mib": 3774
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 126976,
+   "prompt_tokens": 119748,
+   "args": "-cmoe --moe-cache-mib 800 --moe-cache-cpu-share 0.9 -ub 512",
+   "read_tok_s": 163.2,
+   "write_tok_s_mean": 16.4,
+   "write_tok_s": {
+    "doc": 15.49,
+    "code": 16.48,
+    "thai": 16.21,
+    "json": 16.56,
+    "story": 16.65,
+    "math": 16.86
+   },
+   "peak_vram_mib": 3708
+  },
+  {
+   "hardware": "RTX 3050 Ti Laptop 4 GB, Ryzen 5 6600H, 16 GB RAM, CUDA",
+   "group": "real 4 GB card",
+   "context": 126976,
+   "prompt_tokens": 119748,
+   "args": "-cmoe --moe-cache-mib 400 --moe-cache-cpu-share 0.9 -ub 1024",
+   "read_tok_s": 189.7,
+   "write_tok_s_mean": 15.0,
+   "write_tok_s": {
+    "doc": 15.48,
+    "code": 14.86,
+    "thai": 14.82,
+    "json": 14.96,
+    "story": 14.87,
+    "math": 14.74
+   },
+   "peak_vram_mib": 3790
   }
  ],
  "ngram_note": "edit_py1, edit_py2 and edit_md repeat a long file with small changes; new_code and thai write new text",

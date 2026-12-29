@@ -267,7 +267,8 @@ def select_inkling_profile(
                 ub_size = 1024  # Real 3050 Ti, 60K prompt: 258 read / 21.7 write at 3,774 MiB (c1500 with 512: 216 / 22.7)
                 eff_cache_mib = 1000 if is_windows else 1100
             else:
-                eff_cache_mib = 700 if is_windows else 800    # Real 3050 Ti: c650=3,556 MiB, c900=3,890 MiB (tight!)
+                # Real 3050 Ti, 120K prompt: 163 read / 16.4 write at 3,708 MiB (c400 with ub 1024: 190 / 15.0). c900 is too tight: 3,890 MiB
+                eff_cache_mib = 700 if is_windows else 800
             eff_cpu_share = 0.90
         else:
             b_size = 1024

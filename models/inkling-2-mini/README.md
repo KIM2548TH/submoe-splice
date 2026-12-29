@@ -16,7 +16,7 @@ Runs Thinking Machines Lab's 26.4B Looped-MoE (`Inkling-2-Mini`: 24 physical lay
 - **Fits an 8 GB card:** 7,724 MiB in use at a 4K context, all layers on the card.
 - **Scores 91.87** on the mean of five exams (1,255 questions), the same as the 20.92 GB Qwen4-35B-A3B Q4_K_S.
 - **Against its base model:** tool calling (BFCL) +7.33 points, p = 0.0007. Following strict instructions (IFEval) -3.70 points, p = 0.022.
-- **Speed:** 90 tok/s at 4K on an RX 9070 XT. With memory use held under 8 GB: 84 tok/s at 16K, 62 at 64K and 47 at 124K on that card; 62, 42 and 32 on an RTX 2080 Ti. On a real 4 GB laptop (RTX 3050 Ti): 30 at 16K and 22 at 64K.
+- **Speed:** 90 tok/s at 4K on an RX 9070 XT. With memory use held under 8 GB: 84 tok/s at 16K, 62 at 64K and 47 at 124K on that card; 62, 42 and 32 on an RTX 2080 Ti. On a real 4 GB laptop (RTX 3050 Ti): 30 at 16K, 22 at 64K and 16 at 124K.
 - **Not measured on a real 8 GB card yet.** Both test cards are bigger (16 and 11 GB). By memory speed we expect 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an RTX 3070 or 5060 at short context.
 - **Optional memory file (experimental):** 2.17 GB in RAM and 13 MiB on the card. It predicts Thai and English text a little better (perplexity 2.0 to 2.5 % lower) but the exam mean drops to 89.99, so it is off by default.
 
@@ -84,7 +84,7 @@ The chart and the rows above keep the looped layers on the card and move a few o
 | RX 9070 XT, Vulkan | 124K | 618 / 33.5 | **1,008 / 46.7** | +39 % | 7,978 / 7,883 MiB |
 
 - It needs about 7.5 GB of free RAM. With less, `submoe-serve` keeps the old split.
-- **Real 4 GB laptop** (RTX 3050 Ti, Ryzen 5 6600H, 16 GB of RAM): 349 read / 29.5 write at 16K, 258 / 21.7 at 64K, with the expert cache and `-ub 1024`.
+- **Real 4 GB laptop** (RTX 3050 Ti, Ryzen 5 6600H, 16 GB of RAM): 349 read / 29.5 write at 16K and 258 / 21.7 at 64K, with the expert cache and `-ub 1024`. At 124K, after a real 120,000-token prompt: 163 / 16.4 with an 800 MiB cache and `-ub 512` (3,708 MiB, what `submoe-serve` starts from), or 190 / 15.0 with 400 MiB and `-ub 1024` (3,790 MiB). Reading that whole prompt takes 10 to 12 minutes the first time.
 - **`--ngram`** (llama.cpp's `--spec-type ngram-mod`) guesses ahead from text already in the chat. Copying a Python file with small changes went from 63 to 160 tok/s on the RTX 2080 Ti at 16K; new text gets no faster, and some short answers were up to 30 % slower on 4 GB. Off by default.
 - All runs: [`results/loop_on_card_cache_speed.json`](results/loop_on_card_cache_speed.json).
 
