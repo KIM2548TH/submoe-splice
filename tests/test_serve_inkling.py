@@ -163,6 +163,43 @@ class InklingDetectionAndOffload(unittest.TestCase):
         self.assertIn("submoe-inkling-v1", cmd)
         self.assertNotIn("-cmoe", cmd)
         self.assertNotIn("--spec-type", cmd)
+        self.assertNotIn("--engram-gate-threshold", cmd)
+
+    def test_v2_engram_auto_defaults_soft_threshold_and_allows_override(self):
+        # v2 Engram automatically defaults to Donoho soft-threshold tau=0.25
+        cmd_v2, prof_v2, _ = S.build_llama_command(
+            vram_mib=8192,
+            model="SubMoE-Inkling-v1.gguf",
+            ctx=16384,
+            backend="CUDA",
+            engram_file="SubMoE-Inkling-v2-kl-sparse-dropin.engram",
+        )
+        self.assertAlmostEqual(prof_v2["engram_gate_threshold"], 0.25)
+        self.assertIn("--engram-gate-threshold", cmd_v2)
+        self.assertEqual(cmd_v2[cmd_v2.index("--engram-gate-threshold") + 1], "0.25")
+
+        # Explicit 0 disables soft-thresholding even on a v2 filename
+        cmd_off, prof_off, _ = S.build_llama_command(
+            vram_mib=8192,
+            model="SubMoE-Inkling-v1.gguf",
+            ctx=16384,
+            backend="CUDA",
+            engram_file="SubMoE-Inkling-v2-memory.engram",
+            engram_gate_threshold=0.0,
+        )
+        self.assertEqual(prof_off["engram_gate_threshold"], 0.0)
+        self.assertNotIn("--engram-gate-threshold", cmd_off)
+
+        # Explicit custom tau works on any filename
+        cmd_custom, _, _ = S.build_llama_command(
+            vram_mib=8192,
+            model="SubMoE-Inkling-v1.gguf",
+            ctx=16384,
+            backend="CUDA",
+            engram_file="custom.engram",
+            engram_gate_threshold=0.30,
+        )
+        self.assertEqual(cmd_custom[cmd_custom.index("--engram-gate-threshold") + 1], "0.3")
 
 
 class InklingAutoTune(unittest.TestCase):

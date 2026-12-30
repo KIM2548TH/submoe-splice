@@ -1,0 +1,222 @@
+{
+  "off_16k": {
+    "mode": "off_16k",
+    "hardware": "RTX 3050 Ti Laptop GPU (4 GB VRAM), AMD Ryzen 5 6600H, 16 GB RAM, CUDA",
+    "ctx": 16384,
+    "moe_cache_mib": 1750,
+    "engram": false,
+    "gate_tau": null,
+    "vram_loaded_mib": 3638,
+    "peak_vram_mib": 3666,
+    "vram_total_mib": 4096,
+    "mean_pp_tok_s": 55.72,
+    "mean_tg_tok_s": 31.41,
+    "probes": {
+      "th_tcp": {
+        "prompt_n": 46,
+        "predicted_n": 192,
+        "pp_tok_s": 56.9,
+        "tg_tok_s": 31.77,
+        "wall_s": 6.93,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.62
+      },
+      "en_code": {
+        "prompt_n": 40,
+        "predicted_n": 192,
+        "pp_tok_s": 52.47,
+        "tg_tok_s": 31.2,
+        "wall_s": 6.9,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.63
+      },
+      "th_finance": {
+        "prompt_n": 53,
+        "predicted_n": 192,
+        "pp_tok_s": 57.93,
+        "tg_tok_s": 31.33,
+        "wall_s": 7.04,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.85
+      },
+      "json_tool": {
+        "prompt_n": 43,
+        "predicted_n": 192,
+        "pp_tok_s": 55.56,
+        "tg_tok_s": 31.32,
+        "wall_s": 6.9,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.71
+      }
+    }
+  },
+  "off_64k": {
+    "mode": "off_64k",
+    "hardware": "RTX 3050 Ti Laptop GPU (4 GB VRAM), AMD Ryzen 5 6600H, 16 GB RAM, CUDA",
+    "ctx": 65536,
+    "moe_cache_mib": 1200,
+    "engram": false,
+    "gate_tau": null,
+    "vram_loaded_mib": 3806,
+    "peak_vram_mib": 3834,
+    "vram_total_mib": 4096,
+    "mean_pp_tok_s": 48.57,
+    "mean_tg_tok_s": 28.76,
+    "probes": {
+      "th_tcp": {
+        "prompt_n": 46,
+        "predicted_n": 192,
+        "pp_tok_s": 47.8,
+        "tg_tok_s": 29.28,
+        "wall_s": 7.55,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.66
+      },
+      "en_code": {
+        "prompt_n": 40,
+        "predicted_n": 192,
+        "pp_tok_s": 45.37,
+        "tg_tok_s": 29.01,
+        "wall_s": 7.47,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.57
+      },
+      "th_finance": {
+        "prompt_n": 53,
+        "predicted_n": 192,
+        "pp_tok_s": 52.26,
+        "tg_tok_s": 28.41,
+        "wall_s": 7.75,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.41
+      },
+      "json_tool": {
+        "prompt_n": 43,
+        "predicted_n": 192,
+        "pp_tok_s": 48.84,
+        "tg_tok_s": 28.35,
+        "wall_s": 7.63,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.42
+      }
+    }
+  },
+  "v2_tau025_16k": {
+    "mode": "v2_tau025_16k",
+    "hardware": "RTX 3050 Ti Laptop GPU (4 GB VRAM), AMD Ryzen 5 6600H, 16 GB RAM, CUDA",
+    "ctx": 16384,
+    "moe_cache_mib": 1750,
+    "engram": true,
+    "gate_tau": 0.25,
+    "vram_loaded_mib": 3646,
+    "peak_vram_mib": 3676,
+    "vram_total_mib": 4096,
+    "mean_pp_tok_s": 54.17,
+    "mean_tg_tok_s": 30.52,
+    "probes": {
+      "th_tcp": {
+        "prompt_n": 46,
+        "predicted_n": 192,
+        "pp_tok_s": 52.93,
+        "tg_tok_s": 30.18,
+        "wall_s": 7.27,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.5
+      },
+      "en_code": {
+        "prompt_n": 40,
+        "predicted_n": 192,
+        "pp_tok_s": 49.51,
+        "tg_tok_s": 30.75,
+        "wall_s": 7.03,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.25
+      },
+      "th_finance": {
+        "prompt_n": 53,
+        "predicted_n": 192,
+        "pp_tok_s": 59.16,
+        "tg_tok_s": 30.56,
+        "wall_s": 7.17,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.18
+      },
+      "json_tool": {
+        "prompt_n": 43,
+        "predicted_n": 192,
+        "pp_tok_s": 55.1,
+        "tg_tok_s": 30.57,
+        "wall_s": 7.04,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.6
+      }
+    }
+  },
+  "v2_tau025_64k": {
+    "mode": "v2_tau025_64k",
+    "hardware": "RTX 3050 Ti Laptop GPU (4 GB VRAM), AMD Ryzen 5 6600H, 16 GB RAM, CUDA",
+    "ctx": 65536,
+    "moe_cache_mib": 1200,
+    "engram": true,
+    "gate_tau": 0.25,
+    "vram_loaded_mib": 3814,
+    "peak_vram_mib": 3844,
+    "vram_total_mib": 4096,
+    "mean_pp_tok_s": 44.71,
+    "mean_tg_tok_s": 27.87,
+    "probes": {
+      "th_tcp": {
+        "prompt_n": 46,
+        "predicted_n": 192,
+        "pp_tok_s": 44.31,
+        "tg_tok_s": 27.85,
+        "wall_s": 7.99,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.06
+      },
+      "en_code": {
+        "prompt_n": 40,
+        "predicted_n": 192,
+        "pp_tok_s": 43.56,
+        "tg_tok_s": 28.88,
+        "wall_s": 7.54,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.22
+      },
+      "th_finance": {
+        "prompt_n": 53,
+        "predicted_n": 192,
+        "pp_tok_s": 47.04,
+        "tg_tok_s": 27.14,
+        "wall_s": 8.18,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 58.47
+      },
+      "json_tool": {
+        "prompt_n": 43,
+        "predicted_n": 192,
+        "pp_tok_s": 43.94,
+        "tg_tok_s": 27.6,
+        "wall_s": 7.91,
+        "pstate": "P0",
+        "mem_clk_mhz": 6000,
+        "power_w": 59.45
+      }
+    }
+  }
+}

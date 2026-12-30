@@ -3,9 +3,9 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Models: SubMoE-Inkling & SubMoE-Qwen4](https://img.shields.io/badge/Models-SubMoE--Inkling%20%26%20SubMoE--Qwen4-orange.svg)](#the-models)
-[![Tests: 82/82 Passing](https://img.shields.io/badge/tests-82%2F82%20passing-brightgreen.svg)](tests)
+[![Tests: 93/93 Passing](https://img.shields.io/badge/tests-93%2F93%20passing-brightgreen.svg)](tests)
 [![Paper: Qwen4 PDF](https://img.shields.io/badge/Paper-Qwen4%20PDF-red.svg)](paper/submoe_splice.pdf)
-[![Paper: SubMoE-Inkling PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20PDF-red.svg)](models/inkling-2-mini/paper/submoe_loop_engram.pdf)
+[![Paper: SubMoE-Inkling v2 PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20v2%20PDF-red.svg)](models/inkling-2-mini/paper/submoe_loop_engram.pdf)
 [![HF: SubMoE-Inkling](https://img.shields.io/badge/%F0%9F%A4%97%20HF-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
 [![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
@@ -20,7 +20,7 @@
 
 | Name | Size | Made for | Based on | Download |
 |---|---:|---|---|---|
-| **SubMoE-Inkling v1** *(new)* | 7.98 GB | 8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) |
+| **SubMoE-Inkling v2** *(new)* | `7.16–7.98 GB` *(+2.17 GB RAM Engram opt.)* | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
 | **SubMoE-Qwen4 v2** | 15.28 GB | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
 | SubMoE-Qwen4 v1 | 15.12 GB | the same | Qwen4-35B-A3B | same page |
 | SubMoE-Qwen3 v1 | 12.11 GB | the same | Qwen3-30B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
@@ -31,7 +31,13 @@ All experiments are listed in [`results/README.md`](results/README.md).
 
 ---
 
-## What's new (28 December 2026)
+## What's new (30 December 2026) — SubMoE-Inkling v2
+
+- **`SubMoE-Inkling-v2-memory.engram` (`2.17 GB` RAM, `+10 MiB` GPU VRAM, `--engram-gate-threshold 0.25`):** Cross-tokenizer grafted from `Qwen4-35B-A3B-FP8` with KL-budget sparsity and a 2-op GGML inference-time Donoho soft threshold (`ReLU((g - τ)/(1 - τ))`, `0.00 MiB` extra VRAM). Across **1,505 official items** (`Exp 72 = 1,255` + `SCB 10X ThaiExam = 250`), it lifts **`ThaiExam 250` by `+6.00 pp`** over v1 (`68.0% → 74.0%`, ahead of Standalone `73.2%`), reaches **`#1 Thai Agent 50 = 98.0%`** (ahead of 20.92 GB `Qwen4 96.0%`), restores **`BFCL 300` (`89.0%`, `p=1.0`)** and **`GSM8K 200` (`96.0%`, `p=1.0`)** parity, adds **zero multilingual drift** (`ZH/JA/EU` within `±0.15%`), and costs only **`+10 MiB` VRAM & `-2.8% / -3.1%` decode latency on a real 4 GB RTX 3050 Ti laptop** (`30.5 t/s` @ 16K, `27.9 t/s` @ 64K). Honestly, strict English `IFEval` still trails Standalone (`74.1%` vs `81.5%`, `p=0.0003`), so the RAM sidecar stays optional & toggleable.
+- **`SubMoE-Inkling-v2-Lite-K104.gguf` (`7.65 GB`, `-18.75%` experts, `7,413 MiB` VRAM, 100% stock `llama.cpp`) & `UltraLite-K96` (`7.16 GB`):** Built via Pass-Aware 6-Pillar `ECRP` (discovering and curing *Arithmetic Clique Collapse*, restoring full `GSM8K 200` to **`97.50%`** on `v2-K108`!) plus **16-step Looped Sigmoid-Router KD** (`ffn_gate_inp.weight`, bit-exact zero-requant FP32 overwrite). On Quick-220 standalone (`OFF`), `v2-Lite-K104` jumps **`+4.41 pp`** over uncalibrated `K108-OFF` to **`91.87%` Macro5** (`UltraLite-K96` hits `90.17%`); official Full `1,505`-item McNemar verification is running and will update [`models/inkling-2-mini/results/README.md`](models/inkling-2-mini/results/README.md).
+- **Zero-Friction Tooling (`93/93` tests):** `submoe-serve` now auto-applies `--engram-gate-threshold 0.25` for v2 Engram sidecars, and prebuilt Linux x86\_64 Vulkan `llama-server` binaries are attached to the GitHub Release alongside our updated [Paper v2 PDF](models/inkling-2-mini/paper/submoe_loop_engram.pdf) and complete [Published Negative Results](models/inkling-2-mini/results/README.md#4-published-negative-results-what-did-not-work).
+
+### Previous update (28 December 2026)
 
 **SubMoE-Inkling v1: a 7.98 GB model for 8 GB cards.** It uses 7,724 MiB with a 4K context, and runs on stock `llama.cpp` without a plugin.
 

@@ -17,8 +17,9 @@
 struct llama_model;
 
 struct llama_engram_site {
-    int32_t  layer_idx = -1;
-    float    scale     = 1.0f;
+    int32_t  layer_idx      = -1;
+    float    scale          = 1.0f;
+    float    gate_threshold = 0.0f;
     uint64_t mults[8]  = {0};
 
     bool active() const { return std::fabs(scale) >= 1e-7f; }
@@ -66,7 +67,7 @@ struct llama_engram {
 
     ~llama_engram();
 
-    static std::unique_ptr<llama_engram> load(const char * fpath, const llama_model & model, const char * layer_scales_spec = nullptr);
+    static std::unique_ptr<llama_engram> load(const char * fpath, const llama_model & model, const char * layer_scales_spec = nullptr, float gate_threshold = 0.0f);
 
     int find_site(int layer_idx) const;
 

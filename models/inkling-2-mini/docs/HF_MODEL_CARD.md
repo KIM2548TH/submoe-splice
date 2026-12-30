@@ -8,6 +8,8 @@ tags:
   - submoe
   - engram
   - conditional-memory
+  - router-kd
+  - expert-pruning
   - agent
   - tool-calling
   - coding
@@ -20,108 +22,92 @@ language:
 pipeline_tag: text-generation
 ---
 
-# SubMoE-Inkling v1 — 26.4B Looped-Transformer MoE in 7.98 GB (Up to 124K on 8 GB VRAM)
+# SubMoE-Inkling v2 — 26.4B Looped-Transformer MoE in `7.16–7.98 GB` + Sparse-Gated RAM Engram (`4–8 GB` GPUs)
 
-**Small (7.98 GB — 2.62× smaller than 20.92 GB Qwen4-35B-A3B Q4_K_S) · Smart (ties Q4_K_S at 91.87% across 1,255 tool-calling, coding, math & Thai exams; #1 Micro 88.21%) · Long Context (4K–124K under an 8 GB VRAM cap).**
-
-Runs Thinking Machines Lab's 26.4B Looped-MoE (`Inkling-2-Mini`: 24 physical layers looped 3× into 48 effective layers) as **one single self-contained GGUF** (fine-tuned attention weights already merged inside) on stock `llama.cpp`, Ollama, and LM Studio — no plugin needed. Measured under ≤8 GB VRAM limits on 16/11 GB cards: **90 tok/s at 4K**, **84 tok/s at 16K**, **53 tok/s at 64K**, and **34 tok/s at 124K** on RX 9070 XT (est. **45–55 tok/s** on RTX 4060 at short context; native 8 GB card not yet measured).
+**Compact (`7.65 GB` Lite with `-18.75%` pruned experts + Looped Sigmoid-Router KD · `7.16 GB` UltraLite · `7.98 GB` Flagship) · Smart (v1 ties `20.92 GB Qwen4 Q4_K_S` at `91.87%`; v2 Sparse-Gated RAM Engram lifts ThaiExam `+6.0 pp` & hits `98.0%` Thai Agent) · Plug-and-Play (100% stock `llama.cpp`, Ollama, LM Studio for all `.gguf` files!).**
 
 [![Interactive explorer: see what is inside the model and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/?f=ink)
 
-**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/?f=ink)** to see what is inside the model, what fits on your PC, and measured speeds. English and Thai.
+**[Open the interactive explorer](https://kim2548th.github.io/submoe-explorer/?f=ink)** · **[Paper v2 PDF](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/paper/submoe_loop_engram.pdf)** · **[Audited Results & Negative Results](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/results/README.md)**
 
-## Run it
+---
+
+## Run It in 1 Command
 
 ```bash
-pip install git+https://github.com/KIM2548TH/submoe-splice
+pip install -U git+https://github.com/KIM2548TH/submoe-splice
 
+# 1) Default all-round 8 GB Flagship (7.98 GB, stock llama.cpp, auto-tunes 4–16 GB GPUs!)
 submoe-serve --hf kim2548TH/SubMoE-Inkling-GGUF --ctx 16384 --auto-tune
+
+# 2) New v2 Lite (7.65 GB, -18.75% pruned experts + Router KD, 7,413 MiB VRAM, stock llama.cpp!)
+submoe-serve -m SubMoE-Inkling-v2-Lite-K104.gguf --ctx 16384 --auto-tune
+
+# 3) Flagship + v2 Thai Knowledge RAM Engram (2.17 GB RAM, +10 MiB GPU VRAM, auto tau=0.25!)
+submoe-serve -m SubMoE-Inkling-v1.gguf --engram-file SubMoE-Inkling-v2-memory.engram --ctx 16384 --reasoning-budget 768
 ```
 
-You need [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) b13385 or newer; on NVIDIA take the CUDA build. The first start downloads 7.98 GB, then `--auto-tune` tests a few settings on your card and remembers the best one. After that, open http://127.0.0.1:8080.
+You need [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) `b13385` or newer for all `.gguf` models (on NVIDIA take the CUDA build). For optional `--engram-file` support, grab our prebuilt Linux Vulkan binary from [GitHub Releases](https://github.com/KIM2548TH/submoe-splice/releases) or apply our [minimal `b13385` patch](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini/llama_cpp_engram).
 
-<details><summary>Without the script</summary>
+<details><summary>Direct llama-server commands (without submoe-serve)</summary>
 
 ```bash
-# 8 GB card, 16K context, everything on the card (on Linux with nothing else open, -ub 512 reads faster)
-llama-server -hf kim2548TH/SubMoE-Inkling-GGUF \
+# 8 GB GPU, 16K context, 100% GPU — SubMoE-Inkling-v2-Lite-K104.gguf leaves 779 MiB free!
+llama-server -m SubMoE-Inkling-v2-Lite-K104.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 2048 -ub 256 -np 1 \
   --jinja --reasoning-format deepseek --reasoning-budget 768
 
-# NVIDIA 8 GB, 64K: the looped layers stay on the card, the 12 others go to RAM with a cache for their busy experts.
-# For 124K use -c 126976 and --moe-cache-mib 800
+# NVIDIA 8 GB, 64K (looped core stays on GPU, outer layers cached; for 124K use -c 126976 --moe-cache-mib 800)
 llama-server -m SubMoE-Inkling-v1.gguf \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 1024 -np 1 -t 8 \
   -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1500 --moe-cache-cpu-share 0 \
   --jinja --reasoning-format deepseek --reasoning-budget 768
 
-# AMD 8 GB, 64K: the same idea. For 124K use -c 126976 and --moe-cache-mib 800
-llama-server -m SubMoE-Inkling-v1.gguf \
-  -dev Vulkan0 -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 65536 -b 2048 -ub 512 -np 1 -t 8 \
-  -ot "blk\.(0|1|2|3|4|5|18|19|20|21|22|23)\.ffn_.*_exps=CPU" -lm none --moe-cache-mib 1900 --moe-cache-cpu-share 0 \
-  --jinja --reasoning-format deepseek --reasoning-budget 768
-
-# NVIDIA 4 GB, 16K. For 64K use -c 65536 and --moe-cache-mib 1100.
-# For 124K use -c 126976, --moe-cache-mib 800 and -ub 512
-llama-server -m SubMoE-Inkling-v1.gguf \
+# Real 4 GB NVIDIA Laptop (RTX 3050 Ti, 16K: 31.4 t/s OFF · 30.5 t/s with v2 Engram!)
+./llama-server -m SubMoE-Inkling-v1.gguf \
+  --engram-file SubMoE-Inkling-v2-memory.engram --engram-gate-threshold 0.25 \
   -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 16384 -b 1024 -ub 1024 -np 1 -t 6 \
-  -cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.9 \
+  -cmoe --moe-cache-mib 1750 --moe-cache-cpu-share 0.90 \
   --jinja --reasoning-format deepseek --reasoning-budget 768
-
-# 12 to 16 GB card, 124K, everything on the card
-llama-server -m SubMoE-Inkling-v1.gguf \
-  -ngl 99 -fit off -fa on -ctk q4_0 -ctv q4_0 -c 126976 -b 2048 -ub 1024 -np 1 \
-  --jinja --reasoning-format deepseek
 ```
 
-On a PC with an AMD or Intel processor that has its own graphics, always add `-dev Vulkan0` to a Vulkan build. Without it the work can be split onto the slow built-in graphics, which was 6.5 times slower in our test.
+On laptops or desktops with an iGPU, always pass `-dev Vulkan0` (or the discrete device ID from `llama-server --list-devices`) to Vulkan builds so inference does not split onto the slow iGPU.
 </details>
 
-## Scores
+---
 
-1,255 questions, temperature 0, thinking limited to 768 tokens.
+## Files in This Repository
 
-| Model | Size | Tools (BFCL, 300) | Instructions (IFEval, 541) | Code (HumanEval / +, 164) | Math (GSM8K, 200) | Thai (50) | Mean of 5 | All 1,255 |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **SubMoE-Inkling v1** | **7.98 GB** | 89.00 | 81.52 | 96.34 / 87.80 | 96.50 | 96.00 | **91.87** | **88.21** |
-| v1 + memory file (experimental) | 7.98 GB + 2.17 GB RAM | 89.67 | 79.48 | 93.29 / 87.20 | 95.50 | 92.00 | 89.99 | 86.77 |
-| Inkling-2-Mini, UD-Q2_K_XL | 9.14 GB | 81.67 | 85.21 | 92.68 / 88.41 | 97.50 | 98.00 | 91.01 | 87.81 |
-| [SubMoE-Qwen4 v2](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) | 15.28 GB | 88.67 | 80.41 | 93.29 / 86.59 | 97.00 | 100.0 | 91.87 | 87.49 |
-| Qwen4-35B-A3B Q4_K_S | 20.92 GB | 89.33 | 79.48 | 97.56 / 91.46 | 97.00 | 96.00 | 91.87 | 87.65 |
+| File | Size | VRAM (4K) | Stock `llama.cpp`? | What It Is |
+|---|---:|---:|:---:|---|
+| **`SubMoE-Inkling-v1.gguf`** | `7.98 GB` | `7,724 MiB` | ✅ Yes | **Default Standalone Flagship** (fine-tuned attention LoRA baked in; `91.87%` Full 1,255 Macro5) |
+| **`SubMoE-Inkling-v2-memory.engram`** | `2.17 GB` *(RAM)* | `+10–13 MiB` | Patched `b13385` | **v2 Cross-Tokenizer Qwen4-FP8 RAM Engram** (`+6.0 pp` ThaiExam & `98.0%` Thai Agent with `--engram-gate-threshold 0.25`) |
+| **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **v2 Compact Standalone** (`-18.75%` experts via 6P ECRP + 16-step Looped Sigmoid-Router KD; `91.87%` Quick-220; Full 1,505 running) |
+| **`SubMoE-Inkling-v2-K108.gguf`** | `7.90 GB` | `7,649 MiB` | ✅ Yes | Full 1,505-verified 6-Pillar `ECRP` (`GSM8K 97.50%`, `th_16k 3.573` w/ Engram, `ThaiExam 73.6%`) |
+| **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **v2 Ultra-Lite** (`-25%` experts + Router KD, `6,941 MiB` VRAM, `90.17%` Quick-220) |
+| `SubMoE-Inkling-v1-memory.engram` | `2.17 GB` *(RAM)* | `+13 MiB` | Patched `b13385` | Legacy v1 scratch-trained memory (superseded by `v2-memory.engram`) |
 
-- Against its base, v1 is **better at tools** (+7.33 points, p = 0.0007) and **worse at following strict instructions** (-3.70 points, p = 0.022).
-- Against the 20.92 GB Qwen4 Q4_K_S there is no clear difference on any of the five exams (p ≥ 0.359).
+---
 
-## Speed
+## Scores (`1,505` Official Deterministic Items: `Exp 72 = 1,255` + `SCB 10X ThaiExam = 250`)
 
-Real prompts that fill the context, with memory use held under 8 GB. **Both test cards are bigger than 8 GB; we have not measured a real 8 GB card yet.** If you have one, please post your numbers in the Community tab.
+| Model | Size | `Thai250` | `BFCL` (300) | `IFEval` (541) | `HE / +` (164) | `GSM8K` (200) | `ThAg` (50) | **Macro3** | **Macro5** |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `Qwen4-35B-A3B Q4_K_S` | `20.92 GB` | **`80.00`** | `89.33` | `79.48` | **`97.56 / 91.46`** | `97.00` | `96.00` | **`94.30`** | **`91.87`** |
+| `Inkling-2-Mini UD-Q2_K_XL` | `9.14 GB` | — | `81.67` | **`85.21`** | `92.68 / 88.41` | **`97.50`** | **`98.00`** | `90.78` | `91.01` |
+| **`SubMoE-Inkling-v1.gguf` (OFF)** | **`7.98 GB`** | `73.20` | `89.00` | **`81.52`** | **`96.34`** / `87.80` | `96.50` | `96.00` | **`93.78`** | **`91.87`** |
+| `v1 + v1-memory` *(legacy)* | `7.98+2.17G` | `68.00` | **`89.67`** | `79.48` | `93.29 / 87.20` | `95.50` | `92.00` | `91.65` | `89.99` |
+| **`v1 + v2-memory (τ*=0.25)`** | **`7.98+2.17G`** | **`74.00`** | **`89.00`** | `74.12` | `92.07` / **`88.41`** | `96.00` | **`98.00`** | **`93.02`** | `89.84` |
+| **`v2-K108 + v2-memory (τ*=0.25)`** | **`7.90+2.17G`** | `73.60` | `85.67` | `73.75` | `92.07 / 87.20` | **`97.50`** | `92.00` | `89.91` | `88.20` |
 
-| Context | RX 9070 XT, Vulkan: read / write | RTX 2080 Ti, CUDA: read / write | Where the layers are |
-|---|---:|---:|---|
-| 16K | 1,168 / 84 tok/s | 804 / 62 tok/s | all on the card |
-| 64K | 1,133 / 62 tok/s | 601 / 42 tok/s | 12 layers in RAM, expert cache on the card |
-| 124K | 1,008 / 47 tok/s | 447 / 32 tok/s | 12 layers in RAM, smaller cache |
+- **Honest trade-off:** `v2-memory.engram` (`τ*=0.25`) beats legacy `v1-memory` by **`+6.00 pp` on ThaiExam 250** and **`+6.00 pp` on Thai Agent 50**, ties Standalone on **`BFCL 300` (`p=1.0`)** and **`GSM8K 200` (`p=1.0`)**, and adds **zero multilingual drift** (`ZH/JA/EU` within `±0.15%`), while trading `-7.39 pp` on strict English `IFEval` (`p=0.00029`) — leave `--engram-file` off for strict English formatting and toggle it on for Thai knowledge & agents.
+- **Quick-220 Standalone Pruned Results (`OFF`, stock `llama.cpp`):** `v2-Lite-K104` (`7.65 GB`, `7,413 MiB`) achieves **`91.87%` Macro5** (`+4.41 pp` over uncalibrated `K108-OFF 87.46%`, beating `v1 Standalone 91.25%` on Quick-220; Full `1,505`-item evaluation is currently running and will update the table above directly), and `v2-UltraLite-K96` (`7.16 GB`, `6,941 MiB`) achieves **`90.17%`**.
 
-**Faster settings since 29 December 2026.** At 64K and 124K the model now writes 14 to 39 % faster and reads 3 to 63 % faster than with our first settings, on the same file and the same cards. `submoe-serve` uses them by itself; update it with `pip install -U git+https://github.com/KIM2548TH/submoe-splice`. They need about 7.5 GB of free RAM. With less, the script keeps the old split. [All runs](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/results/loop_on_card_cache_speed.json)
+## Real `4 GB` Laptop & `≤ 8 GB` Speed
 
-**A real 4 GB laptop** (RTX 3050 Ti, 16 GB of RAM) reads 349 and writes 30 tok/s at 16K after an 8,000-token prompt, 258 / 22 at 64K after a 60,000-token prompt, and 163 / 16 at 124K after a 120,000-token prompt. Reading that last prompt takes about 12 minutes the first time.
+- **Real `4 GB` Laptop (`RTX 3050 Ti`, `Ryzen 5 6600H`, `16 GB` RAM, CUDA P0):**
+  - `16K`: **`31.41 tok/s`** OFF (`3,666 MiB`) → **`30.52 tok/s`** with `+2.17 GB v2-memory` (`3,676 MiB` — only **`+10 MiB` GPU VRAM** & **`-2.8%`** latency!)
+  - `64K`: **`28.76 tok/s`** OFF (`3,834 MiB`) → **`27.87 tok/s`** with `+2.17 GB v2-memory` (`3,844 MiB` — **`+10 MiB`** & **`-3.1%`** latency!)
+- **Under `≤ 8 GB` VRAM caps (16 GB `RX 9070 XT` VK / 11 GB `RTX 2080 Ti` CU):** `84 / 62 / 47 tok/s` (Vulkan) and `62 / 42 / 32 tok/s` (CUDA) at `16K / 64K / 124K`.
 
-**Editing code?** Add `--ngram` to `submoe-serve` (or `--spec-type ngram-mod` to `llama-server`). The model then guesses ahead from text already in the chat. Copying a Python file with small changes went from 63 to 160 tok/s on the RTX 2080 Ti at 16K. New text gets no faster, and short Thai or edit answers were up to 30 % slower on small cards, so it is off by default.
-
-By memory speed we expect about 45 to 55 tok/s on an RTX 4060 and 65 to 75 on an RTX 3070 or 5060 at short context. At 64K and above, RAM speed matters too.
-
-## Files
-
-| File | Size | What it is |
-|---|---:|---|
-| **`SubMoE-Inkling-v1.gguf`** | 7.98 GB | The complete model (**fine-tuned attention LoRA is already merged inside**). This single file is all you need. |
-| `SubMoE-Inkling-v1-memory.engram` | 2.17 GB, in RAM | Experimental memory table. Text prediction gets 2.0 to 2.5 % better in Thai and English, but the exam mean is lower, so it is off by default. |
-| `SubMoE-Inkling-v1-memory-full.engram` | 3.26 GB, in RAM | An earlier, larger table, kept for research. |
-
-The memory files need a [67-line llama.cpp patch](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini/llama_cpp_engram); then add `--engram-file SubMoE-Inkling-v1-memory.engram`.
-
-## How it was made
-
-Tensors from three Unsloth quantizations of Inkling-2-Mini are combined without quantizing the experts again: the layers that run three times per word get better precision, the rest stay small. The attention layers were fine-tuned on examples that keep the model's thinking, then merged directly into `SubMoE-Inkling-v1.gguf`. [Paper PDF](https://github.com/KIM2548TH/submoe-splice/blob/main/models/inkling-2-mini/paper/submoe_loop_engram.pdf) · [Full report, scripts and raw results](https://github.com/KIM2548TH/submoe-splice/tree/main/models/inkling-2-mini).
-
-License: Apache-2.0, the same as the base model [Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini).
+License: Apache-2.0, the same as [`thinkingmachines/Inkling-2-Mini`](https://huggingface.co/thinkingmachines/Inkling-2-Mini).

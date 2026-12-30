@@ -149,7 +149,7 @@ def inkling_placement_flags(
 
 
 def llama_supports_engram(bin_path: str) -> bool:
-    """Checks whether `llama-server` includes our 67-line `--engram-file` patch."""
+    """Checks whether `llama-server` includes our `--engram-file` patch."""
     env = dict(os.environ)
     env["LD_LIBRARY_PATH"] = f"{os.path.dirname(os.path.abspath(bin_path))}:{env.get('LD_LIBRARY_PATH', '')}"
     try:
@@ -159,12 +159,36 @@ def llama_supports_engram(bin_path: str) -> bool:
         return False
 
 
+def llama_supports_engram_threshold(bin_path: str) -> bool:
+    """Checks whether `llama-server` includes the v2 `--engram-gate-threshold` soft-threshold gate."""
+    env = dict(os.environ)
+    env["LD_LIBRARY_PATH"] = f"{os.path.dirname(os.path.abspath(bin_path))}:{env.get('LD_LIBRARY_PATH', '')}"
+    try:
+        r = subprocess.run([bin_path, "--help"], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
+        return b"--engram-gate-threshold" in r.stdout
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def resolve_engram_gate_threshold(engram_file: Optional[str], gate_threshold: Optional[float]) -> Optional[float]:
+    """Defaults to tau=0.25 for SubMoE-Inkling v2 Engram sidecars unless explicitly overridden."""
+    if not engram_file:
+        return None
+    if gate_threshold is not None:
+        return float(gate_threshold)
+    base = os.path.basename(str(engram_file)).lower()
+    if "v2" in base or "kl-sparse" in base or "kl_sparse" in base:
+        return 0.25
+    return None
+
+
 def select_inkling_profile(
     vram_mib: float,
     ctx: int = 16384,
     backend: Optional[str] = None,
     engram_file: Optional[str] = None,
     engram_layer_scales: Optional[str] = None,
+    engram_gate_threshold: Optional[float] = None,
     reasoning_budget: Optional[int] = None,
     os_name: Optional[str] = None,
     offload_count_override: Optional[int] = None,
@@ -339,7 +363,9 @@ def select_inkling_profile(
         if cache_desc:
             place_desc += f" + {cache_desc}"
 
-    eng_desc = f" + RAM Engram ({os.path.basename(engram_file)})" if engram_file else ""
+    eff_tau = resolve_engram_gate_threshold(engram_file, engram_gate_threshold)
+    tau_desc = f" tau={eff_tau:.2f}" if (eff_tau is not None and eff_tau > 0.0) else ""
+    eng_desc = f" + RAM Engram ({os.path.basename(engram_file)}{tau_desc})" if engram_file else ""
     tier = f"{tier_label}: {place_desc} + {ctx // 1024}K {kv_type.upper()} KV -ub {ub_size}{eng_desc}"
 
     flags: List[str] = [
@@ -361,6 +387,8 @@ def select_inkling_profile(
         flags.extend(["--engram-file", str(engram_file)])
         if engram_layer_scales:
             flags.extend(["--engram-layer-scales", str(engram_layer_scales)])
+        if eff_tau is not None and eff_tau > 0.0:
+            flags.extend(["--engram-gate-threshold", f"{eff_tau:.4g}"])
 
     return {
         "model_family": "inkling2loop",
@@ -378,6 +406,7 @@ def select_inkling_profile(
         "ub_size": ub_size,
         "engram_file": engram_file,
         "engram_layer_scales": engram_layer_scales,
+        "engram_gate_threshold": eff_tau,
         "flags": flags,
     }
 AUTOTUNE_PROMPTS = {
@@ -1026,6 +1055,7 @@ def _run_inkling_probe(
     ub_size: int,
     engram_file: Optional[str] = None,
     engram_layer_scales: Optional[str] = None,
+    engram_gate_threshold: Optional[float] = None,
     reasoning_budget: Optional[int] = None,
     eval_tokens: int = 160,
     measure_free_vram: bool = True,
@@ -1066,10 +1096,13 @@ def _run_inkling_probe(
     if reasoning_budget is not None:
         cmd.extend(["--reasoning-budget", str(int(reasoning_budget))])
     cmd.extend(inkling_placement_flags(use_cmoe, ot_pattern, cache_mib, cpu_share, load_mode))
+    eff_tau = resolve_engram_gate_threshold(engram_file, engram_gate_threshold)
     if engram_file:
         cmd.extend(["--engram-file", str(engram_file)])
         if engram_layer_scales:
             cmd.extend(["--engram-layer-scales", str(engram_layer_scales)])
+        if eff_tau is not None and eff_tau > 0.0:
+            cmd.extend(["--engram-gate-threshold", f"{eff_tau:.4g}"])
 
     env = dict(os.environ)
     bin_dir = os.path.dirname(os.path.abspath(bin_path))
@@ -1159,6 +1192,7 @@ def make_inkling_autotune_key(
     backend: Optional[str] = None,
     engram_file: Optional[str] = None,
     engram_layer_scales: Optional[str] = None,
+    engram_gate_threshold: Optional[float] = None,
     vram_mib: Optional[float] = None,
 ) -> str:
     size_tag = ""
@@ -1171,8 +1205,10 @@ def make_inkling_autotune_key(
     model_tag = os.path.basename(model_or_hf) if os.path.isfile(model_or_hf) else model_or_hf
     eng_tag = os.path.basename(engram_file) if engram_file else "off"
     sc_tag = engram_layer_scales or "default"
+    eff_tau = resolve_engram_gate_threshold(engram_file, engram_gate_threshold)
+    tau_tag = f":t={eff_tau:.4g}" if (eff_tau is not None and eff_tau > 0.0) else ""
     v_tag = int(round(vram_mib)) if vram_mib is not None else 0
-    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}|p=6_ink"
+    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}{tau_tag}|p=6_ink"
 
 
 def autotune_inkling_server(
@@ -1185,6 +1221,7 @@ def autotune_inkling_server(
     threads: Optional[int] = None,
     engram_file: Optional[str] = None,
     engram_layer_scales: Optional[str] = None,
+    engram_gate_threshold: Optional[float] = None,
     reasoning_budget: Optional[int] = None,
     workload: str = "balanced",
     gpu_name: Optional[str] = None,
@@ -1214,6 +1251,7 @@ def autotune_inkling_server(
     base_prof = select_inkling_profile(
         vram_mib, ctx=ctx, backend=str(backend) if backend else None,
         engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+        engram_gate_threshold=engram_gate_threshold,
         reasoning_budget=reasoning_budget,
     )
     static_prof = base_prof
@@ -1255,6 +1293,7 @@ def autotune_inkling_server(
                 bin_path, model, hf_repo, dev, ctx, n_threads,
                 offload_count=0, b_size=b, ub_size=ub,
                 engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+                engram_gate_threshold=engram_gate_threshold,
                 reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu,
                 use_cmoe=True, cache_mib=cache_mib, cpu_share=cpu_share, load_mode=load_mode,
                 warmup_code_tokens=w_code, warmup_prose_tokens=w_prose,
@@ -1271,6 +1310,7 @@ def autotune_inkling_server(
                 bin_path, model, hf_repo, dev, ctx, n_threads,
                 offload_count=off, b_size=b, ub_size=ub,
                 engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+                engram_gate_threshold=engram_gate_threshold,
                 reasoning_budget=reasoning_budget, eval_tokens=160, measure_free_vram=True, gpu=gpu, **cached,
             )
         r.setdefault("use_cmoe", use_cmoe)
@@ -1661,6 +1701,7 @@ def build_llama_command(
     backend: Optional[str] = None,
     engram_file: Optional[str] = None,
     engram_layer_scales: Optional[str] = None,
+    engram_gate_threshold: Optional[float] = None,
     reasoning_budget: Optional[int] = None,
     offload_count_override: Optional[int] = None,
     ub_override: Optional[int] = None,
@@ -1681,6 +1722,7 @@ def build_llama_command(
             backend=backend,
             engram_file=engram_file,
             engram_layer_scales=engram_layer_scales,
+            engram_gate_threshold=engram_gate_threshold,
             reasoning_budget=reasoning_budget,
             offload_count_override=offload_count_override,
             ub_override=ub_override,
@@ -1746,8 +1788,9 @@ def main() -> None:
     parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (default 0.90; 0 with -lm none)")
     parser.add_argument("--load-mode", default=None, help="Override -lm ('none' keeps experts in RAM on CUDA)")
     parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max (Qwen4)")
-    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v1-memory.engram; requires 67-line llama.cpp patch)")
+    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v2-memory.engram; requires patched llama.cpp)")
     parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for a weaker effect)")
+    parser.add_argument("--engram-gate-threshold", type=float, default=None, help="Optional Donoho soft-threshold tau for Engram Q-gate ReLU((g-tau)/(1-tau)) (auto-defaults to 0.25 for v2 Engram sidecars; pass 0 to disable)")
     parser.add_argument("--reasoning-budget", type=int, default=None, help="Optional thinking token budget for Inkling-2-Mini (e.g. 768 or -1 for unlimited)")
     parser.add_argument("--offload-layers", type=int, default=None, help="Override number of outer MoE layers offloaded to CPU RAM for Inkling-2-Mini")
     parser.add_argument("--ngram", action="store_true", help="Inkling-2-Mini: guess ahead from text already in the chat. Much faster when it repeats long code or text, a little slower at times otherwise")
@@ -1787,13 +1830,19 @@ def main() -> None:
     enable_mtp = (not args.no_mtp) and (not inkling)
     tune_source = "instant-profile"
 
+    eff_engram_tau = resolve_engram_gate_threshold(args.engram_file, args.engram_gate_threshold)
     if args.engram_file and not args.dry_run:
         if not os.path.isfile(args.engram_file):
             raise SystemExit(f"Error: Engram sidecar not found: {args.engram_file}")
         if (os.path.isfile(bin_path) or shutil.which(bin_path)) and not llama_supports_engram(bin_path):
             raise SystemExit(
                 f"Error: {bin_path} does not support --engram-file.\n"
-                "Apply the 67-line patch in models/inkling-2-mini/llama_cpp_engram/ or omit --engram-file to run Standalone on stock llama.cpp."
+                "Apply the patch in models/inkling-2-mini/llama_cpp_engram/ or omit --engram-file to run Standalone on stock llama.cpp."
+            )
+        if eff_engram_tau is not None and eff_engram_tau > 0.0 and (os.path.isfile(bin_path) or shutil.which(bin_path)) and not llama_supports_engram_threshold(bin_path):
+            raise SystemExit(
+                f"Error: {bin_path} does not support --engram-gate-threshold (needed for tau={eff_engram_tau}).\n"
+                "Rebuild with the updated v2 patch in models/inkling-2-mini/llama_cpp_engram/ or pass --engram-gate-threshold 0."
             )
 
     if args.auto_tune:
@@ -1801,7 +1850,8 @@ def main() -> None:
             key = make_inkling_autotune_key(
                 gpu_name, str(args.hf or args.model), ctx, workload=args.workload,
                 backend=str(backend) if backend else None,
-                engram_file=args.engram_file, engram_layer_scales=args.engram_layer_scales, vram_mib=vram_mib,
+                engram_file=args.engram_file, engram_layer_scales=args.engram_layer_scales,
+                engram_gate_threshold=eff_engram_tau, vram_mib=vram_mib,
             )
             cached = {} if args.retune else load_autotune_cache(args.autotune_cache)
             if key in cached and not args.retune:
@@ -1822,6 +1872,7 @@ def main() -> None:
                         threads=args.threads,
                         engram_file=args.engram_file,
                         engram_layer_scales=args.engram_layer_scales,
+                        engram_gate_threshold=eff_engram_tau,
                         reasoning_budget=args.reasoning_budget,
                         workload=args.workload,
                         gpu_name=gpu_name,
@@ -1905,6 +1956,7 @@ def main() -> None:
         backend=str(backend) if backend else None,
         engram_file=args.engram_file,
         engram_layer_scales=args.engram_layer_scales,
+        engram_gate_threshold=eff_engram_tau,
         reasoning_budget=args.reasoning_budget,
         offload_count_override=offload_override,
         ub_override=ub_override,
@@ -1921,7 +1973,8 @@ def main() -> None:
     print(f"RAM Detected : {f'{ram_gib:.1f} GB' if ram_gib is not None else 'Unknown'}")
     if inkling:
         if args.engram_file:
-            print(f"Engram Mode  : {args.engram_file} (scales={args.engram_layer_scales or '1.0 default'}, +13 MiB GPU VRAM)")
+            tau_s = f", tau={eff_engram_tau:.4g}" if (eff_engram_tau is not None and eff_engram_tau > 0.0) else ""
+            print(f"Engram Mode  : {args.engram_file} (scales={args.engram_layer_scales or '1.0 default'}{tau_s}, +13 MiB GPU VRAM)")
         else:
             print("Engram Mode  : OFF (stock llama.cpp is enough; --engram-file adds the experimental memory file)")
     else:
