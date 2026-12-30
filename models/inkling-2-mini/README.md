@@ -19,7 +19,8 @@
    - **Real 4 GB Laptop verified (`RTX 3050 Ti`, CUDA P0):** adding the `2.17 GB` RAM sidecar takes only **`+10 MiB` GPU VRAM** (`3,666 → 3,676 MiB` @ 16K; `3,834 → 3,844 MiB` @ 64K) and **`-2.8% / -3.1%`** decode overhead (`30.52 t/s` @ 16K, `27.87 t/s` @ 64K).
 2. **`SubMoE-Inkling-v2-Lite-K104.gguf` (`7.65 GB`, `-18.75%` Experts, 100% Stock `llama.cpp`!) & `UltraLite-K96` (`7.16 GB`):**
    - Built via **Pass-Aware 6-Pillar `ECRP`** (curing *Arithmetic Clique Collapse* where math-blind pruning crashes `GSM32` to `37.5%`!) + **16-step Looped Sigmoid-Router Knowledge Distillation (`ffn_gate_inp.weight`, bit-exact zero-requant FP32 overwrite)**.
-   - On Stratified Quick-220 (`OFF`, zero Engram, zero patch), **`v2-Lite-K104` (`7.65 GB`, `7,413 MiB` VRAM — `779 MiB` free under 8 GB!)** jumps **`+4.41 pp`** over uncalibrated `K108-OFF` to **`91.87%` Macro5** (beating `v1 Standalone 91.25%` and `9.14 GB Base 89.50%`, while still beating Standalone Thai PPL `3.708` vs `3.744`!), and **`UltraLite-K96` (`7.16 GB`, `6,941 MiB` VRAM, `-25%` experts)** reaches **`90.17%`**! *(Official Full `1,505`-item McNemar evaluation of `v2-Lite-K104` is currently running and will update the archival table directly.)*
+   - **Full `1,505`-item verified (`v2-Lite-K104.gguf`, `OFF`, zero Engram, zero patch):** achieves **`89.49%` Macro5** (`86.14%` pooled 1,255 micro — **statistically tied with both 20.92 GB `Qwen4 Q4_K_S` [`p=0.171`] and 9.14 GB Base [`p=0.092`]!**), matches Standalone on **`IFEval 541` (`80.59%`, `p=0.665`, `+1.11 pp` ahead of Qwen4!)**, **`GSM8K 200` (`97.00%`, `p=1.0`)**, **`Thai Agent` (`94.0%`, `p=1.0`)**, and **`HumanEval+` (`87.80%`)**, beats Standalone Thai PPL (`3.708` vs `3.744`), **fits `32K` 100% in 8 GB VRAM (`7,776 MiB`)**, and runs **`+35.3%` faster at `64K`** (`65.4` vs `48.4 t/s`)!
+   - **`UltraLite-K96` (`7.16 GB`, `-25%` experts, `6,941 MiB` VRAM):** reaches `90.17%` Quick-220 and **fits `64K` 100% in 8 GB VRAM (`7,934 MiB`, ZERO offload!)** for **`+54.2%` faster decode (`74.6` vs `48.4 t/s`)** and **`+77.0%` faster prefill (`1,138 t/s`)**!
 3. **1-Command Easy Tooling (`submoe-serve` + Prebuilt Linux Vulkan Binary):**
    - `submoe-serve` now supports `--engram-gate-threshold` and **auto-applies `0.25`** whenever a `v2` `.engram` file is passed (`93/93` pytest passing!).
    - Updated [`llama_cpp_engram/engram_b13385.patch`](llama_cpp_engram/engram_b13385.patch) + prebuilt Linux x86\_64 Vulkan binaries attached to the GitHub Release so users can run in 30 seconds without compiling C++.
@@ -32,9 +33,9 @@
 |---|---:|---:|:---:|---|
 | **`SubMoE-Inkling-v1.gguf`** *(unchanged!)* | `7.98 GB` | `7,724 MiB` | ✅ Yes | **Default all-round 8 GB flagship** (`91.87%` Full 1,255 Macro5, ties 20.92 GB Qwen4, `IFEval 81.52%`) |
 | **`SubMoE-Inkling-v2-memory.engram`** | `2.17 GB` *(RAM)* | `+10–13 MiB` | Patched `llama-server` | **Optional Thai Knowledge & Thai Agent sidecar** (`ThaiExam 74.0%`, `ThaiAgent 98.0%`, `BFCL 89.0%`, auto `τ=0.25`) |
-| **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **Best compact Standalone (`-18.8%` experts + Router KD)** — `779 MiB` headroom on 8 GB GPUs (`91.87%` Quick-220; Full 1,505 running) |
+| **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **Best compact Standalone (`-18.8%` experts + Router KD)** — **`89.49%` Full 1,255 (`IFEval 80.59%`, `GSM8K 97.0%`)**, fits **`32K` 100% in 8 GB** & **`+35%` faster `64K`!** |
 | **`SubMoE-Inkling-v2-K108.gguf`** | `7.90 GB` | `7,649 MiB` | ✅ Yes | Full 1,505-verified `ECRP` (`GSM8K 97.50%` 🏆, best Thai PPL `3.573` with Engram, `ThaiExam 73.6%`) |
-| **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **Ultra-Lite (`-25%` experts + Router KD)** for tight Windows 8 GB / long-context VRAM budgets (`90.17%` Quick-220) |
+| **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **Ultra-Lite (`-25%` experts + Router KD)** — fits **`64K` 100% in 8 GB (`7,934 MiB`, `+54%` faster decode `74.6 t/s`!)**, `90.17%` Quick-220 |
 
 *(Existing v1 users already have `SubMoE-Inkling-v1.gguf` — you only need to download the `2.17 GB` `SubMoE-Inkling-v2-memory.engram` to upgrade to v2 Engram!)*
 
@@ -91,6 +92,7 @@ llama-server -m SubMoE-Inkling-v2-Lite-K104.gguf \
 | **`SubMoE-Inkling-v1.gguf` (OFF)** | **`7.98 GB`** | **`7,724 MiB`** | `3.744` | `73.20%` | `89.00%` | **`81.52%`** | **`96.34`** / `87.80%` | `96.50%` | `96.0%` | **`93.78%`** | **`91.87%`** |
 | `v1 + v1-memory` *(old scratch)* | `7.98+2.17G` | `7,737 MiB` | `-2.54%` | `68.00%` | **`89.67%`** | `79.48%` | `93.29 / 87.20%` | `95.50%` | `92.0%` | `91.65%` | `89.99%` |
 | **`v1 + v2-memory (τ*=0.25)` 🏆** | **`7.98+2.17G`** | **`7,734 MiB`** | `-2.33%` | **`74.00%`** | **`89.00%`** | `74.12%` | `92.07` / **`88.41%`** | `96.00%` | **`98.0%`** | **`93.02%`** | `89.84%` |
+| **`v2-Lite-K104` (OFF, Router KD) 🏆** | **`7.65 GB`** | **`7,413 MiB`** | `3.708` | `70.40%` | `85.00%` | **`80.59%`** | `90.85` / **`87.80%`** | **`97.00%`** | `94.0%` | `89.95%` | **`89.49%`** |
 | **`v2-K108` + `v2-memory (τ*=0.25)`** | **`7.90+2.17G`** | **`7,662 MiB`** | **`3.573`** 🏆 | `73.60%` | `85.67%` | `73.75%` | `92.07 / 87.20%` | **`97.50%`** 🏆 | `92.0%` | `89.91%` | `88.20%` |
 
 - **Multilingual Safety (`ZH / JA / EU` PPL):** `v2-memory (τ*=0.25)` changes non-Thai perplexity by only **`+0.08% / -0.07% / -0.15%`**.
@@ -100,21 +102,22 @@ llama-server -m SubMoE-Inkling-v2-Lite-K104.gguf \
 ![Arithmetic Clique Collapse & Looped Sigmoid-Router KD](paper/figures/fig7_ecrp_math_clique_and_router_kd.png)
 
 - **Arithmetic Clique Collapse Discovery:** Pruning `-15.6%` experts without math calibration deletes `45–50%` of single-layer math routing mass (`GSM32 100% → 37.5%`, pure PyTorch arithmetic `8/8 → 0/8`); our 6-pillar fix restores `100% / 8/8` and reaches **`97.50%` on full `GSM8K 200`**.
-- **Looped Sigmoid-Router KD (`ffn_gate_inp.weight`):** While bias-only `MoRA` (`exp_probs_b.bias`) is mathematically inert under DeepSeek-V3 sigmoid routing (`-0.01%` MSE), 16 steps of Forward-KL distillation on FP32 `ffn_gate_inp.weight` (`0.02%` params, bit-exact zero-requant GGUF overwrite) lifts standalone **`v2-Lite-K104` (`7.65 GB`, `OFF`)** by **`+4.41 pp` to `91.87%` Macro5** (`7,413 MiB` VRAM, `th_16k 3.708 < OFF 3.744`), and **`UltraLite-K96` (`7.16 GB`, `-25%` experts, `OFF`)** to **`90.17%`**! Full `1,505`-item evaluation of `v2-Lite-K104` is running on PSU Nillapat and will be appended directly to [`results/README.md`](results/README.md).
+- **Looped Sigmoid-Router KD (`ffn_gate_inp.weight`):** While bias-only `MoRA` (`exp_probs_b.bias`) is mathematically inert under DeepSeek-V3 sigmoid routing (`-0.01%` MSE), 16 steps of Forward-KL distillation on FP32 `ffn_gate_inp.weight` (`0.02%` params, bit-exact zero-requant GGUF overwrite) lifts standalone **`v2-Lite-K104` (`7.65 GB`, `OFF`)** by **`+4.41 pp` on Quick-220 (`91.87%`)** and achieves **`89.49%` on Full `1,255` items** (`IFEval 80.59%`, `GSM8K 97.00%`, pooled 1,255 statistically tied with 20.92 GB Qwen4 `p=0.171`), while **`UltraLite-K96` (`7.16 GB`, `-25%` experts, `OFF`)** reaches **`90.17%` Quick-220** and fits `64K` 100% on 8 GB VRAM!
 
 ---
 
-## Real Hardware Speed (`4 GB` Laptop & `≤ 8 GB` Testbeds)
+## Real Hardware Speed (`4 GB` Laptop & `≤ 8 GB` `32K–124K` Pruned Speedups — `54` Runs!)
 
-| Hardware | Context | Mode | Peak VRAM | Prefill (`pp`) | Decode (`tg`) |
-|---|---|---|---:|---:|---:|
-| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `16K` | `Standalone OFF` (`7.98 GB`) | `3,666 MiB` | `55.7 t/s` | **`31.41 t/s`** |
-| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `16K` | **`+ v2-memory (2.17 GB RAM, τ*=0.25)`** | **`3,676 MiB` (+10M)** | `54.2 t/s` | **`30.52 t/s`** (`-2.8%`) |
-| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `64K` | `Standalone OFF` (`7.98 GB`) | `3,834 MiB` | `48.6 t/s` | **`28.76 t/s`** |
-| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `64K` | **`+ v2-memory (2.17 GB RAM, τ*=0.25)`** | **`3,844 MiB` (+10M)** | `44.7 t/s` | **`27.87 t/s`** (`-3.1%`) |
-| **`RX 9070 XT` Vulkan** (Full-GPU `4K`) | `4K` | `v1 OFF` / `v2 Flagship` / `v2-Lite-K104 OFF` | `7,724 / 7,734 / 7,413 MiB` | — | **`90.6 / 84.2 / 84.5 t/s`** |
-| **`RX 9070 XT` VK** (`≤8 GB` cap, filled) | `64K / 124K` | Loop-pin + outer expert cache | `7,813 / 7,883 MiB` | `1,133 / 1,008 t/s` | **`62.4 / 46.7 t/s`** |
-| **`RTX 2080 Ti` CU** (`≤8 GB` cap, filled) | `64K / 124K` | Loop-pin + outer expert cache | `7,636 / 7,838 MiB` | `601 / 447 t/s` | **`42.4 / 32.3 t/s`** |
+| Hardware / Budget | Context | Model / Mode | Peak VRAM | Prefill (`pp`) | Decode (`tg`) | Notes |
+|---|---|---|---:|---:|---:|---|
+| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `16K` | `Standalone OFF` (`7.98 GB`) | `3,666 MiB` | `55.7 t/s` | **`31.41 t/s`** | baseline |
+| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `16K` | **`+ v2-memory (2.17 GB RAM, τ*=0.25)`** | **`3,676 MiB`** | `54.2 t/s` | **`30.52 t/s`** | **`+10 MiB` VRAM, `-2.8%`** |
+| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `64K` | `Standalone OFF` (`7.98 GB`) | `3,834 MiB` | `48.6 t/s` | **`28.76 t/s`** | baseline |
+| **Real `4 GB` Laptop** (`RTX 3050 Ti`, CUDA P0) | `64K` | **`+ v2-memory (2.17 GB RAM, τ*=0.25)`** | **`3,844 MiB`** | `44.7 t/s` | **`27.87 t/s`** | **`+10 MiB` VRAM, `-3.1%`** |
+| **`RX 9070 XT` VK** (`≤8 GB`, `-ub 256`) | `32K` | `v2 Flagship (7.98+G)` → **`v2-Lite-K104`** | `7,914 → 7,776M` | `968 → 1,180 t/s` | `75.6 → 79.4 t/s` | **`0` offload (`+22%` pp!)** |
+| **`RX 9070 XT` VK** (`≤8 GB`, `-ub 256`) | `64K` | `v2 Flagship (7.98+G)` → **`v2-Lite-K104`** | `7,882 → 7,994M` | `643 → 885 t/s` | **`48.4 → 65.4 t/s`** | **`+35.3%` faster decode!** |
+| **`RX 9070 XT` VK** (`≤8 GB`, `-ub 256`) | `64K` | `v2 Flagship` → **`v2-UltraLite-K96 (7.16 GB)`** | `7,882 → 7,934M` | **`643 → 1,138 t/s`** | **`48.4 → 74.6 t/s`** | **`0` offload (`+54.2%` tg, `+77%` pp!!)** |
+| **`RX 9070 XT` VK** (`≤8 GB`, `-ub 256`) | `124K` | `v2 Flagship` → **`v2-UltraLite-K96 (7.16 GB)`** | `7,849 → 8,270M` | `385 → 672 t/s` | **`32.9 → 44.8 t/s`** | **`+35.9%` faster decode!** |
 
 ---
 

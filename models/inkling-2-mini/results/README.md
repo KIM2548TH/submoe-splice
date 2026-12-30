@@ -15,8 +15,9 @@ All evaluations run deterministically (`temp=0, top_p=1, seed=42`, `llama-server
 | **v1 Default** | **`SubMoE-Inkling-v1.gguf` (OFF)** | **`7.98 GB`** | `3.744` | `73.20%` | `89.00%` | **`81.52%`** | **`96.34`** / `87.80%` | `96.50%` | `96.0%` | **`93.78%`** | **`91.87%`** | [`grand_finale_1255_summary.json`](grand_finale_1255_summary.json) |
 | v1 Engram | `v1 + S4 Scratch Engram` | `7.98+2.17G` | `-2.54%` | `68.00%` | **`89.67%`** | `79.48%` | `93.29 / 87.20%` | `95.50%` | `92.0%` | `91.65%` | `89.99%` | [`stage4_wdeq_1255_summary.json`](stage4_wdeq_1255_summary.json) |
 | v2 Pre-Thresh | `v2 Arm 3-KL` (`τ=0.00`) | `7.98+2.17G` | `-2.51%` | `72.80%` | `86.33%` | `74.68%` | `94.51 / 87.80%` | `94.50%` | `92.0%` | `90.95%` | `88.40%` | [`v2/arm3_kl_sparse/`](v2/arm3_kl_sparse/) |
-| **v2 Engram 🏆** | **`v1 + v2-memory.engram (τ*=0.25)`** | **`7.98+2.17G`** | `-2.33%` | **`74.00%`** | **`89.00%`** *(p=1.0)* | `74.12%` *(p=0.0003)* | `92.07` / **`88.41%`** | `96.00%` *(p=1.0)* | **`98.0%`** | **`93.02%`** | `89.84%` | [`v2/EXPERIMENT_LOG_V2.md`](v2/EXPERIMENT_LOG_V2.md) |
-| **v2 Pruned** | **`SubMoE-Inkling-v2-K108` (`τ*=0.25`)** | **`7.90+2.17G`** | **`3.573` (`-4.56%`)** | `73.60%` | `85.67%` *(p=0.099)* | `73.75%` | `92.07 / 87.20%` | **`97.50%`** 🏆 | `92.0%` | `89.91%` | `88.20%` | [`v2/EXPERIMENT_LOG_V2.md`](v2/EXPERIMENT_LOG_V2.md) |
+| **v2 Engram 🏆** | **`v1 + v2-memory.engram (τ*=0.25)`** | **`7.98+2.17G`** | `-2.33%` | **`74.00%`** | **`89.00%`** *(p=1.0)* | `74.12%` *(p=0.0003)* | `92.07` / **`88.41%`** | `96.00%` *(p=1.0)* | **`98.0%`** | **`93.02%`** | `89.84%` | [`v2/phase4_flagship_tau025/`](v2/phase4_flagship_tau025/) |
+| **v2 Lite 🏆** | **`SubMoE-Inkling-v2-Lite-K104` (OFF, RKD)** | **`7.65 GB`** | **`3.708` (`-0.96%`)** | `70.40%` *(p=1.0)* | `85.00%` *(+3.3 vs Base)* | **`80.59%`** *(p=0.665 tie OFF!)* | `90.85` / **`87.80%`** | **`97.00%`** *(p=1.0 tie Qwen4!)* | `94.0%` *(p=1.0)* | `89.95%` | **`89.49%`** *(Micro tie Qwen4 p=0.171)* | [`v2/phase5b_lite_k104_off/`](v2/phase5b_lite_k104_off/) |
+| **v2 Pruned** | **`SubMoE-Inkling-v2-K108` (`τ*=0.25`)** | **`7.90+2.17G`** | **`3.573` (`-4.56%`)** | `73.60%` | `85.67%` *(p=0.099)* | `73.75%` | `92.07 / 87.20%` | **`97.50%`** 🏆 | `92.0%` | `89.91%` | `88.20%` | [`v2/phase4_pruned_champion/`](v2/phase4_pruned_champion/) |
 
 ---
 
@@ -40,7 +41,8 @@ All evaluations run deterministically (`temp=0, top_p=1, seed=42`, `llama-server
 | Measurement | Hardware | Key Verified Numbers | Raw File |
 |---|---|---|---|
 | **Real 4 GB Laptop v2 Engram** | `RTX 3050 Ti Laptop 4 GB`, `Ryzen 5 6600H`, CUDA P0 (`~59.3W`) | `16K`: `31.41 → 30.52 t/s` (`-2.8%`, `+10 MiB`: `3,666 → 3,676 MiB`); `64K`: `28.76 → 27.87 t/s` (`-3.1%`, `+10 MiB`: `3,834 → 3,844 MiB`) | [`v2/laptop_rtx3050ti_v2_speed.json`](v2/laptop_rtx3050ti_v2_speed.json) |
-| **Multilingual Leakage (`ZH/JA/EU`)** | `RX 9070 XT` Vulkan `b13385` | `V2-Flagship (τ*=0.25)`: `+0.08% / -0.07% / -0.15%` PPL vs OFF; `K108`: `+0.13% / +0.07% / +0.30%` (zero non-Thai interference) | [`v2/EXPERIMENT_LOG_V2.md`](v2/EXPERIMENT_LOG_V2.md) |
+| **Strict `≤ 8 GB` `32K/64K/124K` Speedup** | `RX 9070 XT` Vulkan (`54` runs, `-ub 256`) | `v2-Lite-K104`: fits `32K` 100% on 8 GB (`7,776 MiB`, `1,180 pp / 79.4 t/s`) & **`+35.3%` faster `64K`** (`65.4` vs `48.4 t/s`); `v2-UltraLite-K96`: fits **`64K` 100% on 8 GB** (`7,934 MiB`, **`+54.2%` faster decode `74.6 t/s`, `+77.0%` faster prefill `1,138 t/s`**) & **`+35.9%` faster `124K`** (`44.8 t/s`)! | [`v2/phase5a_speed_matrix.json`](v2/phase5a_speed_matrix.json) |
+| **Multilingual Leakage (`ZH/JA/EU`)** | `RX 9070 XT` Vulkan `b13385` | `V2-Flagship (τ*=0.25)`: `+0.08% / -0.07% / -0.15%`; `K108`: `+0.13% / +0.07% / +0.30%`; `v2-Lite-K104 OFF`: `+0.40% / +1.12% / +0.17%` | [`v2/multilingual_leakage_ppl.json`](v2/multilingual_leakage_ppl.json) |
 | **Filled 4K–124K Loop-Cache Speed** | `RX 9070 XT` VK, `RTX 2080 Ti` CU, `RTX 3050 Ti` 4 GB | `≤8 GB`: up to `84.2 / 62.4 / 46.7 t/s` (VK) & `61.8 / 42.4 / 32.3 t/s` (CU); `4 GB`: `30 / 22 / 16 t/s` | [`loop_on_card_cache_speed.json`](loop_on_card_cache_speed.json) |
 | **Cryptographic Prior-Art Proof** | RFC 3161 FreeTSA (`0x0B3EDE03`, Dec 30 02:38 UTC 2026) | Verified `openssl ts -verify` over SHA-256 manifest of commit `378991e8` (`78` files) | [`v2/prior_art_timestamp/`](v2/prior_art_timestamp/) |
 

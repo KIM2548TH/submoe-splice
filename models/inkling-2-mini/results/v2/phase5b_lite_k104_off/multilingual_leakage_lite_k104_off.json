@@ -1,0 +1,13 @@
+{
+  "model": "SubMoE-Inkling-v2-Lite-K104-OFF",
+  "ppl": {
+    "zh": 1.0271,
+    "ja": 1.2952,
+    "eu": 1.0166
+  },
+  "delta_vs_standalone_off_pct": {
+    "zh": 0.4,
+    "ja": 1.12,
+    "eu": 0.17
+  }
+}

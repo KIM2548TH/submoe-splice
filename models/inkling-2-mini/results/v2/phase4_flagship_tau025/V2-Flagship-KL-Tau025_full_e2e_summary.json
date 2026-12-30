@@ -1,0 +1,590 @@
+{
+  "tag": "V2-Flagship-KL-Tau025",
+  "ppl_matrix": {
+    "OFF": {
+      "th_16k": 3.7438,
+      "val_th": 4.0744,
+      "val_en": 7.3954,
+      "val_py": 2.1813
+    },
+    "V2-Flagship-KL-Tau025": {
+      "th_16k": 3.6566,
+      "val_th": 4.0042,
+      "val_en": 7.3908,
+      "val_py": 2.1781
+    },
+    "delta_pct": {
+      "th_16k": -2.33,
+      "val_th": -1.72,
+      "val_en": -0.06,
+      "val_py": -0.15
+    }
+  },
+  "speed_vram": {
+    "tag": "V2-Flagship-KL-Tau025",
+    "vram_loaded_mib": 7734,
+    "mean_pp_tok_s": 171.11,
+    "mean_tg_tok_s": 84.22,
+    "probes": [
+      {
+        "prompt": "th_tcp",
+        "pp_tok_s": 84.87,
+        "tg_tok_s": 80.58,
+        "wall_s": 3.65,
+        "vram_loaded_mib": 7734
+      },
+      {
+        "prompt": "en_code",
+        "pp_tok_s": 257.35,
+        "tg_tok_s": 87.85,
+        "wall_s": 3.01,
+        "vram_loaded_mib": 7734
+      }
+    ]
+  },
+  "thai_exam_250": {
+    "tag": "V2-Flagship-KL-Tau025",
+    "acc_pct": 74.0,
+    "correct": 185,
+    "unparsed": 0,
+    "total": 250,
+    "by_subject": {
+      "ic": 72.73,
+      "onet": 75.0,
+      "tgat": 76.19,
+      "tpat1": 72.13
+    },
+    "seconds": 756.2,
+    "mean_slot_tg_s": 10.9
+  },
+  "exp72_1255": {
+    "macro5_budget768_pct": 89.84,
+    "macro5_unlimited_pct": 88.91,
+    "macro3_pct": 93.02,
+    "pooled_micro_768_pct": 84.46,
+    "clean_think_all_pct": 92.99,
+    "tasks": {
+      "bfcl": {
+        "n": 300,
+        "correct": 267,
+        "acc_pct": 89.0,
+        "clean_think_pct": 99.67,
+        "mean_ctok": 305.2,
+        "simple_pct": 92.0,
+        "multiple_pct": 87.5,
+        "parallel_pct": 86.67,
+        "irrelevance_pct": 88.33
+      },
+      "humaneval": {
+        "n": 164,
+        "correct": 151,
+        "acc_pct": 92.07,
+        "clean_think_pct": 99.39,
+        "mean_ctok": 752.8,
+        "plus_pass1_pct": 88.41
+      },
+      "thai_agent": {
+        "n": 50,
+        "correct": 49,
+        "acc_pct": 98.0,
+        "clean_think_pct": 100.0,
+        "mean_ctok": 416.4
+      },
+      "gsm8k": {
+        "n": 200,
+        "correct": 192,
+        "acc_pct": 96.0,
+        "clean_think_pct": 100.0,
+        "mean_ctok": 458.2
+      },
+      "ifeval": {
+        "n": 541,
+        "correct": 401,
+        "acc_pct": 74.12,
+        "clean_think_pct": 84.1,
+        "mean_ctok": 1024.9
+      }
+    },
+    "unconstrained_ifeval": {
+      "n": 541,
+      "correct": 376,
+      "acc_pct": 69.5,
+      "clean_think_pct": 88.35,
+      "macro5_official_pct": 88.91
+    }
+  },
+  "references": {
+    "Standalone_Under8GB": {
+      "macro5_budget768_pct": 91.87,
+      "macro5_unlimited_pct": 92.06,
+      "macro3_pct": 93.78
+    },
+    "v1_Stage4_Wdeq": {
+      "macro5_budget768_pct": 89.99,
+      "macro5_unlimited_pct": 89.99,
+      "macro3_pct": 91.65
+    },
+    "Inkling_Base_9.14GB": {
+      "macro5_budget768_pct": 91.01,
+      "macro5_unlimited_pct": 91.12,
+      "macro3_pct": 90.78
+    },
+    "Qwen4_Q4_K_S_20.92GB": {
+      "macro5_budget768_pct": 91.87,
+      "macro5_unlimited_pct": 92.13,
+      "macro3_pct": 94.3
+    }
+  },
+  "paired_mcnemar_budget768": {
+    "Standalone_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.0,
+        "delta_pp": 0.0,
+        "wins": 8,
+        "losses": 8,
+        "p": 1.0
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 96.34,
+        "delta_pp": -4.27,
+        "wins": 0,
+        "losses": 7,
+        "p": 0.015625
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 96.0,
+        "delta_pp": 2.0,
+        "wins": 2,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 96.5,
+        "delta_pp": -0.5,
+        "wins": 3,
+        "losses": 4,
+        "p": 1.0
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 74.12,
+        "b_pct": 81.52,
+        "delta_pp": -7.39,
+        "wins": 39,
+        "losses": 79,
+        "p": 0.000293
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 84.46,
+        "b_pct": 88.21,
+        "delta_pp": -3.75,
+        "wins": 52,
+        "losses": 99,
+        "p": 0.000162
+      }
+    },
+    "v1_Stage4_Wdeq": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.67,
+        "delta_pp": -0.67,
+        "wins": 8,
+        "losses": 10,
+        "p": 0.814529
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 93.29,
+        "delta_pp": -1.22,
+        "wins": 4,
+        "losses": 6,
+        "p": 0.753906
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 92.0,
+        "delta_pp": 6.0,
+        "wins": 3,
+        "losses": 0,
+        "p": 0.25
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 95.5,
+        "delta_pp": 0.5,
+        "wins": 4,
+        "losses": 3,
+        "p": 1.0
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 74.12,
+        "b_pct": 79.48,
+        "delta_pp": -5.36,
+        "wins": 44,
+        "losses": 73,
+        "p": 0.009341
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 84.46,
+        "b_pct": 86.77,
+        "delta_pp": -2.31,
+        "wins": 63,
+        "losses": 92,
+        "p": 0.024198
+      }
+    },
+    "Inkling_Base_9.14GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 81.67,
+        "delta_pp": 7.33,
+        "wins": 29,
+        "losses": 7,
+        "p": 0.000313
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 92.68,
+        "delta_pp": -0.61,
+        "wins": 6,
+        "losses": 7,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 98.0,
+        "delta_pp": 0.0,
+        "wins": 1,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 97.5,
+        "delta_pp": -1.5,
+        "wins": 1,
+        "losses": 4,
+        "p": 0.375
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 74.12,
+        "b_pct": 85.21,
+        "delta_pp": -11.09,
+        "wins": 21,
+        "losses": 81,
+        "p": 0.0
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 84.46,
+        "b_pct": 87.81,
+        "delta_pp": -3.35,
+        "wins": 58,
+        "losses": 100,
+        "p": 0.001043
+      }
+    },
+    "Qwen4_Q4_K_S_20.92GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.33,
+        "delta_pp": -0.33,
+        "wins": 12,
+        "losses": 13,
+        "p": 1.0
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 97.56,
+        "delta_pp": -5.49,
+        "wins": 2,
+        "losses": 11,
+        "p": 0.022461
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 96.0,
+        "delta_pp": 2.0,
+        "wins": 2,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 97.0,
+        "delta_pp": -1.0,
+        "wins": 3,
+        "losses": 5,
+        "p": 0.726562
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 74.12,
+        "b_pct": 79.48,
+        "delta_pp": -5.36,
+        "wins": 50,
+        "losses": 79,
+        "p": 0.01338
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 84.46,
+        "b_pct": 87.65,
+        "delta_pp": -3.19,
+        "wins": 69,
+        "losses": 109,
+        "p": 0.00335
+      }
+    }
+  },
+  "paired_mcnemar_unlimited": {
+    "Standalone_Under8GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.0,
+        "delta_pp": 0.0,
+        "wins": 8,
+        "losses": 8,
+        "p": 1.0
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 96.34,
+        "delta_pp": -4.27,
+        "wins": 0,
+        "losses": 7,
+        "p": 0.015625
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 96.0,
+        "delta_pp": 2.0,
+        "wins": 2,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 96.5,
+        "delta_pp": -0.5,
+        "wins": 3,
+        "losses": 4,
+        "p": 1.0
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 69.32,
+        "b_pct": 82.07,
+        "delta_pp": -12.75,
+        "wins": 31,
+        "losses": 100,
+        "p": 0.0
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 82.39,
+        "b_pct": 88.45,
+        "delta_pp": -6.06,
+        "wins": 44,
+        "losses": 120,
+        "p": 0.0
+      }
+    },
+    "v1_Stage4_Wdeq": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.67,
+        "delta_pp": -0.67,
+        "wins": 8,
+        "losses": 10,
+        "p": 0.814529
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 93.29,
+        "delta_pp": -1.22,
+        "wins": 4,
+        "losses": 6,
+        "p": 0.753906
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 92.0,
+        "delta_pp": 6.0,
+        "wins": 3,
+        "losses": 0,
+        "p": 0.25
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 95.5,
+        "delta_pp": 0.5,
+        "wins": 4,
+        "losses": 3,
+        "p": 1.0
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 69.32,
+        "b_pct": 79.3,
+        "delta_pp": -9.98,
+        "wins": 33,
+        "losses": 87,
+        "p": 1e-06
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 82.39,
+        "b_pct": 86.69,
+        "delta_pp": -4.3,
+        "wins": 52,
+        "losses": 106,
+        "p": 2.1e-05
+      }
+    },
+    "Inkling_Base_9.14GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 81.67,
+        "delta_pp": 7.33,
+        "wins": 29,
+        "losses": 7,
+        "p": 0.000313
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 92.68,
+        "delta_pp": -0.61,
+        "wins": 6,
+        "losses": 7,
+        "p": 1.0
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 98.0,
+        "delta_pp": 0.0,
+        "wins": 1,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 97.5,
+        "delta_pp": -1.5,
+        "wins": 1,
+        "losses": 4,
+        "p": 0.375
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 69.32,
+        "b_pct": 85.77,
+        "delta_pp": -16.45,
+        "wins": 11,
+        "losses": 100,
+        "p": 0.0
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 82.39,
+        "b_pct": 88.05,
+        "delta_pp": -5.66,
+        "wins": 48,
+        "losses": 119,
+        "p": 0.0
+      }
+    },
+    "Qwen4_Q4_K_S_20.92GB": {
+      "bfcl": {
+        "n": 300,
+        "a_pct": 89.0,
+        "b_pct": 89.33,
+        "delta_pp": -0.33,
+        "wins": 12,
+        "losses": 13,
+        "p": 1.0
+      },
+      "humaneval": {
+        "n": 164,
+        "a_pct": 92.07,
+        "b_pct": 97.56,
+        "delta_pp": -5.49,
+        "wins": 2,
+        "losses": 11,
+        "p": 0.022461
+      },
+      "thai_agent": {
+        "n": 50,
+        "a_pct": 98.0,
+        "b_pct": 96.0,
+        "delta_pp": 2.0,
+        "wins": 2,
+        "losses": 1,
+        "p": 1.0
+      },
+      "gsm8k": {
+        "n": 200,
+        "a_pct": 96.0,
+        "b_pct": 97.0,
+        "delta_pp": -1.0,
+        "wins": 3,
+        "losses": 5,
+        "p": 0.726562
+      },
+      "ifeval": {
+        "n": 541,
+        "a_pct": 69.32,
+        "b_pct": 80.59,
+        "delta_pp": -11.28,
+        "wins": 45,
+        "losses": 106,
+        "p": 1e-06
+      },
+      "pooled_1255": {
+        "n": 1255,
+        "a_pct": 82.39,
+        "b_pct": 88.13,
+        "delta_pp": -5.74,
+        "wins": 64,
+        "losses": 136,
+        "p": 0.0
+      }
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "model_tag": "SubMoE-Inkling-v2-Lite-K104-OFF",
+  "truncated_count": 57,
+  "truncated_orig_strict_pass": 23,
+  "truncated_unconstrained_strict_pass": 22,
+  "truncated_unconstrained_clean_think": 22,
+  "determinism_ctrl_5": {
+    "content_exact": "0/5",
+    "grade_exact": "4/5",
+    "details": [
+      {
+        "item_id": "1128",
+        "content_exact": false,
+        "grade_exact": true,
+        "orig_ctok": 197,
+        "new_ctok": 291,
+        "orig_strict": true,
+        "new_strict": true
+      },
+      {
+        "item_id": "1691",
+        "content_exact": false,
+        "grade_exact": false,
+        "orig_ctok": 907,
+        "new_ctok": 4096,
+        "orig_strict": true,
+        "new_strict": false
+      },
+      {
+        "item_id": "2436",
+        "content_exact": false,
+        "grade_exact": true,
+        "orig_ctok": 741,
+        "new_ctok": 614,
+        "orig_strict": true,
+        "new_strict": true
+      },
+      {
+        "item_id": "3091",
+        "content_exact": false,
+        "grade_exact": true,
+        "orig_ctok": 873,
+        "new_ctok": 1021,
+        "orig_strict": true,
+        "new_strict": true
+      },
+      {
+        "item_id": "3744",
+        "content_exact": false,
+        "grade_exact": true,
+        "orig_ctok": 996,
+        "new_ctok": 4087,
+        "orig_strict": true,
+        "new_strict": true
+      }
+    ]
+  },
+  "budget_768": {
+    "n": 541,
+    "prompt_strict_pct": 80.59,
+    "prompt_strict_cnt": 436,
+    "prompt_loose_pct": 83.73,
+    "prompt_loose_cnt": 453,
+    "inst_strict_pct": 85.49,
+    "clean_think_pct": 89.46,
+    "clean_think_cnt": 484,
+    "mean_ctok": 949.2,
+    "macro5_official_pct": 89.49
+  },
+  "unconstrained_4096": {
+    "n": 541,
+    "prompt_strict_pct": 80.41,
+    "prompt_strict_cnt": 435,
+    "prompt_loose_pct": 83.73,
+    "prompt_loose_cnt": 453,
+    "inst_strict_pct": 83.81,
+    "clean_think_pct": 93.53,
+    "clean_think_cnt": 506,
+    "mean_ctok": 1117.2,
+    "macro5_official_pct": 89.45
+  },
+  "delta_pp": {
+    "prompt_strict": -0.18,
+    "prompt_loose": 0.0,
+    "inst_strict": -1.68,
+    "macro5": -0.04
+  }
+}

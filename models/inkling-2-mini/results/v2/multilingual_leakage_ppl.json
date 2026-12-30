@@ -1,0 +1,42 @@
+{
+  "pruned_model": "v2-Q2XL-S2Attn-K108.gguf",
+  "ppl": {
+    "Standalone_OFF": {
+      "zh": 1.023,
+      "ja": 1.2809,
+      "eu": 1.0149
+    },
+    "V2_Flagship_Tau025": {
+      "zh": 1.0238,
+      "ja": 1.28,
+      "eu": 1.0134
+    },
+    "Pruned_Champion_Tau025": {
+      "zh": 1.0243,
+      "ja": 1.2818,
+      "eu": 1.0179
+    },
+    "SubMoE_Inkling_v2_Lite_K104_OFF": {
+      "zh": 1.0271,
+      "ja": 1.2952,
+      "eu": 1.0166
+    }
+  },
+  "delta_vs_standalone_off_pct": {
+    "V2_Flagship_Tau025": {
+      "zh": 0.08,
+      "ja": -0.07,
+      "eu": -0.15
+    },
+    "Pruned_Champion_Tau025": {
+      "zh": 0.13,
+      "ja": 0.07,
+      "eu": 0.3
+    },
+    "SubMoE_Inkling_v2_Lite_K104_OFF": {
+      "zh": 0.4,
+      "ja": 1.12,
+      "eu": 0.17
+    }
+  }
+}

@@ -82,9 +82,9 @@ On laptops or desktops with an iGPU, always pass `-dev Vulkan0` (or the discrete
 |---|---:|---:|:---:|---|
 | **`SubMoE-Inkling-v1.gguf`** | `7.98 GB` | `7,724 MiB` | ✅ Yes | **Default Standalone Flagship** (fine-tuned attention LoRA baked in; `91.87%` Full 1,255 Macro5) |
 | **`SubMoE-Inkling-v2-memory.engram`** | `2.17 GB` *(RAM)* | `+10–13 MiB` | Patched `b13385` | **v2 Cross-Tokenizer Qwen4-FP8 RAM Engram** (`+6.0 pp` ThaiExam & `98.0%` Thai Agent with `--engram-gate-threshold 0.25`) |
-| **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **v2 Compact Standalone** (`-18.75%` experts via 6P ECRP + 16-step Looped Sigmoid-Router KD; `91.87%` Quick-220; Full 1,505 running) |
+| **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **v2 Compact Standalone** (`-18.75%` experts + 16-step Router KD; **`89.49%` Full 1,255**, `IFEval 80.59%`, `GSM8K 97.0%`, fits `32K` 100% on 8 GB & `+35%` faster `64K`!) |
 | **`SubMoE-Inkling-v2-K108.gguf`** | `7.90 GB` | `7,649 MiB` | ✅ Yes | Full 1,505-verified 6-Pillar `ECRP` (`GSM8K 97.50%`, `th_16k 3.573` w/ Engram, `ThaiExam 73.6%`) |
-| **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **v2 Ultra-Lite** (`-25%` experts + Router KD, `6,941 MiB` VRAM, `90.17%` Quick-220) |
+| **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **v2 Ultra-Lite** (`-25%` experts + Router KD — fits **`64K` 100% in 8 GB VRAM**, `+54%` faster decode `74.6 t/s`!) |
 | `SubMoE-Inkling-v1-memory.engram` | `2.17 GB` *(RAM)* | `+13 MiB` | Patched `b13385` | Legacy v1 scratch-trained memory (superseded by `v2-memory.engram`) |
 
 ---
@@ -98,10 +98,11 @@ On laptops or desktops with an iGPU, always pass `-dev Vulkan0` (or the discrete
 | **`SubMoE-Inkling-v1.gguf` (OFF)** | **`7.98 GB`** | `73.20` | `89.00` | **`81.52`** | **`96.34`** / `87.80` | `96.50` | `96.00` | **`93.78`** | **`91.87`** |
 | `v1 + v1-memory` *(legacy)* | `7.98+2.17G` | `68.00` | **`89.67`** | `79.48` | `93.29 / 87.20` | `95.50` | `92.00` | `91.65` | `89.99` |
 | **`v1 + v2-memory (τ*=0.25)`** | **`7.98+2.17G`** | **`74.00`** | **`89.00`** | `74.12` | `92.07` / **`88.41`** | `96.00` | **`98.00`** | **`93.02`** | `89.84` |
+| **`v2-Lite-K104` (OFF, Router KD)** | **`7.65 GB`** | `70.40` | `85.00` | **`80.59`** | `90.85` / **`87.80`** | **`97.00`** | `94.00` | `89.95` | **`89.49`** |
 | **`v2-K108 + v2-memory (τ*=0.25)`** | **`7.90+2.17G`** | `73.60` | `85.67` | `73.75` | `92.07 / 87.20` | **`97.50`** | `92.00` | `89.91` | `88.20` |
 
-- **Honest trade-off:** `v2-memory.engram` (`τ*=0.25`) beats legacy `v1-memory` by **`+6.00 pp` on ThaiExam 250** and **`+6.00 pp` on Thai Agent 50**, ties Standalone on **`BFCL 300` (`p=1.0`)** and **`GSM8K 200` (`p=1.0`)**, and adds **zero multilingual drift** (`ZH/JA/EU` within `±0.15%`), while trading `-7.39 pp` on strict English `IFEval` (`p=0.00029`) — leave `--engram-file` off for strict English formatting and toggle it on for Thai knowledge & agents.
-- **Quick-220 Standalone Pruned Results (`OFF`, stock `llama.cpp`):** `v2-Lite-K104` (`7.65 GB`, `7,413 MiB`) achieves **`91.87%` Macro5** (`+4.41 pp` over uncalibrated `K108-OFF 87.46%`, beating `v1 Standalone 91.25%` on Quick-220; Full `1,505`-item evaluation is currently running and will update the table above directly), and `v2-UltraLite-K96` (`7.16 GB`, `6,941 MiB`) achieves **`90.17%`**.
+- **Honest trade-off (`v2-memory.engram`):** beats legacy `v1-memory` by **`+6.00 pp` on ThaiExam 250** and **`+6.00 pp` on Thai Agent 50**, ties Standalone on **`BFCL 300` (`p=1.0`)** and **`GSM8K 200` (`p=1.0`)**, and adds **zero multilingual drift** (`ZH/JA/EU` within `±0.15%`), while trading `-7.39 pp` on strict English `IFEval` (`p=0.00029`) — leave `--engram-file` off for strict English formatting and toggle it on for Thai knowledge & agents.
+- **Full `1,505`-item verified `v2-Lite-K104.gguf` (`7.65 GB`, OFF, stock `llama.cpp`):** `89.49%` Macro5 (`86.14%` pooled 1,255 micro — statistically tied with both 20.92 GB Qwen4 `p=0.171` and 9.14 GB Base `p=0.092`!), matches Standalone on `IFEval 541` (`80.59%`, `p=0.665`, `+1.11 pp` ahead of Qwen4) and `GSM8K 200` (`97.00%`, `p=1.0`), fits `32K` 100% on 8 GB VRAM (`7,776 MiB`), and runs **`+35.3%` faster at `64K`** (`65.4` vs `48.4 t/s`)! `UltraLite-K96` (`7.16 GB`) fits `64K` 100% on 8 GB VRAM (`7,934 MiB`) for **`+54.2%` faster decode (`74.6 t/s`)** and **`+77.0%` faster prefill (`1,138 t/s`)**!
 
 ## Real `4 GB` Laptop & `≤ 8 GB` Speed
 

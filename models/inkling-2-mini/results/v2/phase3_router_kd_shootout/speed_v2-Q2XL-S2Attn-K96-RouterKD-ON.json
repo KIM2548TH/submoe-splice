@@ -1,0 +1,20 @@
+{
+  "tag": "v2-Q2XL-S2Attn-K96-RouterKD-ON",
+  "vram_loaded_mib": 6954,
+  "mean_pp_tok_s": 173.49,
+  "mean_tg_tok_s": 81.19,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 92.85,
+      "tg_tok_s": 76.99,
+      "wall_s": 3.76
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 254.12,
+      "tg_tok_s": 85.4,
+      "wall_s": 3.09
+    }
+  ]
+}

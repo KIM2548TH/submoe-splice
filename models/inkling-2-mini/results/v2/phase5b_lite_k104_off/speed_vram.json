@@ -1,0 +1,22 @@
+{
+  "tag": "SubMoE-Inkling-v2-Lite-K104-OFF",
+  "vram_loaded_mib": 7413,
+  "mean_pp_tok_s": 171.76,
+  "mean_tg_tok_s": 83.21,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 76.29,
+      "tg_tok_s": 78.73,
+      "wall_s": 3.78,
+      "vram_loaded_mib": 7413
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 267.23,
+      "tg_tok_s": 87.69,
+      "wall_s": 3.01,
+      "vram_loaded_mib": 7413
+    }
+  ]
+}

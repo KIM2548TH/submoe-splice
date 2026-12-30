@@ -1,0 +1,20 @@
+{
+  "tag": "v2-Q2XL-S2Attn-K104-RouterKD-ON",
+  "vram_loaded_mib": 7426,
+  "mean_pp_tok_s": 162.5,
+  "mean_tg_tok_s": 80.74,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 75.91,
+      "tg_tok_s": 75.85,
+      "wall_s": 3.92
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 249.09,
+      "tg_tok_s": 85.63,
+      "wall_s": 3.08
+    }
+  ]
+}

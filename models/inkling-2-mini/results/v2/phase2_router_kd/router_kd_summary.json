@@ -1,0 +1,590 @@
+{
+  "exp": "Exp V2-14: Looped Sigmoid-Router KD (ffn_gate_inp.weight)",
+  "gate_tau": 0.25,
+  "lr": 3e-05,
+  "epochs": 3,
+  "top_k_kd": 32,
+  "lora_info": {
+    "lora_pt": "/home/s6710110055/submoe-inkling2-loop/ckpts/s2v3/final_lora.pt",
+    "r": 32,
+    "alpha": 64.0,
+    "scale": 2.0,
+    "merged_modules": 120,
+    "rel_norm_min": 0.001741,
+    "rel_norm_mean": 0.00397,
+    "rel_norm_max": 0.008599
+  },
+  "results": {
+    "K108": {
+      "keep_k": 108,
+      "best_step": 32,
+      "accepted": true,
+      "init_val_ppl": {
+        "th": 3.9962,
+        "en": 6.3428,
+        "py": 2.2547,
+        "tool": 11.9128,
+        "ifeval": 4.5463,
+        "math": 2.3905,
+        "macro6": 5.2405,
+        "macro5": 5.8106
+      },
+      "best_val_ppl": {
+        "th": 3.9997,
+        "en": 6.3302,
+        "py": 2.2588,
+        "tool": 10.6289,
+        "ifeval": 4.308,
+        "math": 2.4015,
+        "macro6": 4.9878,
+        "macro5": 5.5051
+      },
+      "delta_val_macro6": -0.2527,
+      "init_val_kl": {
+        "th": 0.07092,
+        "en": 0.09941,
+        "py": 0.05733,
+        "tool": 0.20623,
+        "ifeval": 0.07852,
+        "math": 0.03801,
+        "macro6": 0.09174
+      },
+      "best_val_kl": {
+        "th": 0.07057,
+        "en": 0.09985,
+        "py": 0.05742,
+        "tool": 0.18961,
+        "ifeval": 0.07621,
+        "math": 0.03547,
+        "macro6": 0.08819
+      },
+      "arith_hits": 8,
+      "arith_details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nAnswer:",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nQuestion 2",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nCompute",
+          "gold": "12100",
+          "ok": true
+        }
+      },
+      "src_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2/v2-Q2XL-S2Attn-K108.gguf",
+      "dst_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K108-RouterKD.gguf",
+      "gguf_verify": {
+        "file_size_bytes": 7901740992,
+        "size_gb": 7.9017,
+        "router_bit_exact_diff": 0.0,
+        "router_max_delta_vs_orig": 0.000656,
+        "bias_bit_exact_diff": 0.0,
+        "bias_std_min": 0.0134,
+        "bias_std_max": 0.1118,
+        "spot_check_untouched": true
+      },
+      "minutes": 26.43,
+      "history": [
+        {
+          "step": 0,
+          "val_ppl": {
+            "th": 3.9962,
+            "en": 6.3428,
+            "py": 2.2547,
+            "tool": 11.9128,
+            "ifeval": 4.5463,
+            "math": 2.3905,
+            "macro6": 5.2405,
+            "macro5": 5.8106
+          },
+          "val_kl": {
+            "th": 0.07092,
+            "en": 0.09941,
+            "py": 0.05733,
+            "tool": 0.20623,
+            "ifeval": 0.07852,
+            "math": 0.03801,
+            "macro6": 0.09174
+          }
+        },
+        {
+          "step": 16,
+          "val_ppl": {
+            "th": 3.9972,
+            "en": 6.3383,
+            "py": 2.2579,
+            "tool": 11.5718,
+            "ifeval": 4.5284,
+            "math": 2.4,
+            "macro6": 5.1823,
+            "macro5": 5.7387
+          },
+          "val_kl": {
+            "th": 0.07039,
+            "en": 0.1001,
+            "py": 0.05733,
+            "tool": 0.17752,
+            "ifeval": 0.07611,
+            "math": 0.03606,
+            "macro6": 0.08625
+          }
+        },
+        {
+          "step": 32,
+          "val_ppl": {
+            "th": 3.9997,
+            "en": 6.3302,
+            "py": 2.2588,
+            "tool": 10.6289,
+            "ifeval": 4.308,
+            "math": 2.4015,
+            "macro6": 4.9878,
+            "macro5": 5.5051
+          },
+          "val_kl": {
+            "th": 0.07057,
+            "en": 0.09985,
+            "py": 0.05742,
+            "tool": 0.18961,
+            "ifeval": 0.07621,
+            "math": 0.03547,
+            "macro6": 0.08819
+          }
+        },
+        {
+          "step": 48,
+          "val_ppl": {
+            "th": 4.0056,
+            "en": 6.3359,
+            "py": 2.2587,
+            "tool": 10.943,
+            "ifeval": 4.4137,
+            "math": 2.4029,
+            "macro6": 5.06,
+            "macro5": 5.5914
+          },
+          "val_kl": {
+            "th": 0.07095,
+            "en": 0.10036,
+            "py": 0.05701,
+            "tool": 0.18481,
+            "ifeval": 0.07395,
+            "math": 0.03541,
+            "macro6": 0.08708
+          }
+        }
+      ]
+    },
+    "K104": {
+      "keep_k": 104,
+      "best_step": 16,
+      "accepted": true,
+      "init_val_ppl": {
+        "th": 4.0173,
+        "en": 6.4234,
+        "py": 2.2861,
+        "tool": 12.4409,
+        "ifeval": 4.6125,
+        "math": 2.3976,
+        "macro6": 5.363,
+        "macro5": 5.956
+      },
+      "best_val_ppl": {
+        "th": 4.0218,
+        "en": 6.435,
+        "py": 2.2874,
+        "tool": 11.4028,
+        "ifeval": 4.4278,
+        "math": 2.3987,
+        "macro6": 5.1622,
+        "macro5": 5.715
+      },
+      "delta_val_macro6": -0.2008,
+      "init_val_kl": {
+        "th": 0.07925,
+        "en": 0.11634,
+        "py": 0.06908,
+        "tool": 0.22193,
+        "ifeval": 0.09538,
+        "math": 0.04208,
+        "macro6": 0.10401
+      },
+      "best_val_kl": {
+        "th": 0.07909,
+        "en": 0.11687,
+        "py": 0.0687,
+        "tool": 0.2022,
+        "ifeval": 0.08741,
+        "math": 0.04024,
+        "macro6": 0.09908
+      },
+      "arith_hits": 8,
+      "arith_details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nAnswer:",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nQuestion 2",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nThe",
+          "gold": "12100",
+          "ok": true
+        }
+      },
+      "src_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2/v2-Q2XL-S2Attn-K104.gguf",
+      "dst_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K104-RouterKD.gguf",
+      "gguf_verify": {
+        "file_size_bytes": 7654344640,
+        "size_gb": 7.6543,
+        "router_bit_exact_diff": 0.0,
+        "router_max_delta_vs_orig": 0.000414,
+        "bias_bit_exact_diff": 0.0,
+        "bias_std_min": 0.0134,
+        "bias_std_max": 0.1138,
+        "spot_check_untouched": true
+      },
+      "minutes": 26.27,
+      "history": [
+        {
+          "step": 0,
+          "val_ppl": {
+            "th": 4.0173,
+            "en": 6.4234,
+            "py": 2.2861,
+            "tool": 12.4409,
+            "ifeval": 4.6125,
+            "math": 2.3976,
+            "macro6": 5.363,
+            "macro5": 5.956
+          },
+          "val_kl": {
+            "th": 0.07925,
+            "en": 0.11634,
+            "py": 0.06908,
+            "tool": 0.22193,
+            "ifeval": 0.09538,
+            "math": 0.04208,
+            "macro6": 0.10401
+          }
+        },
+        {
+          "step": 16,
+          "val_ppl": {
+            "th": 4.0218,
+            "en": 6.435,
+            "py": 2.2874,
+            "tool": 11.4028,
+            "ifeval": 4.4278,
+            "math": 2.3987,
+            "macro6": 5.1622,
+            "macro5": 5.715
+          },
+          "val_kl": {
+            "th": 0.07909,
+            "en": 0.11687,
+            "py": 0.0687,
+            "tool": 0.2022,
+            "ifeval": 0.08741,
+            "math": 0.04024,
+            "macro6": 0.09908
+          }
+        },
+        {
+          "step": 32,
+          "val_ppl": {
+            "th": 4.0219,
+            "en": 6.4269,
+            "py": 2.2886,
+            "tool": 11.7338,
+            "ifeval": 4.505,
+            "math": 2.4036,
+            "macro6": 5.23,
+            "macro5": 5.7952
+          },
+          "val_kl": {
+            "th": 0.07901,
+            "en": 0.11611,
+            "py": 0.06917,
+            "tool": 0.2109,
+            "ifeval": 0.08778,
+            "math": 0.03989,
+            "macro6": 0.10048
+          }
+        },
+        {
+          "step": 48,
+          "val_ppl": {
+            "th": 4.0212,
+            "en": 6.4292,
+            "py": 2.2894,
+            "tool": 11.5521,
+            "ifeval": 4.4234,
+            "math": 2.4031,
+            "macro6": 5.1864,
+            "macro5": 5.7431
+          },
+          "val_kl": {
+            "th": 0.07898,
+            "en": 0.11639,
+            "py": 0.06908,
+            "tool": 0.20808,
+            "ifeval": 0.08577,
+            "math": 0.03983,
+            "macro6": 0.09969
+          }
+        }
+      ]
+    },
+    "K96": {
+      "keep_k": 96,
+      "best_step": 32,
+      "accepted": true,
+      "init_val_ppl": {
+        "th": 4.0928,
+        "en": 6.6239,
+        "py": 2.3437,
+        "tool": 12.7664,
+        "ifeval": 4.7567,
+        "math": 2.3889,
+        "macro6": 5.4954,
+        "macro5": 6.1167
+      },
+      "best_val_ppl": {
+        "th": 4.0912,
+        "en": 6.6258,
+        "py": 2.3426,
+        "tool": 11.0152,
+        "ifeval": 4.5584,
+        "math": 2.3983,
+        "macro6": 5.1719,
+        "macro5": 5.7266
+      },
+      "delta_val_macro6": -0.3235,
+      "init_val_kl": {
+        "th": 0.09817,
+        "en": 0.14328,
+        "py": 0.09464,
+        "tool": 0.28508,
+        "ifeval": 0.14325,
+        "math": 0.05421,
+        "macro6": 0.13644
+      },
+      "best_val_kl": {
+        "th": 0.09748,
+        "en": 0.14275,
+        "py": 0.09409,
+        "tool": 0.25345,
+        "ifeval": 0.13554,
+        "math": 0.04825,
+        "macro6": 0.12859
+      },
+      "arith_hits": 8,
+      "arith_details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nCompute 75",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nQuestion 2",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nCompute",
+          "gold": "12100",
+          "ok": true
+        }
+      },
+      "src_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2/v2-Q2XL-S2Attn-K96.gguf",
+      "dst_gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K96-RouterKD.gguf",
+      "gguf_verify": {
+        "file_size_bytes": 7159553984,
+        "size_gb": 7.1596,
+        "router_bit_exact_diff": 0.0,
+        "router_max_delta_vs_orig": 0.000688,
+        "bias_bit_exact_diff": 0.0,
+        "bias_std_min": 0.0134,
+        "bias_std_max": 0.1182,
+        "spot_check_untouched": true
+      },
+      "minutes": 26.02,
+      "history": [
+        {
+          "step": 0,
+          "val_ppl": {
+            "th": 4.0928,
+            "en": 6.6239,
+            "py": 2.3437,
+            "tool": 12.7664,
+            "ifeval": 4.7567,
+            "math": 2.3889,
+            "macro6": 5.4954,
+            "macro5": 6.1167
+          },
+          "val_kl": {
+            "th": 0.09817,
+            "en": 0.14328,
+            "py": 0.09464,
+            "tool": 0.28508,
+            "ifeval": 0.14325,
+            "math": 0.05421,
+            "macro6": 0.13644
+          }
+        },
+        {
+          "step": 16,
+          "val_ppl": {
+            "th": 4.0878,
+            "en": 6.6259,
+            "py": 2.3406,
+            "tool": 12.1485,
+            "ifeval": 4.8127,
+            "math": 2.393,
+            "macro6": 5.4014,
+            "macro5": 6.0031
+          },
+          "val_kl": {
+            "th": 0.0977,
+            "en": 0.1427,
+            "py": 0.09388,
+            "tool": 0.25814,
+            "ifeval": 0.13048,
+            "math": 0.04968,
+            "macro6": 0.12876
+          }
+        },
+        {
+          "step": 32,
+          "val_ppl": {
+            "th": 4.0912,
+            "en": 6.6258,
+            "py": 2.3426,
+            "tool": 11.0152,
+            "ifeval": 4.5584,
+            "math": 2.3983,
+            "macro6": 5.1719,
+            "macro5": 5.7266
+          },
+          "val_kl": {
+            "th": 0.09748,
+            "en": 0.14275,
+            "py": 0.09409,
+            "tool": 0.25345,
+            "ifeval": 0.13554,
+            "math": 0.04825,
+            "macro6": 0.12859
+          }
+        },
+        {
+          "step": 48,
+          "val_ppl": {
+            "th": 4.0897,
+            "en": 6.6232,
+            "py": 2.3424,
+            "tool": 11.3663,
+            "ifeval": 4.6101,
+            "math": 2.3998,
+            "macro6": 5.2386,
+            "macro5": 5.8063
+          },
+          "val_kl": {
+            "th": 0.09734,
+            "en": 0.14298,
+            "py": 0.09407,
+            "tool": 0.24923,
+            "ifeval": 0.12913,
+            "math": 0.04832,
+            "macro6": 0.12685
+          }
+        }
+      ]
+    }
+  },
+  "total_minutes": 82.91
+}

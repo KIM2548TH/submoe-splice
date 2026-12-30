@@ -1,0 +1,22 @@
+{
+  "tag": "V2-Flagship-KL-Tau025",
+  "vram_loaded_mib": 7734,
+  "mean_pp_tok_s": 171.11,
+  "mean_tg_tok_s": 84.22,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 84.87,
+      "tg_tok_s": 80.58,
+      "wall_s": 3.65,
+      "vram_loaded_mib": 7734
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 257.35,
+      "tg_tok_s": 87.85,
+      "wall_s": 3.01,
+      "vram_loaded_mib": 7734
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+{
+  "run": false,
+  "chosen_k": null,
+  "tag": "NONE",
+  "gguf": "",
+  "size_gb": null,
+  "macro5_220": null,
+  "gate_pct": null,
+  "bias_binary_check": null,
+  "candidates": [
+    {
+      "k": 108,
+      "gate_pct": 90.5,
+      "arm": "v2-Q2XL-S2Attn-K108-RouterKD-ON",
+      "tag": "V2-RouterKD-K108-Tau025",
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K108-RouterKD.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.9017,
+      "macro5_220": 88.29,
+      "passed_gate": false
+    },
+    {
+      "k": 104,
+      "gate_pct": 90.0,
+      "arm": "v2-Q2XL-S2Attn-K104-RouterKD-ON",
+      "tag": "V2-RouterKD-K104-Tau025",
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K104-RouterKD.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.6543,
+      "macro5_220": 89.37,
+      "passed_gate": false
+    },
+    {
+      "k": 96,
+      "gate_pct": 89.5,
+      "arm": "v2-Q2XL-S2Attn-K96-RouterKD-ON",
+      "tag": "V2-RouterKD-K96-Tau025",
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_routerkd/v2-Q2XL-S2Attn-K96-RouterKD.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.1596,
+      "macro5_220": 87.38,
+      "passed_gate": false
+    }
+  ],
+  "reason": "SKIPPED: no Router-KD candidate cleared tier gate (K108>=90.5% / K104>=90.0% / K96>=89.5%)"
+}
