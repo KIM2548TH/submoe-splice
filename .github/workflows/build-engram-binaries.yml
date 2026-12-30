@@ -1,0 +1,291 @@
+name: Build Engram v2 llama.cpp Binaries (b13385)
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional GitHub Release tag to attach built binaries to (e.g. v5.0-submoe-inkling-v2)"
+        required: false
+        default: ""
+        type: string
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+env:
+  LLAMA_CPP_COMMIT: "451ada150871b11dc8efd4c0111421797f6323ea"
+  LLAMA_CPP_BUILD: "b13385"
+  VULKAN_SDK_VERSION: "1.4.357.0"
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x86_64-vulkan
+            os: ubuntu-24.04
+            platform: linux
+            backend: vulkan
+            archive: llama-b13385-engram-v2-linux-x86_64-vulkan.tar.gz
+          - name: windows-x86_64-vulkan
+            os: windows-latest
+            platform: windows
+            backend: vulkan
+            archive: llama-b13385-engram-v2-windows-x86_64-vulkan.zip
+          - name: windows-x86_64-cuda
+            os: windows-2022
+            platform: windows
+            backend: cuda
+            archive: llama-b13385-engram-v2-windows-x86_64-cuda.zip
+
+    steps:
+      - name: Checkout submoe-splice (patches)
+        uses: actions/checkout@v4
+
+      - name: Checkout pinned llama.cpp b13385 and apply Engram v2 patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p llama-src
+          git -C llama-src init
+          git -C llama-src remote add origin https://github.com/ggml-org/llama.cpp.git
+          git -C llama-src fetch --depth 1 origin "${LLAMA_CPP_COMMIT}"
+          git -C llama-src checkout FETCH_HEAD
+          cp models/inkling-2-mini/llama_cpp_engram/llama-engram.h llama-src/src/
+          cp models/inkling-2-mini/llama_cpp_engram/llama-engram.cpp llama-src/src/
+          git -C llama-src apply --check "$PWD/models/inkling-2-mini/llama_cpp_engram/engram_b13385.patch"
+          git -C llama-src apply "$PWD/models/inkling-2-mini/llama_cpp_engram/engram_b13385.patch"
+          echo "Applied engram_b13385.patch cleanly onto llama.cpp ${LLAMA_CPP_BUILD} (${LLAMA_CPP_COMMIT})"
+
+      - name: Install Linux Vulkan dependencies
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -y
+          sudo apt-get install -y build-essential libvulkan-dev glslc glslang-tools libssl-dev ninja-build
+
+      - name: Build Linux Vulkan binaries
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cmake -S llama-src -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+            -DGGML_VULKAN=ON \
+            -DGGML_BACKEND_DL=ON \
+            -DGGML_NATIVE=OFF \
+            -DGGML_CPU_ALL_VARIANTS=ON \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_TOOLS=ON \
+            -DLLAMA_BUILD_SERVER=ON
+          cmake --build build -j "$(nproc)"
+
+      - name: Smoke-test and package Linux Vulkan binaries
+        if: matrix.platform == 'linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f build/bin/libggml-vulkan.so
+          ls build/bin/libggml-cpu*.so >/dev/null
+          ./build/bin/llama-server --help | grep -F -- "--engram-file"
+          ./build/bin/llama-server --help | grep -F -- "--engram-gate-threshold"
+          ./build/bin/llama-perplexity --help | grep -F -- "--engram-gate-threshold"
+          STAGE="dist/llama-${LLAMA_CPP_BUILD}-engram-v2-linux-x86_64-vulkan"
+          mkdir -p "$STAGE"
+          cp build/bin/llama-server build/bin/llama-perplexity build/bin/llama-bench "$STAGE/"
+          cp -P build/bin/*.so* "$STAGE/"
+          cp llama-src/LICENSE "$STAGE/LICENSE-llama.cpp"
+          cp models/inkling-2-mini/llama_cpp_engram/README.md "$STAGE/README_ENGRAM.md"
+          tar -czf "${{ matrix.archive }}" -C dist "$(basename "$STAGE")"
+          ls -lh "${{ matrix.archive }}"
+
+      - name: Install Windows Vulkan SDK
+        if: matrix.platform == 'windows' && matrix.backend == 'vulkan'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $ver = $env:VULKAN_SDK_VERSION
+          $installer = Join-Path $env:RUNNER_TEMP "VulkanSDK-Installer.exe"
+          curl.exe -fsSL -o $installer "https://sdk.lunarg.com/sdk/download/$ver/windows/vulkansdk-windows-X64-$ver.exe"
+          & $installer --accept-licenses --default-answer --confirm-command install | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "Vulkan SDK installer failed with exit code $LASTEXITCODE" }
+          Remove-Item -Force $installer -ErrorAction SilentlyContinue
+          "VULKAN_SDK=C:\VulkanSDK\$ver" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "C:\VulkanSDK\$ver\Bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build Windows Vulkan binaries
+        if: matrix.platform == 'windows' && matrix.backend == 'vulkan'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          cmake -S llama-src -B build `
+            -DGGML_VULKAN=ON `
+            -DGGML_BACKEND_DL=ON `
+            -DGGML_NATIVE=OFF `
+            -DGGML_CPU_ALL_VARIANTS=ON `
+            -DLLAMA_OPENSSL=OFF `
+            -DLLAMA_BUILD_TESTS=OFF `
+            -DLLAMA_BUILD_EXAMPLES=OFF `
+            -DLLAMA_BUILD_TOOLS=ON `
+            -DLLAMA_BUILD_SERVER=ON
+          if ($LASTEXITCODE -ne 0) { throw "CMake configure failed" }
+          cmake --build build --config Release -j $env:NUMBER_OF_PROCESSORS
+          if ($LASTEXITCODE -ne 0) { throw "CMake build failed" }
+
+      - name: Install Windows CUDA 12.4 Toolkit (minimal redist zips)
+        if: matrix.platform == 'windows' && matrix.backend == 'cuda'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $cudaDir = "C:\Program Files\NVIDIA GPU Computing Toolkit\CUDA\v12.4"
+          $dlDir = Join-Path $env:RUNNER_TEMP "cuda124"
+          New-Item -ItemType Directory -Force -Path $cudaDir, $dlDir | Out-Null
+          $urls = @(
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cudart/windows-x86_64/cuda_cudart-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvcc/windows-x86_64/cuda_nvcc-windows-x86_64-12.4.131-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvrtc/windows-x86_64/cuda_nvrtc-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/libcublas/windows-x86_64/libcublas-windows-x86_64-12.4.5.8-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvtx/windows-x86_64/cuda_nvtx-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_profiler_api/windows-x86_64/cuda_profiler_api-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvprof/windows-x86_64/cuda_nvprof-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/visual_studio_integration/windows-x86_64/visual_studio_integration-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_cccl/windows-x86_64/cuda_cccl-windows-x86_64-12.4.127-archive.zip",
+            "https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/windows-x86_64/cuda_nvml_dev-windows-x86_64-12.4.127-archive.zip"
+          )
+          foreach ($u in $urls) {
+            $name = Split-Path $u -Leaf
+            $zipPath = Join-Path $dlDir $name
+            curl.exe -fsSL -o $zipPath $u
+            if ($LASTEXITCODE -ne 0) { throw "Failed downloading $u" }
+            7z x -y -o"$dlDir\ext" $zipPath | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "Failed extracting $name" }
+            Remove-Item -Force $zipPath
+          }
+          Get-ChildItem -Directory "$dlDir\ext" | ForEach-Object {
+            robocopy $_.FullName $cudaDir /E /NFL /NDL /NJH /NJS /NP | Out-Null
+            if ($LASTEXITCODE -ge 8) { throw "robocopy failed for $($_.Name) rc=$LASTEXITCODE" }
+          }
+          Remove-Item -Recurse -Force $dlDir
+          choco install ninja -y --no-progress | Out-Host
+          "$cudaDir\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+          "CUDA_PATH=$cudaDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CUDA_PATH_V12_4=$cudaDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build Windows CUDA binaries
+        if: matrix.platform == 'windows' && matrix.backend == 'cuda'
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSINSTALLDIR=%%i"
+          echo Using Visual Studio at: %VSINSTALLDIR%
+          call "%VSINSTALLDIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
+          if errorlevel 1 exit /b 1
+          cmake -S llama-src -B build -G "Ninja Multi-Config" ^
+            -DGGML_CUDA=ON ^
+            -DGGML_CUDA_CCCL_VERSION=v3.4.3 ^
+            -DCMAKE_CUDA_ARCHITECTURES="61-real;75-real;80-real;86-real;89-real;89-virtual" ^
+            -DGGML_BACKEND_DL=ON ^
+            -DGGML_NATIVE=OFF ^
+            -DGGML_CPU_ALL_VARIANTS=ON ^
+            -DLLAMA_OPENSSL=OFF ^
+            -DLLAMA_BUILD_TESTS=OFF ^
+            -DLLAMA_BUILD_EXAMPLES=OFF ^
+            -DLLAMA_BUILD_TOOLS=ON ^
+            -DLLAMA_BUILD_SERVER=ON
+          if errorlevel 1 exit /b 1
+          set /A NINJA_JOBS=%NUMBER_OF_PROCESSORS%-1
+          if %NINJA_JOBS% LSS 1 set NINJA_JOBS=1
+          cmake --build build --config Release -j %NINJA_JOBS%
+          if errorlevel 1 exit /b 1
+
+      - name: Smoke-test and package Windows binaries
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $binDir = "build\bin\Release"
+          if ("${{ matrix.backend }}" -eq "cuda") {
+            if (-not (Test-Path "$binDir\ggml-cuda.dll")) { throw "Missing ggml-cuda.dll!" }
+            foreach ($sub in @("bin", "bin\x64", "lib")) {
+              $src = Join-Path $env:CUDA_PATH $sub
+              if (Test-Path $src) {
+                Copy-Item "$src\cudart64_*.dll" $binDir -Force -ErrorAction SilentlyContinue
+                Copy-Item "$src\cublas64_*.dll" $binDir -Force -ErrorAction SilentlyContinue
+                Copy-Item "$src\cublasLt64_*.dll" $binDir -Force -ErrorAction SilentlyContinue
+              }
+            }
+            if (-not (Get-ChildItem "$binDir\cudart64_*.dll")) { throw "Missing cudart64_*.dll in $binDir!" }
+            if (-not (Get-ChildItem "$binDir\cublas64_*.dll")) { throw "Missing cublas64_*.dll in $binDir!" }
+            if (-not (Get-ChildItem "$binDir\cublasLt64_*.dll")) { throw "Missing cublasLt64_*.dll in $binDir!" }
+          } else {
+            if (-not (Test-Path "$binDir\ggml-vulkan.dll")) { throw "Missing ggml-vulkan.dll!" }
+          }
+          if (-not (Get-ChildItem "$binDir\ggml-cpu*.dll")) { throw "Missing ggml-cpu*.dll!" }
+          $ErrorActionPreference = "Continue"
+          $helpOut = (& "$binDir\llama-server.exe" --help 2>&1) | Out-String
+          $serverRc = $LASTEXITCODE
+          $pplOut = (& "$binDir\llama-perplexity.exe" --help 2>&1) | Out-String
+          $pplRc = $LASTEXITCODE
+          $ErrorActionPreference = "Stop"
+          if ($serverRc -ne 0) { throw "llama-server.exe --help exited with code $serverRc" }
+          if ($pplRc -ne 0) { throw "llama-perplexity.exe --help exited with code $pplRc" }
+          if ($helpOut -notmatch "--engram-file") { throw "Smoke test failed: --engram-file missing from llama-server.exe --help" }
+          if ($helpOut -notmatch "--engram-gate-threshold") { throw "Smoke test failed: --engram-gate-threshold missing from llama-server.exe --help" }
+          if ($pplOut -notmatch "--engram-gate-threshold") { throw "Smoke test failed: --engram-gate-threshold missing from llama-perplexity.exe --help" }
+          Write-Host "Smoke test PASSED: --engram-file and --engram-gate-threshold verified!"
+
+          $stage = "dist\llama-$env:LLAMA_CPP_BUILD-engram-v2-${{ matrix.name }}"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "$binDir\llama-server.exe" $stage -Force
+          Copy-Item "$binDir\llama-perplexity.exe" $stage -Force
+          Copy-Item "$binDir\llama-bench.exe" $stage -Force
+          Copy-Item "$binDir\*.dll" $stage -Force
+          Copy-Item "llama-src\LICENSE" "$stage\LICENSE-llama.cpp" -Force
+          Copy-Item "models\inkling-2-mini\llama_cpp_engram\README.md" "$stage\README_ENGRAM.md" -Force
+          7z a -tzip "${{ matrix.archive }}" "$stage\*" | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw "7z packaging failed" }
+          Get-Item "${{ matrix.archive }}" | Format-Table Name, Length
+
+      - name: Upload built archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.archive }}
+          retention-days: 30
+
+  publish-release:
+    name: Upload Engram v2 binaries to GitHub Release
+    needs: [build]
+    if: github.event_name == 'release' || inputs.release_tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download all built binary archives
+        uses: actions/download-artifact@v4
+        with:
+          path: release_assets
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS and upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.release_tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd release_assets
+          ls -lh
+          sha256sum llama-b13385-engram-v2-* > SHA256SUMS_engram_binaries.txt
+          cat SHA256SUMS_engram_binaries.txt
+          gh release upload "$TARGET_TAG" \
+            llama-b13385-engram-v2-* \
+            SHA256SUMS_engram_binaries.txt \
+            --repo "${{ github.repository }}" \
+            --clobber

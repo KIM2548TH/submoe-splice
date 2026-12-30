@@ -573,7 +573,7 @@ submoe-bench --vram-gb 4 --ctx 131072
 > 1. **NVIDIA GPUs: ALWAYS use a CUDA build (`-dev CUDA0`), NEVER Vulkan.** Switching Vulkan → CUDA alone boosts 4 GB 128K decode by **`+42%–51%`** (`19.1–22.2 → 31.1–31.6 tok/s`).
 > 2. **Physical CPU cores only (`-t`).** On a 6C/12T Ryzen 5 6600H, `-t 6` is fastest; `-t 12` (hyperthreads) **drops speed `-30%`** (`33.4 → 23.5 tok/s`).
 > 3. **`--moe-cache-cpu-share` depends on how the experts are loaded.** With default loading use **`0.80–0.98`**: `0.0` was slower than no cache at all on a 4 GB card (`31.35 tok/s`). With `-lm none` on a CUDA build use **`0`**: the card then looks up its own cache, which was 10 % faster on a GTX 1660 SUPER ([exp50](results/exp50_gtx1660s_in_graph/README.md)). That needs free RAM for all experts (about 12 GB) plus 4 GB, and has not been tested on 4 GB cards. `--auto-tune` tries both. At 124K on a 4 GB card use no cache at all ([exp56](results/exp56_laptop_v2/README.md)).
-> 4. **32 GB RAM laptops:** Pair `SubMoE-T2` shard-1 (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` shard-2 = **`26.64 GB` total** (`Exp 38`, zero SSD swap, `lm-eval 74.39%` vs `74.28%`, `p=0.822`).
+> 4. **32 GB RAM laptops:** Pair `SubMoE-T2` shard-1 (`15.12 GB`) with Unsloth's `11.52 GB` `IQ4_NL` shard-2 = **`26.64 GB` total** (`Exp 38`, 10.24 GB lower RAM footprint, `lm-eval 74.39%` vs `74.28%`, `p=0.822`).
 
 #### 1. Easiest: 1-Command Auto-Tuned Server (`4 GB` / `6 GB` / `8 GB` / `12 GB` / `16+ GB` + RAM Detection)
 ```bash

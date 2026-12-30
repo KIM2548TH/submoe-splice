@@ -5,15 +5,46 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
-#include <fcntl.h>
 #include <stdexcept>
+#include <thread>
+
+#ifdef _WIN32
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <fcntl.h>
 #include <sys/mman.h>
 #include <sys/stat.h>
-#include <thread>
 #include <unistd.h>
+#endif
+
+#if defined(_MSC_VER)
+#define LLAMA_ENGRAM_RESTRICT __restrict
+#else
+#define LLAMA_ENGRAM_RESTRICT __restrict__
+#endif
 
 llama_engram::~llama_engram() {
     sites.clear();
+#ifdef _WIN32
+    if (mmap_addr) {
+        UnmapViewOfFile(mmap_addr);
+        mmap_addr = nullptr;
+    }
+    if (win_map_handle) {
+        CloseHandle(static_cast<HANDLE>(win_map_handle));
+        win_map_handle = nullptr;
+    }
+    if (win_file_handle && win_file_handle != INVALID_HANDLE_VALUE) {
+        CloseHandle(static_cast<HANDLE>(win_file_handle));
+        win_file_handle = nullptr;
+    }
+#else
     if (mmap_addr && mmap_addr != MAP_FAILED) {
         munmap(mmap_addr, mmap_size);
         mmap_addr = nullptr;
@@ -22,6 +53,7 @@ llama_engram::~llama_engram() {
         close(fd);
         fd = -1;
     }
+#endif
 }
 
 int llama_engram::find_site(int layer_idx) const {
@@ -76,6 +108,39 @@ std::unique_ptr<llama_engram> llama_engram::load(const char * fpath, const llama
     auto eng = std::make_unique<llama_engram>();
     eng->path = fpath;
 
+#ifdef _WIN32
+    HANDLE hFile = INVALID_HANDLE_VALUE;
+    int wlen = MultiByteToWideChar(CP_UTF8, 0, fpath, -1, nullptr, 0);
+    if (wlen > 0) {
+        std::wstring wpath(static_cast<size_t>(wlen), L'\0');
+        MultiByteToWideChar(CP_UTF8, 0, fpath, -1, wpath.data(), wlen);
+        hFile = CreateFileW(
+            wpath.c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
+            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    } else {
+        hFile = CreateFileA(
+            fpath, GENERIC_READ, FILE_SHARE_READ, nullptr,
+            OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    }
+    if (hFile == INVALID_HANDLE_VALUE) {
+        throw std::runtime_error(format("llama_engram: failed to open '%s'", fpath));
+    }
+    eng->win_file_handle = hFile;
+    LARGE_INTEGER fsz;
+    if (!GetFileSizeEx(hFile, &fsz) || fsz.QuadPart < 108) {
+        throw std::runtime_error(format("llama_engram: invalid file size for '%s'", fpath));
+    }
+    eng->mmap_size = static_cast<size_t>(fsz.QuadPart);
+    HANDLE hMap = CreateFileMappingA(hFile, nullptr, PAGE_READONLY, 0, 0, nullptr);
+    if (!hMap) {
+        throw std::runtime_error(format("llama_engram: CreateFileMapping failed for '%s'", fpath));
+    }
+    eng->win_map_handle = hMap;
+    eng->mmap_addr = MapViewOfFile(hMap, FILE_MAP_READ, 0, 0, 0);
+    if (!eng->mmap_addr) {
+        throw std::runtime_error(format("llama_engram: MapViewOfFile failed for '%s'", fpath));
+    }
+#else
     eng->fd = open(fpath, O_RDONLY);
     if (eng->fd < 0) {
         throw std::runtime_error(format("llama_engram: failed to open '%s'", fpath));
@@ -90,6 +155,7 @@ std::unique_ptr<llama_engram> llama_engram::load(const char * fpath, const llama
         eng->mmap_addr = nullptr;
         throw std::runtime_error(format("llama_engram: mmap failed for '%s'", fpath));
     }
+#endif
 
     const uint8_t * base = static_cast<const uint8_t *>(eng->mmap_addr);
     const uint8_t * ptr  = base;
@@ -306,7 +372,7 @@ ggml_tensor * llama_engram::build_site(
     return cur;
 }
 
-static inline float dot_f32(const float * __restrict__ a, const float * __restrict__ b, int n) {
+static inline float dot_f32(const float * LLAMA_ENGRAM_RESTRICT a, const float * LLAMA_ENGRAM_RESTRICT b, int n) {
     float sum0 = 0.0f, sum1 = 0.0f, sum2 = 0.0f, sum3 = 0.0f;
     int i = 0;
     for (; i + 3 < n; i += 4) {

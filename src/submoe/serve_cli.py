@@ -111,6 +111,77 @@ def is_inkling_loop_model(model: Optional[str] = None, hf_repo: Optional[str] = 
 
 
 INKLING_OUTER_EXPERT_MIB = 3200  # experts of the 12 layers outside the loop, half of the file's expert data
+INKLING_V1_MODEL_MIB = 7977625024 / (1024.0 * 1024.0)  # SubMoE-Inkling-v1.gguf (~7608.1 MiB)
+_INKLING_NON_EXPERT_MIB = 1220.0  # embd + output + 24x attn/norms/shared experts/routers
+
+
+def estimate_inkling_model_mib(
+    model_path: Optional[str] = None,
+    hf_repo: Optional[str] = None,
+    model_size_bytes: Optional[int] = None,
+) -> float:
+    """Returns exact local GGUF size in MiB, or infers from model/HF name when not yet downloaded."""
+    if model_size_bytes is not None and model_size_bytes > 0:
+        return float(model_size_bytes) / (1024.0 * 1024.0)
+    if model_path and os.path.isfile(model_path):
+        try:
+            sz = os.path.getsize(model_path)
+            if sz > 0:
+                return float(sz) / (1024.0 * 1024.0)
+        except OSError:
+            pass
+    ref = f"{model_path or ''} {hf_repo or ''}".lower()
+    if "k96" in ref or "ultralite" in ref:
+        return 7159600000.0 / (1024.0 * 1024.0)  # ~6827.9 MiB (7.16 GB)
+    if "k104" in ref or "lite" in ref:
+        return 7654300000.0 / (1024.0 * 1024.0)  # ~7299.7 MiB (7.65 GB)
+    if "k108" in ref:
+        return 7901700000.0 / (1024.0 * 1024.0)  # ~7535.6 MiB (7.90 GB)
+    if "q2_k_xl" in ref and not any(t in ref for t in ("k96", "k104", "k108")):
+        return 9140000000.0 / (1024.0 * 1024.0)  # ~8716.6 MiB (9.14 GB)
+    return INKLING_V1_MODEL_MIB
+
+
+def estimate_inkling_outer_expert_mib(model_mib: float) -> Tuple[float, float]:
+    """Returns (outer12_total_mib, conservative_per_outer_layer_mib) from GGUF size."""
+    expert_total = max(2400.0, float(model_mib) - _INKLING_NON_EXPERT_MIB)
+    outer12_mib = 0.50 * expert_total
+    per_outer_layer = 0.94 * (expert_total / 24.0)
+    return outer12_mib, per_outer_layer
+
+
+def inkling_kv_mib(ctx: int, kv_type: str = "q4_0") -> float:
+    """KV cache footprint for Inkling-2-Mini (8 global + 40 SWA-1024 layers, 8 KV heads x 128 dim)."""
+    bpe = {"q4_0": 0.5625, "q8_0": 1.0625, "f16": 2.0}.get(kv_type.lower(), 0.5625)
+    return (120.0 + 16.0 * (float(ctx) / 1024.0)) * bpe
+
+
+def inkling_runtime_overhead_mib(
+    ctx: int, ub_size: int, is_cuda: bool, engram: bool = False, has_cache: bool = False,
+) -> float:
+    """Empirical compute/driver/cache-staging VRAM overhead in MiB for Inkling-2-Mini."""
+    ctx_k = float(ctx) / 1024.0
+    eng_mib = 15.0 if engram else 0.0
+    if is_cuda:
+        if has_cache:
+            return 420.0 + 0.25 * float(ub_size) + (1.4 + 0.0044 * float(ub_size)) * ctx_k + eng_mib
+        return 60.0 + 0.35 * float(ub_size) + 3.0 * ctx_k + eng_mib
+    return 20.0 + (3.6 + 0.0125 * float(ub_size)) * ctx_k + (220.0 if has_cache else 0.0) + eng_mib
+
+
+def usable_vram_mib(vram_mib: float, is_windows: bool) -> float:
+    """Usable GPU VRAM after OS compositor / WDDM desktop reserve (Windows reserves ~8.2%, Linux ~160 MiB)."""
+    if is_windows:
+        return max(0.0, float(vram_mib) - max(450.0, 0.082 * float(vram_mib)))
+    return max(0.0, float(vram_mib) - 160.0)
+
+
+def vulkan_long_prompt_growth_mib(ctx: int, is_cuda: bool) -> int:
+    """Extra transient Vulkan compute scratch allocated when a full-length >=64K prompt arrives vs a short probe."""
+    if is_cuda or ctx < 65536:
+        return 0
+    ctx_k = float(ctx) / 1024.0
+    return int(round(max(0.0, (ctx_k - 31.0) * 8.4) + 60.0))
 
 
 def make_inkling_ot_pattern(offload_count: int) -> Optional[str]:
@@ -197,17 +268,15 @@ def select_inkling_profile(
     moe_cache_cpu_share: Optional[float] = None,
     load_mode: Optional[str] = None,
     use_cmoe_override: Optional[bool] = None,
+    model_path: Optional[str] = None,
+    hf_repo: Optional[str] = None,
+    model_size_bytes: Optional[int] = None,
 ) -> Dict[str, object]:
-    """Selects empirically optimal llama.cpp flags for SubMoE-Inkling v1 (4 GB–16 GB).
+    """Selects formula-driven, empirically calibrated llama.cpp flags for SubMoE-Inkling v1/v2 (4 GB–16+ GB).
 
-    Calibrated across:
-      - Real physical RTX 3050 Ti 4 GB Laptop (CUDA + Ryzen 5 6600H DDR5, 14 GiB RAM):
-        dynamic `-cmoe --moe-cache-mib` + `--moe-cache-cpu-share 0.90` beats static `-ot` by +40%–56% across 4K–124K.
-      - VRAM-limited 4 GB / 6 GB / 8 GB testbeds on 1x RTX 2080 Ti (CUDA) and 1x RX 9070 XT (Vulkan):
-        CUDA < 8 GB uses dynamic `-cmoe --moe-cache-mib` (`--auto-tune` also tests `-lm none --moe-cache-cpu-share 0` on
-        CUDA machines with enough RAM), whereas Vulkan 6 GB & 4 GB 16K use tight Loop-Core Pinning (`-ot`).
-      - 8 GB at 64K and 124K, both backends (results/loop_on_card_cache_speed.json): the looped layers stay on the card and the 12 outer layers get an
-        expert cache with `-lm none`. 12-16 GB, and 8 GB at 16K, keep everything on the card.
+    On >= 8 GB GPUs, computes GPU residency, outer-layer offload count, and outer-12 MoE cache MiB dynamically
+    from actual GGUF file size + Q4_0 KV cache + compute overhead vs usable VRAM (including Windows WDDM overhead),
+    handling v1 (7.98 GB), v2-K108 (7.90 GB), v2-Lite-K104 (7.65 GB), and v2-UltraLite-K96 (7.16 GB) uniformly.
     """
     is_cuda = (backend or "").strip().upper() == "CUDA"
     is_windows = (os_name or os.name) == "nt"
@@ -217,96 +286,121 @@ def select_inkling_profile(
     eff_cpu_share: Optional[float] = None
     eff_load_mode: Optional[str] = None
     offload_count = 0
+    model_mib = estimate_inkling_model_mib(model_path, hf_repo, model_size_bytes)
+    outer12_mib, per_outer_layer = estimate_inkling_outer_expert_mib(model_mib)
+    kv_mib = inkling_kv_mib(ctx, kv_type)
+    u_vram = usable_vram_mib(vram_mib, is_windows)
+    has_eng = bool(engram_file)
     # Looped layers on the card plus an expert cache for the outer ones, unless the user picks the layers or turns the cache off
     hybrid = offload_count_override is None and use_cmoe_override is not True and moe_cache_mib != 0
 
     if vram_mib >= 11264:
         tier_label = "12+ GB VRAM Tier (Inkling SubMoE-Loop)"
-        offload_count = 0
-        b_size, ub_size = 2048, 1024  # +11.3% prefill vs 512 (1,489 tok/s @ 64K / 1,346 @ 124K), fits 12-16 GB
+        b_size = 2048
+        # Prefer -ub 1024 (+11.3% prefill) when full-GPU residency fits comfortably, else fall back cleanly
+        ub_size = 1024
+        for cand_ub in (1024, 512, 256):
+            need = model_mib + kv_mib + inkling_runtime_overhead_mib(ctx, cand_ub, is_cuda, has_eng, has_cache=False)
+            if need <= u_vram:
+                offload_count, ub_size = 0, cand_ub
+                break
+        else:
+            ub_size = 512
+            need = model_mib + kv_mib + inkling_runtime_overhead_mib(ctx, ub_size, is_cuda, has_eng, has_cache=False)
+            offload_count = min(len(INKLING_OFFLOAD_ORDER), max(1, math.ceil((need - u_vram) / per_outer_layer)))
     elif vram_mib >= 7680:
         tier_label = f"8 GB VRAM Tier (Inkling SubMoE-Loop, {'CUDA' if is_cuda else 'Vulkan'})"
-        b_size, ub_size = 2048, 256
-        if ctx <= 16384:
-            offload_count = 0  # 100% GPU: WDDM 7,857 MiB VK / 7,914 MiB CUDA (-ub 256); Linux 7,989/8,040 MiB (-ub 512)
-            ub_size = 256 if is_windows else 512
-        elif ctx <= 32768:
-            offload_count = 1 if (is_cuda or not is_windows) else 2
-        elif ctx <= 65536:
-            if is_cuda:
-                offload_count, ub_size = 3, 256 if is_windows else 512
-                if hybrid:
-                    # L6-L17 on the card, cache for the outer 12: 7,636 MiB, 601 read / 42 write (L0-L2 in RAM: 569 / 37)
-                    offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 1500, "none", 1024
-            elif hybrid:
-                # RX 9070 XT: 7,813 MiB, 1,133 read / 62 write (L0-L3 in RAM: 1,100 / 55)
-                offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 1900, "none", 512
-            elif is_windows:
-                offload_count = 4  # L0-L3 + -ub 512: 7,875 MiB WDDM-safe!, pp 1,090 (+47.3% vs 256), tg 53.5!
-                ub_size = 512
-            else:
-                offload_count = 3  # L0-L2 + -ub 256: 7,969 MiB Linux 8 GB, tg 62.5 tok/s
-                ub_size = 256
+        b_size = 2048
+        # 1. Check whether 100% Full-GPU fits inside usable VRAM (e.g. UltraLite-K96 @ 16K-64K, Lite-K104 @ 16K-32K Linux, v1 @ 16K Linux)
+        full_gpu_ub: Optional[int] = None
+        pref_ubs = (512, 256) if (not is_windows or ctx <= 16384) else (256,)
+        for cand_ub in pref_ubs:
+            need_full = model_mib + kv_mib + inkling_runtime_overhead_mib(ctx, cand_ub, is_cuda, has_eng, has_cache=False)
+            if need_full <= u_vram:
+                full_gpu_ub = cand_ub
+                break
+
+        if full_gpu_ub is not None:
+            offload_count = 0
+            ub_size = full_gpu_ub
         else:
-            if is_cuda:
-                offload_count, ub_size = 6, 256 if is_windows else 512
-                if hybrid:
-                    offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 800, "none", 1024
-            elif hybrid:
-                # RX 9070 XT: 7,883 MiB, 1,008 read / 47 write (9 layers in RAM: 618 / 34)
-                offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, 800, "none", 512
-            else:
-                offload_count = 9  # outer 9: WDDM 7,729 MiB (-ub 256) / Linux 8,048 MiB (-ub 512, +53.2% pp!)
-                ub_size = 256 if is_windows else 512
+            # 2. Compute exact static outer-layer offload needed (preserving L6-L17 Loop Core)
+            stat_ub = 512 if (not is_windows and is_cuda) or (is_windows and not is_cuda and ctx <= 65536) else 256
+            if not is_cuda and not is_windows and ctx >= 126976:
+                stat_ub = 512
+            need_stat = model_mib + kv_mib + inkling_runtime_overhead_mib(ctx, stat_ub, is_cuda, has_eng, has_cache=False)
+            offload_count = min(len(INKLING_OFFLOAD_ORDER), max(1, math.ceil((need_stat - u_vram) / per_outer_layer)))
+            ub_size = stat_ub
+
+            # 3. Prefer looped-core-on-GPU + outer-12 dynamic expert cache when budget allows >= 600 MiB cache
+            if hybrid:
+                base_loop_mib = model_mib - outer12_mib
+                safety_mib = 200.0 if is_windows else 150.0
+                cand_hyb_ubs = (1024, 512) if (is_cuda and ctx >= 65536) else ((512, 256) if not is_cuda else (512,))
+                for hyb_ub in cand_hyb_ubs:
+                    rt_cache = inkling_runtime_overhead_mib(ctx, hyb_ub, is_cuda, has_eng, has_cache=True)
+                    avail_cache = u_vram - base_loop_mib - kv_mib - rt_cache - safety_mib
+                    # Cap cache at outer12 size minus small slack, rounded down to 100 MiB steps
+                    cm = int(min(outer12_mib - 200.0, max(0.0, avail_cache)) // 100) * 100
+                    if cm >= 600:
+                        offload_count, eff_cache_mib, eff_load_mode, ub_size = 12, cm, "none", hyb_ub
+                        break
     elif vram_mib >= 5632:
+        saved_mib = max(0.0, INKLING_V1_MODEL_MIB - model_mib)
         if is_cuda:
             tier_label = "6 GB VRAM Tier (Inkling CUDA Dynamic MoE Cache)"
             use_cmoe = True
             b_size, ub_size = 2048, 512
             if ctx <= 16384:
-                eff_cache_mib = 3800  # 5,580 MiB peak WDDM-safe (+35.6% vs ot10 with -lm none)
+                base_c = 3800  # 5,580 MiB peak WDDM-safe (+35.6% vs ot10 with -lm none)
             elif ctx <= 65536:
-                eff_cache_mib = 3400  # 5,766 MiB peak WDDM-safe (30.6 mmap / 39.3 -lm none vs 26.7 ot12)
+                base_c = 3400  # 5,766 MiB peak WDDM-safe (30.6 mmap / 39.3 -lm none vs 26.7 ot12)
             else:
-                eff_cache_mib = 2800  # 5,878 MiB peak WDDM-safe (30.1 -lm none vs 19.5 ot15)
+                base_c = 2800  # 5,878 MiB peak WDDM-safe (30.1 -lm none vs 19.5 ot15)
+            eff_cache_mib = base_c + int((saved_mib * 0.5) // 100) * 100
             eff_cpu_share = 0.90
         else:
             tier_label = "6 GB VRAM Tier (Inkling Vulkan Loop-Core Pin)"
             b_size = 2048
+            layer_bonus = int(saved_mib // max(180.0, per_outer_layer))
             if ctx <= 16384:
-                offload_count, ub_size = 10, 512  # 100% Loop Core + 2 outer: 5,703 MiB WDDM, pp 642 / tg 41.7
+                offload_count, ub_size = max(0, 10 - layer_bonus), 512
             elif ctx <= 65536:
-                offload_count, ub_size = (13, 512) if is_windows else (12, 256)  # 5,674 WDDM / 5,982 Linux
+                base_o = 13 if is_windows else 12
+                offload_count, ub_size = max(0, base_o - layer_bonus), (512 if is_windows else 256)
             else:
-                offload_count, ub_size = (16, 256) if is_windows else (15, 256)  # 5,863 WDDM / 6,104 Linux
+                base_o = 16 if is_windows else 15
+                offload_count, ub_size = max(0, base_o - layer_bonus), 256
     else:
+        saved_mib = max(0.0, INKLING_V1_MODEL_MIB - model_mib)
         if is_cuda:
             tier_label = "4 GB VRAM Tier (Inkling CUDA Dynamic MoE Cache)"
             use_cmoe = True
             b_size, ub_size = 1024, 512
             if ctx <= 16384:
-                ub_size = 1024  # Real 3050 Ti: reads 26 % faster than 512, writes the same, 3,706 MiB. c2100 with -lm none ran out of memory
-                eff_cache_mib = 1650 if is_windows else 1750
+                ub_size = 1024  # Real 3050 Ti: reads 26 % faster than 512, writes the same, 3,706 MiB
+                base_c = 1650 if is_windows else 1750
             elif ctx <= 65536:
-                ub_size = 1024  # Real 3050 Ti, 60K prompt: 258 read / 21.7 write at 3,774 MiB (c1500 with 512: 216 / 22.7)
-                eff_cache_mib = 1000 if is_windows else 1100
+                ub_size = 1024  # Real 3050 Ti, 60K prompt: 258 read / 21.7 write at 3,774 MiB
+                base_c = 1000 if is_windows else 1100
             else:
-                # Real 3050 Ti, 120K prompt: 163 read / 16.4 write at 3,708 MiB (c400 with ub 1024: 190 / 15.0). c900 is too tight: 3,890 MiB
-                eff_cache_mib = 700 if is_windows else 800
+                base_c = 700 if is_windows else 800
+            eff_cache_mib = base_c + int((saved_mib * 0.35) // 50) * 50
             eff_cpu_share = 0.90
         else:
             b_size = 1024
+            layer_bonus = int(saved_mib // max(180.0, per_outer_layer))
             if ctx <= 16384:
                 tier_label = "4 GB VRAM Tier (Inkling Vulkan Loop-Core Pin)"
-                offload_count, ub_size = 16, 256  # 3,877 MiB WDDM, tg 31.93 (beats -cmoe c2000 s90 28.71)
+                offload_count, ub_size = max(0, 16 - layer_bonus), 256
             elif ctx <= 65536:
                 tier_label = "4 GB VRAM Tier (Inkling Vulkan Dynamic MoE Cache)"
                 use_cmoe = True
-                eff_cache_mib, eff_cpu_share, ub_size = 1200, 0.90, 512  # 3,762 MiB WDDM, pp 351 / tg 24.0
+                eff_cache_mib, eff_cpu_share, ub_size = 1200 + int((saved_mib * 0.35) // 50) * 50, 0.90, 512
             else:
                 tier_label = "4 GB VRAM Tier (Inkling Vulkan CPU-MoE)"
                 use_cmoe = True
-                eff_cache_mib, eff_cpu_share, ub_size = 0, None, 512  # 3,635 MiB WDDM, pp 308 / tg 20.4
+                eff_cache_mib, eff_cpu_share, ub_size = 0, None, 512
 
     # Explicit overrides (user CLI flags or empirical --auto-tune winner)
     if offload_count_override is not None and use_cmoe_override is not True:
@@ -468,7 +562,7 @@ def make_autotune_key(
 ) -> str:
     """Builds a stable cache key tying tuning results to GPU, backend, model file (+size), ctx, tau, workload, and ubatch.
 
-    `p=3` is the version of the tuner: results of versions that did not try the in-graph mode are not reused.
+    `p=4` is the version of the tuner: results of older tuner versions are not reused.
     """
     size_tag = ""
     if os.path.isfile(model_or_hf):
@@ -478,7 +572,7 @@ def make_autotune_key(
             size_tag = ""
     gpu_tag = (gpu_name or "unknown").strip().lower().replace(" ", "_")
     model_tag = os.path.basename(model_or_hf) if os.path.isfile(model_or_hf) else model_or_hf
-    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}|ub={int(ub_size)}|be={(backend or 'unknown').lower()}|p=3"
+    return f"gpu={gpu_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|tau={skip_tau:.2f}|wl={workload}|ub={int(ub_size)}|be={(backend or 'unknown').lower()}|p=4"
 
 
 def load_autotune_cache(cache_path: str = DEFAULT_AUTOTUNE_CACHE) -> Dict[str, Dict[str, object]]:
@@ -601,7 +695,7 @@ def recommend_shard2_for_ram(ram_gib: Optional[float]) -> Dict[str, object]:
             "shard2_quant": "IQ4_NL",
             "total_gb": 26.64,
             "reason": (
-                "Fits 32 GB RAM with zero SSD swap (Exp 38: -10.24 GB vs Q8_0, "
+                "10.24 GB lower RAM footprint vs Q8_0 (Exp 38: 26.64 GB vs 36.88 GB, "
                 "lm-eval 74.39% vs 74.28%, p=0.822)"
             ),
         }
@@ -1208,7 +1302,7 @@ def make_inkling_autotune_key(
     eff_tau = resolve_engram_gate_threshold(engram_file, engram_gate_threshold)
     tau_tag = f":t={eff_tau:.4g}" if (eff_tau is not None and eff_tau > 0.0) else ""
     v_tag = int(round(vram_mib)) if vram_mib is not None else 0
-    return f"gpu={gpu_tag}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}{tau_tag}|p=6_ink"
+    return f"gpu={gpu_tag}|os={os.name}|v={v_tag}|model={model_tag}{size_tag}|ctx={int(ctx)}|wl={workload}|be={(backend or 'unknown').lower()}|eng={eng_tag}:{sc_tag}{tau_tag}|p=7_ink"
 
 
 def autotune_inkling_server(
@@ -1228,21 +1322,25 @@ def autotune_inkling_server(
     cache_path: str = DEFAULT_AUTOTUNE_CACHE,
     gpu: Optional[Dict[str, object]] = None,
 ) -> Dict[str, object]:
-    """Empirical loop-aware & hybrid-cache auto-tuner for SubMoE-Inkling v1 (4 GB–16 GB).
+    """Empirical throughput hill-climbing & hybrid-cache auto-tuner for SubMoE-Inkling v1/v2 (4 GB–16+ GB).
 
     On >= 8 GB GPUs:
-      0. Starts at the instant loop-aware outer-offload profile and measures real free VRAM after full-ubatch prefill.
-         If OOM occurs (or virtual `--vram-gb` budget is exceeded), steps outer offload up (+1 layer at a time, preserving L6-L17).
-      1. If safe headroom (>= 350 MiB) exists and outer layers are offloaded, tries pulling 1-2 outer layers back onto GPU.
-      2. On the winning placement, tries `-ub 512` vs `-ub 256` (or `1024` on 12+ GB) if headroom allows.
-      3. 8 GB at 64K and 124K: tries the looped layers on the card plus an expert cache for the 12 outer layers.
+      0. Starts at the formula-driven static outer-offload placement, stepping up on OOM/load failure.
+      1. Empirical hill-climbing (no brittle fixed free-VRAM cutoff!): keeps stepping outer offload UP (+1 layer)
+         while measured throughput improves, automatically climbing past Windows WDDM Shared GPU Memory spill cliffs
+         (e.g. 8.4 -> 56.5 -> 50.9 tok/s stops at 2 layers!). When already past the cliff, tries pulling 1–2 outer
+         layers back onto GPU as long as throughput improves without spill/OOM.
+      2. Tests alternate ubatch (`256 <-> 512` or `1024`) on the winning static placement.
+      3. Whenever full-GPU residency did not win (`offload_count > 0`) or the formula selects a hybrid cache,
+         tests looped-core-on-GPU + outer-12 dynamic expert cache (at 16K, 32K, 64K, AND 124K!), retrying a smaller
+         cache step if OOM or WDDM spill degrades speed.
 
     On < 8 GB GPUs (4 GB & 6 GB):
       0. Loads `-cmoe` baseline (no cache) to measure real free VRAM after full-ubatch prefill and compute safe `auto_cache_mib`.
       1. Sweeps dynamic `-cmoe --moe-cache-mib` (`cpu-share=0.90`, plus `-lm none --moe-cache-cpu-share 0` on CUDA when
-         available RAM can pin experts + 4 GiB, so DDR5 laptops and DDR4 desktops each pick their empirical winner).
+         available RAM can pin experts + 4 GiB).
       2. Compares against tight Loop-Core Pinning (`-ot`, which dominates on 6 GB Vulkan and 4 GB Vulkan 16K).
-      3. Persists the fastest OOM-proof placement atomically to `cache_path`.
+      3. Persists the fastest stable placement atomically to `cache_path`.
     """
     n_threads = threads if threads is not None else max(4, min(10, (os.cpu_count() or 8) // 2))
     gpu = gpu or {}
@@ -1253,10 +1351,17 @@ def autotune_inkling_server(
         engram_file=engram_file, engram_layer_scales=engram_layer_scales,
         engram_gate_threshold=engram_gate_threshold,
         reasoning_budget=reasoning_budget,
+        model_path=model, hf_repo=hf_repo,
     )
     static_prof = base_prof
-    if not base_prof["use_cmoe"] and int(base_prof["moe_cache_mib"]) > 0:  # tried after the placements without a cache
-        static_prof = select_inkling_profile(vram_mib, ctx=ctx, backend=str(backend) if backend else None, moe_cache_mib=0)
+    if not base_prof["use_cmoe"] and int(base_prof["moe_cache_mib"]) > 0:  # tried after static placements
+        static_prof = select_inkling_profile(
+            vram_mib, ctx=ctx, backend=str(backend) if backend else None,
+            engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+            engram_gate_threshold=engram_gate_threshold,
+            reasoning_budget=reasoning_budget,
+            moe_cache_mib=0, model_path=model, hf_repo=hf_repo,
+        )
     start_off = int(static_prof["offload_count"])
     start_ub = int(static_prof["ub_size"])
     start_b = int(base_prof["b_size"])
@@ -1269,10 +1374,10 @@ def autotune_inkling_server(
             return None
         return int(round(float(free_mib) - vram_cap_slack))
 
-    min_free_mib = 100
-    if not is_cuda and ctx >= 65536 and vram_mib >= 7680:
-        # The probes use a short prompt. On an RX 9070 XT a prompt that fills 124K took about 775 MiB more, one that fills 64K 275.
-        min_free_mib = 320 if ctx == 65536 else 900
+    # No magic 100 MiB floor on CUDA/Windows! Only enforce:
+    #   (a) ef >= 0 (respect explicit --vram-gb virtual cap), and
+    #   (b) Vulkan >=64K long-prompt compute-scratch growth (formula-derived from ctx, since probes use short prompts).
+    min_free_mib = vulkan_long_prompt_growth_mib(ctx, is_cuda) if vram_mib >= 7680 else 0
 
     def probe(
         label: str,
@@ -1321,7 +1426,8 @@ def autotune_inkling_server(
         r["effective_free_mib"] = ef
         if r["ok"] and ef is not None and ef < min_free_mib:
             r["ok"] = False
-            r["error"] = f"exceeded VRAM safety floor (effective_free={ef} MiB < {min_free_mib} MiB)"
+            why = "exceeded --vram-gb cap" if min_free_mib == 0 else f"insufficient Vulkan long-prompt scratch ({ef} MiB < {min_free_mib} MiB)"
+            r["error"] = f"{why} (effective_free={ef} MiB)"
         if r["ok"]:
             r["score"] = round(score_workload_tps(float(r["code_tps"]), float(r["prose_tps"]), workload), 2)
             pp_s = f" pp={r['pp_tps']}" if r.get("pp_tps") else ""
@@ -1367,7 +1473,7 @@ def autotune_inkling_server(
 
             if auto_cache_mib > 0:
                 r90 = probe("Step 1a: dynamic expert cache (mmap)", 0, base_ub, use_cmoe=True, cache_mib=auto_cache_mib, cpu_share=0.90)
-                if not r90["ok"] and auto_cache_mib >= 400:
+                if (not r90["ok"] or float(r90["score"]) < float(best["score"]) * 0.90) and auto_cache_mib >= 400:
                     auto_cache_mib = max(200, auto_cache_mib - 200)
                     r90 = probe("Step 1a (retry smaller cache)", 0, base_ub, use_cmoe=True, cache_mib=auto_cache_mib, cpu_share=0.90)
                 keep_faster(r90)
@@ -1405,77 +1511,117 @@ def autotune_inkling_server(
             prev_best = best
             keep_faster(r_ot)
             if best is not prev_best and not best.get("use_cmoe") and int(best["offload_count"]) > 0:
-                if best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350:
-                    r_pull = probe("Step 2b: pull 1 layer back to GPU", int(best["offload_count"]) - 1, int(best["ub_size"]), use_cmoe=False)
-                    keep_faster(r_pull)
+                r_pull = probe("Step 2b: pull 1 layer back to GPU", int(best["offload_count"]) - 1, int(best["ub_size"]), use_cmoe=False)
+                keep_faster(r_pull)
 
         if not best.get("ok"):
             raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {base_cmoe.get('error')}")
     else:
-        # >= 8 GB: Loop-Aware outer-only offload (-ot) + ubatch tuning
+        # >= 8 GB: Empirical throughput hill-climbing on outer-only offload (-ot), ubatch, and outer-12 + cache
+        probed_offs: Dict[int, Dict[str, object]] = {}
         for delta in (0, 1, 2, 4, 6):
             cand = min(len(INKLING_OFFLOAD_ORDER), start_off + delta)
+            if cand in probed_offs:
+                continue
             r = probe(f"Probe 0{' (safe fallback)' if delta else ''}", cand, start_ub)
+            probed_offs[cand] = r
             if r["ok"]:
                 best = r
                 break
         if not best["ok"]:
             raise RuntimeError(f"inkling auto-tune failed to find a fitting placement: {best.get('error')}")
 
-        # Step 1: if headroom >= 350 MiB and outer layers are spilled, try pulling up to 2 layers back to GPU
-        if int(best["offload_count"]) > 0 and (best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350):
+        # Step 1a (Hill-Climb UP): keep adding +1 outer layer while measured throughput improves!
+        # Automatically climbs past Windows WDDM Shared GPU Memory spill cliffs (e.g. 8.4 -> 56.5 -> 50.9 tok/s stops at 2L)
+        # without any brittle free-VRAM MiB cutoff.
+        climbed = False
+        max_climb_off = min(len(INKLING_OFFLOAD_ORDER), int(best["offload_count"]) + 8)
+        while int(best["offload_count"]) < max_climb_off:
+            cand = int(best["offload_count"]) + 1
+            if cand in probed_offs:
+                break
+            r = probe(f"Step 1a: hill-climb offload={cand} (check WDDM/spill cliff)", cand, int(best["ub_size"]))
+            probed_offs[cand] = r
+            if r["ok"] and float(r["score"]) > float(best["score"]):
+                best = r
+                climbed = True
+            else:
+                break
+
+        # Step 1b (Hill-Climb DOWN): if we did NOT just climb up out of a spill, try pulling 1-2 outer layers back onto GPU
+        if not climbed and int(best["offload_count"]) > 0:
             for step_down in (1, 2):
                 cand = int(best["offload_count"]) - 1
-                if cand < 0:
+                if cand < 0 or cand in probed_offs:
                     break
-                r = probe(f"Step 1.{step_down}: pull 1 outer layer back to GPU", cand, int(best["ub_size"]))
+                r = probe(f"Step 1b.{step_down}: pull 1 outer layer back to GPU", cand, int(best["ub_size"]))
+                probed_offs[cand] = r
                 prev = best
                 keep_faster(r)
-                if best is prev or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 350):
+                if best is prev:
                     break
 
-        # Step 2: test alternate ubatch (256 <-> 512, or 512 -> 1024 on 12+ GB cards with >= 450 MiB headroom)
+        # Step 2: test alternate ubatch (256 <-> 512, or 512 -> 1024) driven by actual throughput + stability
         cur_ub = int(best["ub_size"])
         cand_ubs: List[int] = []
         if cur_ub == 256:
             cand_ubs = [512]
         elif cur_ub == 512:
-            if vram_mib >= 11264 or (best["effective_free_mib"] is not None and int(best["effective_free_mib"]) >= 450):
+            if vram_mib >= 11264 or (is_cuda and (best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= 350)):
                 cand_ubs = [1024]
         elif cur_ub == 1024 and best["effective_free_mib"] is not None and int(best["effective_free_mib"]) < 250:
             cand_ubs = [512]
         for alt_ub in cand_ubs:
-            need_headroom = 450 if alt_ub >= 1024 else 180
-            if alt_ub < cur_ub or best["effective_free_mib"] is None or int(best["effective_free_mib"]) >= need_headroom:
-                r = probe(f"Step 2: test -ub {alt_ub}", int(best["offload_count"]), alt_ub)
-                keep_faster(r, allow_pp_win=(alt_ub > cur_ub))
+            r = probe(f"Step 2: test -ub {alt_ub}", int(best["offload_count"]), alt_ub)
+            keep_faster(r, allow_pp_win=(alt_ub > cur_ub))
 
-        # Step 3: looped layers on the card, expert cache for the outer 12
-        if static_prof is not base_prof:
-            off, ub, cm = int(base_prof["offload_count"]), int(base_prof["ub_size"]), int(base_prof["moe_cache_mib"])
+        # Step 3: looped layers on the card + expert cache for the outer 12 (at 16K, 32K, 64K, AND 124K whenever
+        # full-GPU residency did not win OR the instant profile selected a hybrid cache!)
+        try_hybrid = (int(base_prof["moe_cache_mib"]) > 0) or (vram_mib < 11264 and int(best["offload_count"]) > 0)
+        if try_hybrid:
             m_path = model or (best.get("model_path") if isinstance(best.get("model_path"), str) else None)
-            outer_mib = (moe_expert_mib(m_path) or 0) // 2
+            model_mib = estimate_inkling_model_mib(m_path, hf_repo)
+            outer12_est, _ = estimate_inkling_outer_expert_mib(model_mib)
+            if int(base_prof["moe_cache_mib"]) > 0:
+                off = int(base_prof["offload_count"])
+                ub = int(base_prof["ub_size"])
+                cm_start = int(base_prof["moe_cache_mib"])
+            else:
+                off = 12
+                ub = 1024 if (is_cuda and ctx >= 65536) else 512
+                u_vram = usable_vram_mib(vram_mib, os.name == "nt")
+                kv_m = inkling_kv_mib(ctx, "q4_0")
+                rt_m = inkling_runtime_overhead_mib(ctx, ub, is_cuda, bool(engram_file), has_cache=True)
+                avail_c = u_vram - (model_mib - outer12_est) - kv_m - rt_m - 150.0
+                cm_start = int(min(outer12_est - 200.0, max(600.0, avail_c)) // 100) * 100
+
+            outer_mib = (moe_expert_mib(m_path) or int(round(outer12_est * 2))) // 2
             modes: List[Tuple[Optional[str], float]] = [(None, 0.90)] if is_cuda else []
             if can_pin_experts(outer_mib, available_ram_mib()):
                 modes.insert(0, ("none", 0.0))
             else:
                 print("[auto-tune inkling]   skipping -lm none: needs free RAM for the outer experts plus 4 GiB", flush=True)
             for lm, share in modes:
+                cm = cm_start
                 r = probe("Step 3: looped layers on the card + expert cache", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
-                if not r["ok"] and cm > 700:
-                    cm -= 400
-                    r = probe("Step 3 (retry smaller cache)", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
+                # Retry smaller cache if OOM/failed OR if a WDDM spill makes it much slower than static best
+                if (not r["ok"] or (best.get("ok") and float(r["score"]) < float(best["score"]) * 0.75)) and cm > 700:
+                    cm = max(400, cm - 400)
+                    r2 = probe("Step 3 (retry smaller cache)", off, ub, cache_mib=cm, cpu_share=share, load_mode=lm)
+                    if r2["ok"] and (not r["ok"] or float(r2["score"]) > float(r["score"])):
+                        r = r2
                 # Reading speed counts here: with a prompt that fills the context this split was ahead in both on every card.
                 keep_faster(r, allow_pp_win=True, write_floor=0.95)
 
     key = make_inkling_autotune_key(
         gpu_name, str(hf_repo or model), ctx, workload=workload,
         backend=str(backend) if backend else None,
-        engram_file=engram_file, engram_layer_scales=engram_layer_scales, vram_mib=vram_mib,
+        engram_file=engram_file, engram_layer_scales=engram_layer_scales,
+        engram_gate_threshold=engram_gate_threshold, vram_mib=vram_mib,
     )
     entry: Dict[str, object] = {
         "model_family": "inkling2loop",
-        "probe_protocol": "inkling_hybrid_loop_v6",
+        "probe_protocol": "inkling_hybrid_loop_v7",
         "use_cmoe": bool(best.get("use_cmoe", False)),
         "moe_cache_mib": int(best.get("cache_mib") or 0),
         "moe_cache_cpu_share": best.get("cpu_share"),
@@ -1713,8 +1859,10 @@ def build_llama_command(
     inkling = is_inkling_loop_model(model, hf_repo)
     if inkling:
         ram_mib = available_ram_mib()
+        model_mib = estimate_inkling_model_mib(model, hf_repo)
+        outer_expert_mib = int(round(estimate_inkling_outer_expert_mib(model_mib)[0]))
         if (moe_cache_mib, load_mode, offload_count_override, use_cmoe_override) == (None,) * 4 and vram_mib >= 7680 \
-                and ram_mib is not None and not can_pin_experts(INKLING_OUTER_EXPERT_MIB, ram_mib):
+                and ram_mib is not None and not can_pin_experts(outer_expert_mib, ram_mib):
             moe_cache_mib = 0  # `-lm none` holds the outer experts in RAM for good, so with little free RAM use the plain split
         prof = select_inkling_profile(
             vram_mib,
@@ -1730,6 +1878,8 @@ def build_llama_command(
             moe_cache_cpu_share=moe_cache_cpu_share,
             load_mode=load_mode,
             use_cmoe_override=use_cmoe_override,
+            model_path=model,
+            hf_repo=hf_repo,
         )
     else:
         prof = select_llama_profile(

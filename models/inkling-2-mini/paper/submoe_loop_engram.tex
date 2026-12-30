@@ -14,6 +14,7 @@
 \newcommand{\flag}[1]{\texttt{#1}}
 \newcommand{\dd}{-\kern0pt-}
 \emergencystretch=1.8em
+\setlength{\textfloatsep}{12pt plus 2pt minus 2pt}
 
 \hypersetup{
   colorlinks=true,
@@ -36,7 +37,7 @@
 \maketitle
 
 \begin{abstract}
-Deploying frontier Mixture-of-Experts (MoE) coding, reasoning, and multilingual agents on ubiquitous 4--8\,GB consumer GPUs remains constrained by a $2.6\times$ memory gap: 4-bit references such as \texttt{Qwen4-35B-A3B Q4\_K\_S} require 20.92\,GB, while aggressive uniform quantization or naive expert pruning breaks recurrent-depth reasoning. Building on our \textbf{SubMoE-Loop} zero-requantize foundation (\texttt{SubMoE-Inkling-v1.gguf}, 7.978\,GB, tying 20.92\,GB \texttt{Qwen4 Q4\_K\_S} at 91.87\% across 1,255 deterministic items, exact McNemar $p \ge 0.359$), we present \textbf{SubMoE-Inkling v2}---an Apache-2.0 open-source framework uniting three core empirical advances tested across \textbf{1,505 official items} (\texttt{Exp 72} 1,255 + \texttt{SCB 10X ThaiExam} 250) and real 4\,GB/16\,GB consumer GPUs for \textbf{\$30.36} incremental cloud compute (\$69.62 cumulative):
+Deploying frontier Mixture-of-Experts (MoE) coding, reasoning, and multilingual agents on ubiquitous 4--8\,GB consumer GPUs remains constrained by a $2.6\times$ memory gap: 4-bit references such as \texttt{Qwen4-35B-A3B Q4\_K\_S} require 20.92\,GB, while aggressive uniform quantization or naive expert pruning breaks recurrent-depth reasoning. Building on our \textbf{SubMoE-Loop} zero-requantize foundation (\texttt{SubMoE-Inkling-v1.gguf}, 7.978\,GB, tying 20.92\,GB \texttt{Qwen4 Q4\_K\_S} at 91.87\% across 1,255 deterministic items, exact McNemar $p \ge 0.359$), we present \textbf{SubMoE-Inkling v2}---an Apache-2.0 open-source framework uniting three core empirical advances tested across \textbf{1,505 official items} (\texttt{Exp 72} 1,255 + \texttt{SCB 10X ThaiExam} 250) and real 4\,GB/8\,GB/16\,GB consumer GPUs for \textbf{\$30.36} incremental cloud compute (\$69.62 cumulative):
 (1)~\textbf{Cross-Tokenizer \texttt{Qwen4-35B-A3B-FP8} Engram Grafting, KL-Budget Sparsity \& 2-Op GGML Donoho Soft-Thresholding ($\tau^*=0.25$):} Via a controlled $2\times 2$ ablation we prove that post-hoc Engram agentic regression stems from Q-gate saturation ($\alpha_t \in [0.91,0.97]$) rather than attention LoRA. Applying 36 steps of Forward-KL + target-budget sparsity followed by a 2-op GGML inference-time soft threshold $\tilde{\alpha}_t = \operatorname{ReLU}((\alpha_t - \tau)/(1-\tau))$ (0.00\,MiB extra VRAM, native Vulkan/CUDA/Metal/CPU) lifts \texttt{SubMoE-Inkling-v2-memory.engram} (2.174\,GB RAM) over v1 scratch Engram by \textbf{+6.00\,pp on \texttt{ThaiExam 250}} ($68.0\% \to 74.0\%$, surpassing Standalone 73.2\%) and \textbf{+6.00\,pp on \texttt{Thai Agent 50}} (\textbf{98.0\%}, beating 20.92\,GB Qwen4), while restoring exact \texttt{BFCL v3} (89.00\%, $p=1.0$) and \texttt{GSM8K} (96.00\%, $p=1.0$) parity with zero non-Thai leakage (\texttt{ZH/JA/EU} PPL within $\pm 0.15\%$). On a real \textbf{4\,GB RTX 3050 Ti laptop} (CUDA P0), the 2.17\,GB RAM sidecar adds only \textbf{+10\,MiB GPU VRAM} and \textbf{$-$2.8\% to $-$3.1\%} decode latency (30.52\,tok/s at 16K, 27.87\,tok/s at 64K). Transparently, strict English \texttt{IFEval} still trails Standalone ($74.12\%$ vs.\ $81.52\%$, $p=0.00029$), motivating modular sidecar decoupling.
 (2)~\textbf{Pass-Aware 6-Pillar \texttt{ECRP} \& Discovery of \emph{Arithmetic Clique Collapse}:} Auditing \texttt{Inkling-2-Mini}'s 3-pass recurrent core reveals \emph{Loop Pass-Specialists} (16 experts in \texttt{L16}, 24 in \texttt{L17} idle in Pass~0 yet critical in Passes~1--2) and a sharp failure mode: omitting math from 5-pillar calibration deletes 45--50\% of single-layer math routing mass, collapsing \texttt{GSM32} from 100\% to 37.5\% and pure FP16 PyTorch arithmetic from 8/8 to 0/8. Our 6-pillar real-bias fix restores 8/8 arithmetic and achieves \textbf{97.50\% \texttt{GSM8K 200}} (beating Standalone 96.5\% and Qwen4 97.0\%) and \textbf{3.573 \texttt{th\_16k} PPL} ($-4.56\%$ vs.\ OFF) on full 1,505-item evaluation of \texttt{SubMoE-Inkling-v2-K108.gguf} (7.90\,GB, $-15.6\%$ experts).
 (3)~\textbf{Looped Sigmoid-Router Knowledge Distillation (\texttt{Router KD}):} We prove why bias-only router tuning (\texttt{exp\_probs\_b.bias}) is mathematically inert under DeepSeek-V3 auxiliary-loss-free sigmoid routing ($-0.01\%$ MSE, $\partial y/\partial b = 0$ a.e.), whereas distilling only raw FP32 router weights \texttt{ffn\_gate\_inp.weight} (0.02\% params, zero-requant bit-exact GGUF overwrite) across all 3 recurrent passes rescues standalone pruned models without Engram: \texttt{SubMoE-Inkling-v2-Lite-K104.gguf} (7.65\,GB, $-18.75\%$ experts, 7,413\,MiB VRAM, 100\% stock \texttt{llama.cpp}) jumps \textbf{+4.41\,pp} on Quick-220 (91.87\%) and on the \textbf{full 1,505-item exam} achieves \textbf{89.49\% Macro5} (\textbf{80.59\% \texttt{IFEval}}, $p=0.665$ tie vs.\ Standalone and $+1.11$\,pp ahead of Qwen4; \textbf{97.00\% \texttt{GSM8K}}, $p=1.0$; \textbf{87.80\% \texttt{HumanEval+}} tie; pooled 1,255 micro 86.14\% statistically tied with both 20.92\,GB Qwen4 $p=0.171$ and 9.14\,GB Base $p=0.092$), fits 32K 100\% on 8\,GB VRAM (7,776\,MiB), and runs \textbf{+35.3\% faster at 64K} (65.4\,t/s vs.\ 48.4\,t/s). \texttt{UltraLite-K96} (7.16\,GB, $-25\%$ experts, 6,941\,MiB VRAM) fits \textbf{64K 100\% on 8\,GB VRAM} (7,934\,MiB) for \textbf{+54.2\% faster decode} (74.6\,t/s) and \textbf{+77.0\% faster prefill} (1,138\,t/s).
@@ -132,7 +133,7 @@ All evaluations run deterministically (\texttt{temp=0, top\_p=1, seed=42}) on \t
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig6_v2_sparse_gate_and_thai.png}
+  \includegraphics[width=0.94\textwidth]{figures/fig6_v2_sparse_gate_and_thai.png}
   \caption{(a)~Official full 1,505-item progression from v1 scratch Engram to v2 Cross-Tokenizer \texttt{Qwen4-FP8} KL-Budget Engram and 2-op GGML Donoho Soft-Thresholding ($\tau^*=0.25$): \texttt{ThaiExam 250} jumps $+6.00$\,pp to 74.00\% (surpassing Standalone 73.20\%), \texttt{Thai Agent} reaches \#1 98.0\%, and \texttt{BFCL}/\texttt{GSM8K} tie Standalone ($p=1.0$), while disclosing the honest $-7.39$\,pp \texttt{IFEval} gap. (b)~Real 4\,GB laptop (\texttt{RTX 3050 Ti}, CUDA P0 6000\,MHz) proof: attaching the 2.174\,GB RAM sidecar adds only $+10$\,MiB GPU VRAM and $-2.8\%$ to $-3.1\%$ decode latency.}
   \label{fig:v2_engram}
 \end{figure*}
@@ -173,7 +174,7 @@ Figure~\ref{fig:v2_engram} and Table~\ref{tab:main1505} establish four verified 
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.96\textwidth]{figures/fig7_ecrp_math_clique_and_router_kd.png}
+  \includegraphics[width=0.94\textwidth]{figures/fig7_ecrp_math_clique_and_router_kd.png}
   \caption{(a)~Controlled mechanistic proof of \emph{Arithmetic Clique Collapse}: omitting math from 5-pillar calibration deletes 45--50\% of single-layer math routing mass, crashing real \texttt{GSM32} to 37.5--50.0\% and pure FP16 PyTorch arithmetic to 0/8; our 6-pillar fix restores 100\% / 8/8 and reaches 97.50\% on full \texttt{GSM8K 200}. (b)~Stratified Quick-220 size-vs.-accuracy frontier: 16 steps of \texttt{Looped Sigmoid-Router KD} lifts standalone \texttt{v2-Lite-K104-OFF} (7.65\,GB, 7,413\,MiB, stock \texttt{llama.cpp}) by $+4.41$\,pp to \textbf{91.87\%} and \texttt{UltraLite-K96-OFF} (7.16\,GB, $-25\%$ experts) to \textbf{90.17\%}.}
   \label{fig:ecrp_rkd}
 \end{figure*}
@@ -213,13 +214,14 @@ v2-ULite-K96 (ON) & 7.16+ & 6,954 & 3.67 & 72.9 & 82.5 & 84.4 & 100 & 75.0 & 87.
 \label{tab:quick220}
 \end{table}
 
-\subsection{Real 4\,GB Laptop \& $\le$8\,GB Long-Context Speedups (54 Runs)}
-On a real \textbf{4\,GB consumer laptop} (\texttt{NVIDIA RTX 3050 Ti Laptop GPU 4\,GB}, \texttt{Ryzen 5 6600H}, 16\,GB RAM, plugged-in CUDA P0 6000\,MHz, 59.3\,W; Figure~\ref{fig:v2_engram}b and Table~\ref{tab:laptop_v2}), attaching \texttt{SubMoE-Inkling-v2-memory.engram} (2.174\,GB RAM) with \texttt{\dd engram-gate-threshold 0.25} adds \textbf{only +10\,MiB GPU VRAM} and incurs only \textbf{$-$2.8\%} (16K: $31.41 \to 30.52$\,t/s) to \textbf{$-$3.1\%} (64K: $28.76 \to 27.87$\,t/s) decode overhead. Across 54 additional \texttt{RX 9070 XT} Vulkan runs (40 full-GPU + 14 strict $\le 8$\,GB-budgeted \texttt{-ub 256} runs; Table~\ref{tab:laptop_v2}), \texttt{ECRP} expert pruning unlocks dramatic real-world long-context speedups on 8\,GB cards by eliminating CPU layer offload: \texttt{v2-Lite-K104} (7.65\,GB) fits \textbf{32K 100\% on 8\,GB VRAM} (7,776\,MiB, 1,180\,pp / 79.4\,tg) and runs \textbf{+35.3\% faster at 64K} (65.4 vs.\ 48.4\,t/s), while \texttt{UltraLite-K96} (7.16\,GB) fits \textbf{64K 100\% on 8\,GB VRAM} (7,934\,MiB, zero offload!) for \textbf{+54.2\% faster decode} (74.6 vs.\ 48.4\,t/s) and \textbf{+77.0\% faster prefill} (1,138 vs.\ 643\,t/s), and \textbf{+35.9\% faster 124K decode} (44.8 vs.\ 32.9\,t/s).
+\subsection{Real 4\,GB/8\,GB Laptops \& $\le$8\,GB Long-Context Speedups}
+On a real \textbf{4\,GB consumer laptop} (\texttt{NVIDIA RTX 3050 Ti Laptop GPU 4\,GB}, \texttt{Ryzen 5 6600H}, 16\,GB RAM, plugged-in CUDA P0 6000\,MHz, 59.3\,W; Figure~\ref{fig:v2_engram}b and Table~\ref{tab:laptop_v2}), attaching \texttt{SubMoE-Inkling-v2-memory.engram} (2.174\,GB RAM) with \texttt{\dd engram-gate-threshold 0.25} adds \textbf{only +10\,MiB GPU VRAM} and incurs only \textbf{$-$2.8\%} (16K: $31.41 \to 30.52$\,t/s) to \textbf{$-$3.1\%} (64K: $28.76 \to 27.87$\,t/s) decode overhead. Independently, on a real \textbf{8\,GB Windows 11 laptop} (\texttt{RTX 5060 Laptop 8\,GB}, \texttt{Ryzen 7 8745HX}, 32\,GB RAM, stock \texttt{llama.cpp b13435} CUDA; PR~\#4), pinning the 3-pass Loop Core on GPU with an outer-12 MoE cache (\texttt{-lm none}) sustains filled-context throughput of \textbf{695 read / 53.2 write\,t/s} at 16K (61.8--63.1 short), \textbf{569 / 40.7\,t/s} at 64K (41.2 at \texttt{-ub 512}), and \textbf{406 / 29.4\,t/s} at 124K (31.0 at \texttt{-ub 512}), outperforming static outer-layer splits by $+6\%$ to $+19\%$ at every context length while avoiding WDDM shared-memory spill. Across 54 \texttt{RX 9070 XT} Vulkan runs (40 full-GPU + 14 strict $\le 8$\,GB \texttt{-ub 256} runs; Table~\ref{tab:laptop_v2}), \texttt{ECRP} pruning further eliminates CPU offload: \texttt{v2-Lite-K104} (7.65\,GB) fits \textbf{32K 100\% on 8\,GB VRAM} (7,776\,MiB, 1,180\,pp / 79.4\,tg) and runs \textbf{+35.3\% faster at 64K} (65.4 vs.\ 48.4\,t/s), while \texttt{UltraLite-K96} (7.16\,GB) fits \textbf{64K 100\% on 8\,GB VRAM} (7,934\,MiB, zero offload) for \textbf{+54.2\% faster decode} (74.6 vs.\ 48.4\,t/s), \textbf{+77.0\% faster prefill} (1,138 vs.\ 643\,t/s), and \textbf{+35.9\% faster 124K decode} (44.8 vs.\ 32.9\,t/s).
 
 \begin{table}[t]
 \centering
 \scriptsize
-\caption{Real-hardware throughput: (top) \textbf{4\,GB RTX 3050 Ti Laptop} CUDA P0 (\texttt{-cmoe} cache); (bottom) strict \textbf{$\le 8$\,GB VRAM cap} on \texttt{RX 9070 XT} Vulkan (\texttt{-ub 256}, filled 32K--124K contexts).}
+\renewcommand{\arraystretch}{0.94}
+\caption{Real-hardware throughput: (top) \textbf{4\,GB RTX 3050 Ti Laptop} CUDA P0; (middle) independent \textbf{8\,GB RTX 5060 Laptop} Windows 11 CUDA \texttt{b13435} (filled-context, outer-12 cache, PR~\#4); (bottom) strict \textbf{$\le 8$\,GB VRAM cap} on \texttt{RX 9070 XT} Vulkan (\texttt{-ub 256}, 32K--124K).}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{llrrrr}
 \toprule
@@ -229,6 +231,10 @@ On a real \textbf{4\,GB consumer laptop} (\texttt{NVIDIA RTX 3050 Ti Laptop GPU 
 4\,GB Laptop 16K & \textbf{+ v2 Engram ($\tau^*=0.25$)} & \textbf{3,676\,MiB} & 54.2\,t/s & \textbf{30.52\,t/s} & \textbf{$-$2.8\% (+10M)} \\
 4\,GB Laptop 64K & v1 OFF (7.98\,GB) & 3,834\,MiB & 48.6\,t/s & \textbf{28.76\,t/s} & --- \\
 4\,GB Laptop 64K & \textbf{+ v2 Engram ($\tau^*=0.25$)} & \textbf{3,844\,MiB} & 44.7\,t/s & \textbf{27.87\,t/s} & \textbf{$-$3.1\% (+10M)} \\
+\midrule
+8\,GB Win11 16K & v1 Outer-12 + 2.0G cache & 7,227\,MiB & \textbf{695\,t/s} & \textbf{53.2\,t/s} & \textbf{+6\% vs.\ 2L} \\
+8\,GB Win11 64K & v1 Outer-12 + 1.5G cache & 7,573\,MiB & \textbf{569\,t/s} & \textbf{40.7\,t/s} & \textbf{+15\% vs.\ 5L} \\
+8\,GB Win11 124K & v1 Outer-12 + 0.8G cache & 7,534\,MiB & \textbf{406\,t/s} & \textbf{29.4\,t/s} & \textbf{+13\% vs.\ 8L} \\
 \midrule
 $\le$8\,GB VK 32K & v2 Flagship (7.98+G) & 7,914\,MiB & 968\,t/s & 75.6\,t/s & offload \\
 $\le$8\,GB VK 32K & \textbf{v2-Lite-K104 (7.65\,GB)} & \textbf{7,776\,MiB} & \textbf{1,180\,t/s} & \textbf{79.4\,t/s} & \textbf{0 offload (+22\% pp)} \\
@@ -251,6 +257,7 @@ To prevent duplicated effort, Table~\ref{tab:negatives} documents seven negative
 \begin{table}[t]
 \centering
 \scriptsize
+\renewcommand{\arraystretch}{0.92}
 \caption{Catalog of published negative results in \texttt{SubMoE-Inkling v2}.}
 \resizebox{\columnwidth}{!}{%
 \begin{tabular}{p{2.3cm}p{5.5cm}}
@@ -292,7 +299,7 @@ Real 4\,GB Laptop CUDA Speed Verification & RTX 3050 Ti & --- & \$0.00 \\
 \label{tab:ledger}
 \end{table}
 
-\textbf{Limitations \& Future Work.} (1)~Native 8\,GB consumer GPUs remain to be benchmarked directly (4\,GB laptop and $\le 8$\,GB-capped 11--16\,GB cards are verified). (2)~Closing the remaining $-7.39$\,pp \texttt{IFEval} gap on \texttt{v2-memory.engram} requires explicit negative-domain gate regularization ($\alpha_t \to 0$ on formatting/code), scaling grafting from 12.3M to 100M--200M+ tokens, and calibrating Q-gates directly on \texttt{v2-Lite-K104}'s $W_{\text{deq}}$ weights. (3)~Scaling \texttt{ECRP} + \texttt{Router KD} + RAM Engram to 700B+ MoEs (e.g., \texttt{DeepSeek-V4.1-Flash} 763B) offers a direct path to single-GPU 80--128\,GB deployment.
+\textbf{Limitations \& Future Work.} (1)~Native 8\,GB Windows 11 laptop throughput is now independently verified on \texttt{SubMoE-Inkling-v1} (\texttt{RTX 5060 8\,GB}, Table~\ref{tab:laptop_v2}), while native 8\,GB verification of pruned \texttt{v2-Lite-K104}/\texttt{UltraLite-K96} and Vulkan Linux laptops remains ongoing community work. (2)~Closing the remaining $-7.39$\,pp \texttt{IFEval} gap on \texttt{v2-memory.engram} requires explicit negative-domain gate regularization ($\alpha_t \to 0$ on formatting/code), scaling grafting from 12.3M to 100M--200M+ tokens, and calibrating Q-gates directly on \texttt{v2-Lite-K104}'s $W_{\text{deq}}$ weights. (3)~Scaling \texttt{ECRP} + \texttt{Router KD} + RAM Engram to 700B+ MoEs (e.g., \texttt{DeepSeek-V4.1-Flash} 763B) offers a direct path to single-GPU 80--128\,GB deployment.
 
 \section{Conclusion}
 \label{sec:conclusion}
@@ -300,9 +307,10 @@ Real 4\,GB Laptop CUDA Speed Verification & RTX 3050 Ti & --- & \$0.00 \\
 \texttt{SubMoE-Inkling v2} demonstrates that consumer-GPU MoE efficiency requires co-designing conditional memory, pass-aware expert pruning, and router calibration. Our 2-op GGML Donoho soft threshold ($\tau^*=0.25$) lifts cross-tokenizer \texttt{Qwen4-FP8} RAM Engram by $+6.00$\,pp over v1 on both \texttt{ThaiExam 250} (74.00\%) and \texttt{Thai Agent} (98.0\%) at $+10$\,MiB VRAM on a real 4\,GB laptop, while 6-pillar \texttt{ECRP} cures \emph{Arithmetic Clique Collapse} (97.50\% \texttt{GSM8K 200}) and 16-step \texttt{Looped Sigmoid-Router KD} lifts 7.65\,GB standalone \texttt{v2-Lite-K104} ($-18.75\%$ experts, 100\% stock \texttt{llama.cpp}) to 89.49\% full 1,255-item Macro5 (80.59\% \texttt{IFEval}, 97.00\% \texttt{GSM8K}, pooled parity vs.\ 20.92\,GB Qwen4 $p=0.171$) and $+35.3\%$ faster 64K $\le 8$\,GB decode, while 7.16\,GB \texttt{UltraLite-K96} fits 64K 100\% in 8\,GB VRAM ($+54.2\%$ faster decode). All weights, patches, prebuilt binaries, \texttt{submoe-serve}, and raw JSON results are released under Apache-2.0.
 
 \begingroup
-\small
+\footnotesize
 \begin{thebibliography}{14}
-\setlength{\itemsep}{1.5pt plus 0.5pt minus 0.5pt}
+\setlength{\itemsep}{0.5pt plus 0.2pt minus 0.2pt}
+\setlength{\parsep}{0pt}
 \setlength{\parskip}{0pt}
 \bibitem{submoe_splice}
 Peeranat (KIM2548TH).

@@ -47,7 +47,12 @@ struct llama_engram {
     static constexpr int MAX_ORDERS = 8;
 
     std::string path;
+#ifdef _WIN32
+    void * win_file_handle = nullptr;
+    void * win_map_handle  = nullptr;
+#else
     int    fd        = -1;
+#endif
     void * mmap_addr = nullptr;
     size_t mmap_size = 0;
 
