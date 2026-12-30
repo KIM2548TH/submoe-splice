@@ -1,0 +1,20 @@
+{
+  "tag": "S2v3-KL-tau0.40",
+  "vram_loaded_mib": 7734,
+  "mean_pp_tok_s": 173.54,
+  "mean_tg_tok_s": 84.21,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 87.91,
+      "tg_tok_s": 80.56,
+      "wall_s": 3.64
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 259.17,
+      "tg_tok_s": 87.86,
+      "wall_s": 3.0
+    }
+  ]
+}

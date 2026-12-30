@@ -1,0 +1,110 @@
+{
+  "model_tag": "V2Pro-Arm3-DropIn-2GB",
+  "mode": "full",
+  "macro_avg_pct": 91.1,
+  "total_items": 514,
+  "total_completion_tokens": 231167,
+  "overall_clean_think_pct": 98.83,
+  "total_wall_s": 896.1,
+  "overall_agg_tok_s": 258.0,
+  "tasks": {
+    "bfcl": {
+      "task": "bfcl",
+      "n": 300,
+      "correct": 269,
+      "acc_pct": 89.67,
+      "clean_think_cnt": 299,
+      "clean_think_pct": 99.67,
+      "errors": 0,
+      "prompt_tokens": 105132,
+      "completion_tokens": 86908,
+      "mean_ctok": 289.7,
+      "gen_wall_s": 362.5,
+      "agg_tok_s": 239.7,
+      "schema_valid_pct": 95.67,
+      "callable_schema_valid_pct": 95.0,
+      "native_tool_calls": 241,
+      "fallback_tool_calls": 0,
+      "by_category": {
+        "simple": {
+          "correct": 92,
+          "n": 100,
+          "pct": 92.0
+        },
+        "multiple": {
+          "correct": 69,
+          "n": 80,
+          "pct": 86.25
+        },
+        "parallel": {
+          "correct": 53,
+          "n": 60,
+          "pct": 88.33
+        },
+        "irrelevance": {
+          "correct": 55,
+          "n": 60,
+          "pct": 91.67
+        }
+      }
+    },
+    "humaneval": {
+      "task": "humaneval",
+      "n": 164,
+      "correct": 147,
+      "acc_pct": 89.63,
+      "clean_think_cnt": 160,
+      "clean_think_pct": 97.56,
+      "errors": 0,
+      "prompt_tokens": 35613,
+      "completion_tokens": 121911,
+      "mean_ctok": 743.4,
+      "gen_wall_s": 411.2,
+      "agg_tok_s": 296.5,
+      "base_pass1_pct": 89.63,
+      "plus_pass1_pct": 84.15,
+      "err_breakdown": {
+        "none": 147,
+        "assertion": 11,
+        "syntax": 3,
+        "runtime": 3
+      }
+    },
+    "thai_agent": {
+      "task": "thai_agent",
+      "n": 50,
+      "correct": 47,
+      "acc_pct": 94.0,
+      "clean_think_cnt": 49,
+      "clean_think_pct": 98.0,
+      "errors": 0,
+      "prompt_tokens": 11646,
+      "completion_tokens": 22348,
+      "mean_ctok": 447.0,
+      "gen_wall_s": 122.4,
+      "agg_tok_s": 182.6,
+      "by_subtype": {
+        "math": {
+          "correct": 15,
+          "n": 15,
+          "pct": 100.0
+        },
+        "tool": {
+          "correct": 15,
+          "n": 15,
+          "pct": 100.0
+        },
+        "instruction": {
+          "correct": 8,
+          "n": 10,
+          "pct": 80.0
+        },
+        "logic": {
+          "correct": 9,
+          "n": 10,
+          "pct": 90.0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,327 @@
+{
+  "ppl_all": {
+    "ctrl-Blind-Q2XL-S2Attn-K104-OFF": {
+      "th_16k": 3.6948,
+      "val_en": 7.6361,
+      "val_py": 2.2622,
+      "val_th": 4.083
+    },
+    "ctrl-Blind-Q2XL-S2Attn-K104-ON": {
+      "th_16k": 3.6056,
+      "val_en": 7.618,
+      "val_py": 2.2643,
+      "val_th": 4.0148
+    },
+    "v2-Q2XL-S2Attn-K104-OFF": {
+      "th_16k": 3.7,
+      "val_en": 7.6212,
+      "val_py": 2.2655,
+      "val_th": 4.0738
+    },
+    "v2-Q2XL-S2Attn-K104-ON": {
+      "th_16k": 3.6102,
+      "val_en": 7.6112,
+      "val_py": 2.2681,
+      "val_th": 4.0174
+    },
+    "v2-Q2XL-S2Attn-K108-OFF": {
+      "th_16k": 3.6716,
+      "val_en": 7.524,
+      "val_py": 2.2306,
+      "val_th": 4.0764
+    },
+    "v2-Q2XL-S2Attn-K108-ON": {
+      "th_16k": 3.5732,
+      "val_en": 7.4944,
+      "val_py": 2.23,
+      "val_th": 4.0084
+    },
+    "v2-Q2XL-S2Attn-K96-OFF": {
+      "th_16k": 3.7748,
+      "val_en": 7.951,
+      "val_py": 2.3346,
+      "val_th": 4.2046
+    },
+    "v2-Q2XL-S2Attn-K96-ON": {
+      "th_16k": 3.6689,
+      "val_en": 7.9165,
+      "val_py": 2.3278,
+      "val_th": 4.1295
+    },
+    "v2-S2v3-K104-OFF": {
+      "th_16k": 3.8446,
+      "val_en": 8.01,
+      "val_py": 2.3198,
+      "val_th": 4.2172
+    },
+    "v2-S2v3-K104-ON": {
+      "th_16k": 3.7338,
+      "val_en": 7.9839,
+      "val_py": 2.3182,
+      "val_th": 4.12
+    }
+  },
+  "rows": [
+    {
+      "arm": "REF:Standalone-OFF-7.98GB",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": 77.08,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 35,
+          "acc": 87.5,
+          "ctok": 262.8
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 30,
+          "acc": 93.75,
+          "ctok": 750.1,
+          "plus_acc": 84.38
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 539.9
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 446.6
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 36,
+          "acc": 75.0,
+          "ctok": 905.1
+        },
+        "macro5": 91.25
+      }
+    },
+    {
+      "arm": "REF:Inkling-Base-9.14GB",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": null,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 29,
+          "acc": 72.5,
+          "ctok": 248.7
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 28,
+          "acc": 87.5,
+          "ctok": 695.3,
+          "plus_acc": 81.25
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 493.2
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 425.5
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 42,
+          "acc": 87.5,
+          "ctok": 1056.5
+        },
+        "macro5": 89.5
+      }
+    },
+    {
+      "arm": "REF:V2KL-Arm3-7.98GB+Eng",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": 79.17,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 31,
+          "acc": 77.5,
+          "ctok": 263.3
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 30,
+          "acc": 93.75,
+          "ctok": 738.6,
+          "plus_acc": 90.62
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 19,
+          "acc": 95.0,
+          "ctok": 492.0
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 419.1
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 41,
+          "acc": 85.42,
+          "ctok": 1078.2
+        },
+        "macro5": 90.33
+      }
+    },
+    {
+      "arm": "ctrl-Blind-Q2XL-S2Attn-K104-ON",
+      "vram": 7426,
+      "tg_s": 81.38,
+      "ppl": {
+        "th_16k": 3.6056,
+        "val_en": 7.618,
+        "val_py": 2.2643,
+        "val_th": 4.0148
+      },
+      "thai48": 81.25,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 33,
+          "acc": 82.5,
+          "ctok": 268.0
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 30,
+          "acc": 93.75,
+          "ctok": 721.0,
+          "plus_acc": 84.38
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 19,
+          "acc": 95.0,
+          "ctok": 503.9
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 429.7
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 33,
+          "acc": 68.75,
+          "ctok": 1085.9
+        },
+        "macro5": 88.0
+      }
+    },
+    {
+      "arm": "v2-Q2XL-S2Attn-K104-ON",
+      "vram": 7426,
+      "tg_s": 81.13,
+      "ppl": {
+        "th_16k": 3.6102,
+        "val_en": 7.6112,
+        "val_py": 2.2681,
+        "val_th": 4.0174
+      },
+      "thai48": 77.08,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 32,
+          "acc": 80.0,
+          "ctok": 316.2
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 29,
+          "acc": 90.62,
+          "ctok": 733.9,
+          "plus_acc": 87.5
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 420.9
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 449.2
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 33,
+          "acc": 68.75,
+          "ctok": 1124.8
+        },
+        "macro5": 87.87
+      }
+    },
+    {
+      "arm": "v2-Q2XL-S2Attn-K108-ON",
+      "vram": 7662,
+      "tg_s": 81.47,
+      "ppl": {
+        "th_16k": 3.5732,
+        "val_en": 7.4944,
+        "val_py": 2.23,
+        "val_th": 4.0084
+      },
+      "thai48": 72.92,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 33,
+          "acc": 82.5,
+          "ctok": 257.9
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 29,
+          "acc": 90.62,
+          "ctok": 692.3,
+          "plus_acc": 87.5
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 419.2
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 419.7
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 37,
+          "acc": 77.08,
+          "ctok": 965.2
+        },
+        "macro5": 90.04
+      }
+    }
+  ]
+}

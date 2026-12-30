@@ -1,0 +1,22 @@
+{
+  "tag": "V2KL-Arm3-DropIn-2GB",
+  "vram_loaded_mib": 7734,
+  "mean_pp_tok_s": 157.1,
+  "mean_tg_tok_s": 83.5,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 58.03,
+      "tg_tok_s": 79.08,
+      "wall_s": 3.94,
+      "vram_loaded_mib": 7734
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 256.17,
+      "tg_tok_s": 87.91,
+      "wall_s": 3.0,
+      "vram_loaded_mib": 7734
+    }
+  ]
+}

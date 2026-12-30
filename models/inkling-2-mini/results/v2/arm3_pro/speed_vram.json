@@ -1,0 +1,22 @@
+{
+  "tag": "V2Pro-Arm3-DropIn-2GB",
+  "vram_loaded_mib": 7734,
+  "mean_pp_tok_s": 166.91,
+  "mean_tg_tok_s": 83.43,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 78.97,
+      "tg_tok_s": 78.92,
+      "wall_s": 3.76,
+      "vram_loaded_mib": 7734
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 254.84,
+      "tg_tok_s": 87.93,
+      "wall_s": 3.0,
+      "vram_loaded_mib": 7734
+    }
+  ]
+}

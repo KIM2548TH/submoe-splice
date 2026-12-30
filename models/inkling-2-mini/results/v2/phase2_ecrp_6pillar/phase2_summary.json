@@ -1,0 +1,324 @@
+{
+  "gate_tau": 0.25,
+  "layer_scale": 1.0,
+  "pillars": [
+    "th",
+    "en",
+    "py",
+    "tool",
+    "ifeval",
+    "math"
+  ],
+  "lora_info": {
+    "lora_pt": "/home/s6710110055/submoe-inkling2-loop/ckpts/s2v3/final_lora.pt",
+    "r": 32,
+    "alpha": 64.0,
+    "scale": 2.0,
+    "merged_modules": 120,
+    "rel_norm_min": 0.001741,
+    "rel_norm_mean": 0.00397,
+    "rel_norm_max": 0.008599
+  },
+  "base_k128_off": {
+    "th": 3.8243,
+    "en": 6.2174,
+    "py": 2.3645,
+    "tool": 15.3553,
+    "ifeval": 4.3203,
+    "math": 2.4154,
+    "macro5": 6.4164,
+    "macro6": 5.7495,
+    "reason3": 6.1139
+  },
+  "base_k128_on": {
+    "th": 3.7881,
+    "en": 6.2052,
+    "py": 2.3584,
+    "tool": 10.1447,
+    "ifeval": 4.2139,
+    "math": 2.4028,
+    "macro5": 5.3421,
+    "macro6": 4.8522,
+    "reason3": 4.7799
+  },
+  "ecrp_verify_rows": [
+    {
+      "keep_k": 108,
+      "best_ecrp": "ECRP_Guarded",
+      "best_overall": "BlindON_PA",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.8391,
+          "en": 6.3915,
+          "py": 2.4261,
+          "tool": 10.4045,
+          "ifeval": 4.3069,
+          "math": 2.3936,
+          "macro5": 5.4736,
+          "macro6": 4.9603,
+          "reason3": 4.8828
+        },
+        "ECRP_Pure": {
+          "th": 3.8491,
+          "en": 6.3763,
+          "py": 2.4179,
+          "tool": 10.6501,
+          "ifeval": 4.3214,
+          "math": 2.3928,
+          "macro5": 5.523,
+          "macro6": 5.0013,
+          "reason3": 4.9455
+        },
+        "ECRP_Guarded": {
+          "th": 3.849,
+          "en": 6.3827,
+          "py": 2.4182,
+          "tool": 10.5823,
+          "ifeval": 4.3087,
+          "math": 2.392,
+          "macro5": 5.5082,
+          "macro6": 4.9888,
+          "reason3": 4.9253
+        }
+      }
+    },
+    {
+      "keep_k": 104,
+      "best_ecrp": "ECRP_Pure",
+      "best_overall": "ECRP_Pure",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.8619,
+          "en": 6.4569,
+          "py": 2.4523,
+          "tool": 11.0361,
+          "ifeval": 4.4017,
+          "math": 2.3981,
+          "macro5": 5.6418,
+          "macro6": 5.1012,
+          "reason3": 5.072
+        },
+        "ECRP_Pure": {
+          "th": 3.8656,
+          "en": 6.4641,
+          "py": 2.4539,
+          "tool": 10.9657,
+          "ifeval": 4.3737,
+          "math": 2.3959,
+          "macro5": 5.6246,
+          "macro6": 5.0865,
+          "reason3": 5.0473
+        },
+        "ECRP_Guarded": {
+          "th": 3.8669,
+          "en": 6.4596,
+          "py": 2.452,
+          "tool": 10.9839,
+          "ifeval": 4.373,
+          "math": 2.3969,
+          "macro5": 5.6271,
+          "macro6": 5.0887,
+          "reason3": 5.0514
+        }
+      }
+    },
+    {
+      "keep_k": 96,
+      "best_ecrp": "ECRP_Guarded",
+      "best_overall": "BlindON_PA",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.9392,
+          "en": 6.6637,
+          "py": 2.5108,
+          "tool": 15.0298,
+          "ifeval": 4.4532,
+          "math": 2.3854,
+          "macro5": 6.5193,
+          "macro6": 5.8304,
+          "reason3": 6.0948
+        },
+        "ECRP_Pure": {
+          "th": 3.9431,
+          "en": 6.6492,
+          "py": 2.5102,
+          "tool": 15.2889,
+          "ifeval": 4.4521,
+          "math": 2.3877,
+          "macro5": 6.5687,
+          "macro6": 5.8719,
+          "reason3": 6.1597
+        },
+        "ECRP_Guarded": {
+          "th": 3.9428,
+          "en": 6.6562,
+          "py": 2.5113,
+          "tool": 15.2019,
+          "ifeval": 4.4411,
+          "math": 2.3869,
+          "macro5": 6.5507,
+          "macro6": 5.8567,
+          "reason3": 6.1353
+        }
+      }
+    }
+  ],
+  "ecrp_winners": {
+    "K108": {
+      "best_ecrp": "ECRP_Guarded",
+      "best_overall": "BlindON_PA"
+    },
+    "K104": {
+      "best_ecrp": "ECRP_Pure",
+      "best_overall": "ECRP_Pure"
+    },
+    "K96": {
+      "best_ecrp": "ECRP_Guarded",
+      "best_overall": "BlindON_PA"
+    }
+  },
+  "arith_audit": {
+    "K108": {
+      "hits": 8,
+      "total": 8,
+      "details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nAnswer:",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nQuestion 2",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nCompute",
+          "gold": "12100",
+          "ok": true
+        }
+      }
+    },
+    "K104": {
+      "hits": 8,
+      "total": 8,
+      "details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nCompute 75",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nQuestion 2",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nThe",
+          "gold": "12100",
+          "ok": true
+        }
+      }
+    },
+    "K96": {
+      "hits": 8,
+      "total": 8,
+      "details": {
+        "200+25": {
+          "pred": "225.\n\nAnswer:",
+          "gold": "225",
+          "ok": true
+        },
+        "75*8": {
+          "pred": "600.\n\nCompute 75",
+          "gold": "600",
+          "ok": true
+        },
+        "30/6": {
+          "pred": "5.\n\nAnswer:",
+          "gold": "5",
+          "ok": true
+        },
+        "126+54": {
+          "pred": "180.\n\nCompute 126",
+          "gold": "180",
+          "ok": true
+        },
+        "80*120": {
+          "pred": "9600.\n\nCompute",
+          "gold": "9600",
+          "ok": true
+        },
+        "120/20": {
+          "pred": "6.\n\nAnswer:",
+          "gold": "6",
+          "ok": true
+        },
+        "7*18+9*12": {
+          "pred": "234.\n\nAnswer:",
+          "gold": "234",
+          "ok": true
+        },
+        "10000*1.21": {
+          "pred": "12100.0\n\nCompute",
+          "gold": "12100",
+          "ok": true
+        }
+      }
+    }
+  },
+  "mora_results": {},
+  "bias_std_min": 0.013014,
+  "bias_std_max": 0.113924,
+  "total_minutes": 15.45
+}

@@ -1,0 +1,22 @@
+{
+  "tag": "V2Pro-Arm4-AttnLoRA200-2GB",
+  "vram_loaded_mib": 7734,
+  "mean_pp_tok_s": 172.42,
+  "mean_tg_tok_s": 82.62,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 85.98,
+      "tg_tok_s": 77.41,
+      "wall_s": 3.78,
+      "vram_loaded_mib": 7734
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 258.86,
+      "tg_tok_s": 87.84,
+      "wall_s": 3.0,
+      "vram_loaded_mib": 7734
+    }
+  ]
+}

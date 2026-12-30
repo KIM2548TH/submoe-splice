@@ -1,0 +1,20 @@
+{
+  "tag": "v2-Q2XL-S2Attn-K104-ON",
+  "vram_loaded_mib": 7426,
+  "mean_pp_tok_s": 160.61,
+  "mean_tg_tok_s": 81.13,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 68.88,
+      "tg_tok_s": 76.72,
+      "wall_s": 3.93
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 252.33,
+      "tg_tok_s": 85.55,
+      "wall_s": 3.09
+    }
+  ]
+}

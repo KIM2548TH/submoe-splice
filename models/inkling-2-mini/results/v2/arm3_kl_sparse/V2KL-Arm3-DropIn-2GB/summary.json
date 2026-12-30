@@ -1,0 +1,43 @@
+{
+  "model_tag": "V2KL-Arm3-DropIn-2GB",
+  "mode": "full",
+  "macro_avg_pct": 84.59,
+  "total_items": 741,
+  "total_completion_tokens": 658242,
+  "overall_clean_think_pct": 86.5,
+  "total_wall_s": 2132.4,
+  "overall_agg_tok_s": 308.7,
+  "tasks": {
+    "ifeval": {
+      "task": "ifeval",
+      "n": 541,
+      "correct": 404,
+      "acc_pct": 74.68,
+      "clean_think_cnt": 441,
+      "clean_think_pct": 81.52,
+      "errors": 0,
+      "prompt_tokens": 34683,
+      "completion_tokens": 566257,
+      "mean_ctok": 1046.7,
+      "gen_wall_s": 1831.1,
+      "agg_tok_s": 309.2,
+      "prompt_strict_pct": 74.68,
+      "inst_strict_pct": 81.65,
+      "prompt_loose_pct": 79.11
+    },
+    "gsm8k": {
+      "task": "gsm8k",
+      "n": 200,
+      "correct": 189,
+      "acc_pct": 94.5,
+      "clean_think_cnt": 200,
+      "clean_think_pct": 100.0,
+      "errors": 0,
+      "prompt_tokens": 21199,
+      "completion_tokens": 91985,
+      "mean_ctok": 459.9,
+      "gen_wall_s": 301.3,
+      "agg_tok_s": 305.3
+    }
+  }
+}

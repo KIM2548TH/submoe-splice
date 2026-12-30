@@ -1,0 +1,47 @@
+--- /home/kimbiaw/local_llm/submoe-splice/models/inkling-2-mini/llama_cpp_engram/llama-engram.cpp	2026-12-28 12:47:20.597787196 +0700
++++ /home/kimbiaw/local_llm/submoe-splice/models/inkling-2-mini/llama_cpp_engram/v2_soft_threshold/llama-engram.cpp	2026-12-30 02:32:14.315121403 +0700
+@@ -69,7 +69,10 @@
+     }
+ }
+ 
+-std::unique_ptr<llama_engram> llama_engram::load(const char * fpath, const llama_model & model, const char * layer_scales_spec) {
++std::unique_ptr<llama_engram> llama_engram::load(const char * fpath, const llama_model & model, const char * layer_scales_spec, float gate_threshold) {
++    if (gate_threshold < 0.0f || gate_threshold >= 1.0f) {
++        throw std::runtime_error(format("llama_engram: --engram-gate-threshold=%.4f must be in [0.0, 1.0)", gate_threshold));
++    }
+     auto eng = std::make_unique<llama_engram>();
+     eng->path = fpath;
+ 
+@@ -130,6 +133,7 @@
+     for (uint32_t si = 0; si < eng->n_sites; ++si) {
+         eng->sites[si].layer_idx = site_ids[si];
+         eng->sites[si].scale = 1.0f;
++        eng->sites[si].gate_threshold = gate_threshold;
+     }
+     apply_layer_scales_spec(eng->sites, layer_scales_spec);
+ 
+@@ -246,11 +250,12 @@
+         if (oi) ord_str += ",";
+         ord_str += std::to_string(eng->orders[oi]);
+     }
+-    LLAMA_LOG_INFO("llama_engram: loaded '%s' (active=%u/%u, scales=[%s], active_mmap=%.3f GB / %.3f GB file, device Q-gate=%.2f MiB, 0.00 MiB table VRAM, orders=[%s], buckets=%u, max_ratio=%.3f)\n",
++    LLAMA_LOG_INFO("llama_engram: loaded '%s' (active=%u/%u, scales=[%s], gate_tau=%.3f, active_mmap=%.3f GB / %.3f GB file, device Q-gate=%.2f MiB, 0.00 MiB table VRAM, orders=[%s], buckets=%u, max_ratio=%.3f)\n",
+             fpath,
+             eng->n_active_sites,
+             eng->n_sites,
+             sites_str.c_str(),
++            gate_threshold,
+             (double) active_mmap_bytes / 1e9,
+             (double) eng->mmap_size / 1e9,
+             (double) total_vram_bytes / (1024.0 * 1024.0),
+@@ -275,6 +280,10 @@
+     q                   = ggml_mul(ctx0, ggml_rms_norm(ctx0, q, 1e-6f), s.w_q_norm);
+     ggml_tensor * dot   = ggml_sum_rows(ctx0, ggml_mul(ctx0, q, k_in));
+     ggml_tensor * gate  = ggml_sigmoid(ctx0, dot);
++    if (s.gate_threshold > 0.0f && s.gate_threshold < 1.0f) {
++        const float inv = 1.0f / (1.0f - s.gate_threshold);
++        gate = ggml_relu(ctx0, ggml_scale_bias(ctx0, gate, inv, -s.gate_threshold * inv));
++    }
+     ggml_tensor * delta = ggml_mul(ctx0, v_in, gate);
+ 
+     // Smooth norm clamp matching PyTorch:

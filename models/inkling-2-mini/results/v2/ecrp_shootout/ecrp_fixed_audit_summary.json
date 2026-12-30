@@ -1,0 +1,109 @@
+{
+  "fix_description": "Removed buggy 0.5*cos_eng over-discount and un-normalized max(); replaced with Clean Pass-Aware 5-Pillar Dynamic ECRP_Pure & Reasoning-Guarded ECRP_Guarded",
+  "verify_rows": [
+    {
+      "keep_k": 112,
+      "winner": "ECRP_Guarded",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.8364,
+          "en": 6.2897,
+          "py": 2.4132,
+          "tool": 38.132,
+          "ifeval": 5.4323,
+          "macro5": 11.2207,
+          "reason3": 15.3258
+        },
+        "ECRP_Pure": {
+          "th": 3.8342,
+          "en": 6.2913,
+          "py": 2.4138,
+          "tool": 37.9844,
+          "ifeval": 5.4666,
+          "macro5": 11.1981,
+          "reason3": 15.2883
+        },
+        "ECRP_Guarded": {
+          "th": 3.8326,
+          "en": 6.2914,
+          "py": 2.4107,
+          "tool": 37.8648,
+          "ifeval": 5.4688,
+          "macro5": 11.1737,
+          "reason3": 15.2481
+        }
+      }
+    },
+    {
+      "keep_k": 108,
+      "winner": "ECRP_Pure",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.8597,
+          "en": 6.3251,
+          "py": 2.4416,
+          "tool": 41.6658,
+          "ifeval": 5.4702,
+          "macro5": 11.9525,
+          "reason3": 16.5259
+        },
+        "ECRP_Pure": {
+          "th": 3.8567,
+          "en": 6.3192,
+          "py": 2.4414,
+          "tool": 41.2899,
+          "ifeval": 5.5014,
+          "macro5": 11.8817,
+          "reason3": 16.4109
+        },
+        "ECRP_Guarded": {
+          "th": 3.8563,
+          "en": 6.3245,
+          "py": 2.4388,
+          "tool": 41.4343,
+          "ifeval": 5.5045,
+          "macro5": 11.9117,
+          "reason3": 16.4592
+        }
+      }
+    },
+    {
+      "keep_k": 104,
+      "winner": "ECRP_Pure",
+      "results": {
+        "BlindON_PA": {
+          "th": 3.871,
+          "en": 6.4063,
+          "py": 2.4669,
+          "tool": 41.0363,
+          "ifeval": 5.4157,
+          "macro5": 11.8392,
+          "reason3": 16.3063
+        },
+        "ECRP_Pure": {
+          "th": 3.8701,
+          "en": 6.3991,
+          "py": 2.4697,
+          "tool": 40.8834,
+          "ifeval": 5.3547,
+          "macro5": 11.7954,
+          "reason3": 16.2359
+        },
+        "ECRP_Guarded": {
+          "th": 3.8738,
+          "en": 6.4008,
+          "py": 2.4682,
+          "tool": 41.1261,
+          "ifeval": 5.3549,
+          "macro5": 11.8448,
+          "reason3": 16.3164
+        }
+      }
+    }
+  ],
+  "winners": {
+    "K112": "ECRP_Guarded",
+    "K108": "ECRP_Pure",
+    "K104": "ECRP_Pure"
+  }
+}

@@ -1,0 +1,48 @@
+{
+  "run": true,
+  "gate_threshold_pct": 90.0,
+  "chosen_key": "OneShot6P-K108",
+  "chosen_k": 108,
+  "tag": "V2-OneShot6P-K108-Tau025",
+  "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2/v2-Q2XL-S2Attn-K108.gguf",
+  "size_gb": 7.9017,
+  "macro5_220": 90.04,
+  "bias_binary_check": {
+    "min_std": 0.0134,
+    "max_std": 0.1118,
+    "layers_verified": 24
+  },
+  "candidates": [
+    {
+      "key": "OneShot6P-K108",
+      "arm": "v2-Q2XL-S2Attn-K108-ON",
+      "tag": "V2-OneShot6P-K108-Tau025",
+      "k": 108,
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2/v2-Q2XL-S2Attn-K108.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.9017,
+      "macro5_220": 90.04
+    },
+    {
+      "key": "IterMoRA-K108",
+      "arm": "v2-IterMoRA-Q2XL-K108-ON",
+      "tag": "V2-IterMoRA-K108-Tau025",
+      "k": 108,
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_itermora/v2-IterMoRA-Q2XL-S2Attn-K108.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.9017,
+      "macro5_220": 87.46
+    },
+    {
+      "key": "IterMoRA-K104",
+      "arm": "v2-IterMoRA-Q2XL-K104-ON",
+      "tag": "V2-IterMoRA-K104-Tau025",
+      "k": 104,
+      "gguf": "/home/s6710110055/submoe-inkling2-loop/v2_pro_eval/pruned_models_v2_itermora/v2-IterMoRA-Q2XL-S2Attn-K104.gguf",
+      "gguf_exists": true,
+      "size_gb": 7.6543,
+      "macro5_220": 86.75
+    }
+  ],
+  "reason": "Highest Macro5 in pruned pool: OneShot6P-K108 (90.04%, 7.9017GB)"
+}

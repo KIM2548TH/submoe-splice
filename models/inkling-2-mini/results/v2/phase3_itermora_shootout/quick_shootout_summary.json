@@ -1,0 +1,265 @@
+{
+  "ppl_all": {
+    "v2-IterMoRA-Q2XL-K104-OFF": {
+      "th_16k": 3.7122,
+      "val_en": 7.6597,
+      "val_py": 2.26,
+      "val_th": 4.0936
+    },
+    "v2-IterMoRA-Q2XL-K104-ON": {
+      "th_16k": 3.6126,
+      "val_en": 7.6373,
+      "val_py": 2.2588,
+      "val_th": 4.036
+    },
+    "v2-IterMoRA-Q2XL-K108-OFF": {
+      "th_16k": 3.6776,
+      "val_en": 7.4984,
+      "val_py": 2.2211,
+      "val_th": 4.0542
+    },
+    "v2-IterMoRA-Q2XL-K108-ON": {
+      "th_16k": 3.5843,
+      "val_en": 7.4767,
+      "val_py": 2.2178,
+      "val_th": 3.9912
+    }
+  },
+  "rows": [
+    {
+      "arm": "REF:Standalone-OFF-7.98GB",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": 77.08,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 35,
+          "acc": 87.5,
+          "ctok": 262.8
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 30,
+          "acc": 93.75,
+          "ctok": 750.1,
+          "plus_acc": 84.38
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 539.9
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 446.6
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 36,
+          "acc": 75.0,
+          "ctok": 905.1
+        },
+        "macro5": 91.25
+      }
+    },
+    {
+      "arm": "REF:Inkling-Base-9.14GB",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": null,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 29,
+          "acc": 72.5,
+          "ctok": 248.7
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 28,
+          "acc": 87.5,
+          "ctok": 695.3,
+          "plus_acc": 81.25
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 493.2
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 425.5
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 42,
+          "acc": 87.5,
+          "ctok": 1056.5
+        },
+        "macro5": 89.5
+      }
+    },
+    {
+      "arm": "REF:V2KL-Arm3-7.98GB+Eng",
+      "vram": null,
+      "tg_s": null,
+      "ppl": {},
+      "thai48": 79.17,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 31,
+          "acc": 77.5,
+          "ctok": 263.3
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 30,
+          "acc": 93.75,
+          "ctok": 738.6,
+          "plus_acc": 90.62
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 19,
+          "acc": 95.0,
+          "ctok": 492.0
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 419.1
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 41,
+          "acc": 85.42,
+          "ctok": 1078.2
+        },
+        "macro5": 90.33
+      }
+    },
+    {
+      "arm": "v2-IterMoRA-Q2XL-K104-ON",
+      "vram": 7426,
+      "tg_s": 80.98,
+      "ppl": {
+        "th_16k": 3.6126,
+        "val_en": 7.6373,
+        "val_py": 2.2588,
+        "val_th": 4.036
+      },
+      "thai48": 72.92,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 31,
+          "acc": 77.5,
+          "ctok": 298.2
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 28,
+          "acc": 87.5,
+          "ctok": 735.5,
+          "plus_acc": 84.38
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 471.4
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 408.4
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 33,
+          "acc": 68.75,
+          "ctok": 981.1
+        },
+        "macro5": 86.75
+      }
+    },
+    {
+      "arm": "v2-IterMoRA-Q2XL-K108-OFF",
+      "vram": 7649,
+      "tg_s": 83.36,
+      "ppl": {
+        "th_16k": 3.6776,
+        "val_en": 7.4984,
+        "val_py": 2.2211,
+        "val_th": 4.0542
+      },
+      "thai48": 81.25,
+      "exp72": {
+        "bfcl": {
+          "n": 34,
+          "c": 28,
+          "acc": 82.35,
+          "ctok": 202.8
+        }
+      }
+    },
+    {
+      "arm": "v2-IterMoRA-Q2XL-K108-ON",
+      "vram": 7662,
+      "tg_s": 81.87,
+      "ppl": {
+        "th_16k": 3.5843,
+        "val_en": 7.4767,
+        "val_py": 2.2178,
+        "val_th": 3.9912
+      },
+      "thai48": 75.0,
+      "exp72": {
+        "bfcl": {
+          "n": 40,
+          "c": 32,
+          "acc": 80.0,
+          "ctok": 274.2
+        },
+        "humaneval": {
+          "n": 32,
+          "c": 29,
+          "acc": 90.62,
+          "ctok": 691.8,
+          "plus_acc": 81.25
+        },
+        "thai_agent": {
+          "n": 20,
+          "c": 20,
+          "acc": 100.0,
+          "ctok": 493.1
+        },
+        "gsm8k": {
+          "n": 32,
+          "c": 32,
+          "acc": 100.0,
+          "ctok": 376.8
+        },
+        "ifeval": {
+          "n": 48,
+          "c": 32,
+          "acc": 66.67,
+          "ctok": 1004.0
+        },
+        "macro5": 87.46
+      }
+    }
+  ]
+}

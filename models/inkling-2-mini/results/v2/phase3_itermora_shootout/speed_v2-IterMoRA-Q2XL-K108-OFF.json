@@ -1,0 +1,20 @@
+{
+  "tag": "v2-IterMoRA-Q2XL-K108-OFF",
+  "vram_loaded_mib": 7649,
+  "mean_pp_tok_s": 173.99,
+  "mean_tg_tok_s": 83.36,
+  "probes": [
+    {
+      "prompt": "th_tcp",
+      "pp_tok_s": 80.71,
+      "tg_tok_s": 79.42,
+      "wall_s": 3.72
+    },
+    {
+      "prompt": "en_code",
+      "pp_tok_s": 267.28,
+      "tg_tok_s": 87.3,
+      "wall_s": 3.02
+    }
+  ]
+}
