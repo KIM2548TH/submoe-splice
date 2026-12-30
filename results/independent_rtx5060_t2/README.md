@@ -41,7 +41,8 @@ between models, GPU 48-53 °C. Raw JSON in `speed/`.
 | Unsloth UD-IQ2_XXS | **719** | 27.7 | 25.8, 27.7, 28.2, 24.9, 27.9 |
 
 - On an 8 GB GPU, T2 generates as fast as the 2-bit models (27.7-30.2 tok/s, within run-to-run noise) and ~24% faster than Q4_K_S. Prefill is 31% slower than UD-IQ2_XXS.
-- The GSQ models total 35-43 GB with the Q8_0 n-gram table, which is more than this machine's 32 GB RAM. A first pass with `-ncmoe 40` (all experts in RAM) gave unstable numbers that fell run after run (e.g. T2 tg 19.4 -> 9.7 -> 5.4 tok/s), consistent with paging. Those numbers are not reported. On 32 GB machines the 11.5 GB IQ4_NL n-gram shard that Unsloth ships matters as much as the MoE quant choice.
+- A first pass with `-ncmoe 40` (all experts in RAM) gave unstable numbers that fell run after run (T2 tg 19.4 -> 9.7 -> 5.4 tok/s), so those numbers are not in the table.
+- **Correction, 30 December 2026:** this page used to blame that slowdown on paging, because the GSQ models total 35-43 GB with the Q8_0 n-gram table and this machine has 32 GB RAM. The raw data does not support that. UD-IQ2_XXS, 23.4 GB in total, slowed down in the same way in the same pass (tg 19.3 -> 12.6 -> 9.7 tok/s). The cause is not known, and this test does not show that a smaller n-gram shard is faster on a 32 GB machine.
 
 ## Takeaways
 1. T2 does what the v2.6 README says within the GSQ-RCO family: a drop-in GGUF between IQ2_S and Q4_K_S in size and quality, with 2-bit-class generation speed on an 8 GB GPU.

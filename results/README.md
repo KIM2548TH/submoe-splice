@@ -28,7 +28,7 @@ Experiments are separated cleanly by model family:
 | **Exp 54 & 52** | `GTX 1080 Ti` (6 GB cap) + `i9-7980XE` | Full step-time breakdown (`GPU wait 37%`, `submit 22%`, `CPU experts 17–20%`, `n-gram 0.1%`) | [`exp54_wait_profile/`](exp54_wait_profile/README.md) · [`exp52_step_profile/`](exp52_step_profile/README.md) |
 | **Exp 48 & 50** | `GTX 1660 SUPER` `6 GB` | `v2` vs `T2` batch & in-graph cache tuning (`48.7 / 41.5 tok/s`) | [`exp48_gtx1660s_batch/`](exp48_gtx1660s_batch/README.md) · [`exp50_gtx1660s_in_graph/`](exp50_gtx1660s_in_graph/README.md) |
 | **Exp 30–33, 47** | `4 / 6 / 8 GB` tiers & prefill tuning | Multi-tier E2E speed sweeps, MTP tuning, small-GPU prefill | [`exp33_e2e_4_6_8gb/`](exp33_e2e_4_6_8gb/README.md) · [`exp47_prefill_small_gpu/`](exp47_prefill_small_gpu/README.md) |
-| **Independent** | Community `RTX 5060 Laptop` & `Colab A100` | Third-party verification runs | [`independent_rtx5060_t2/`](independent_rtx5060_t2/README.md) · [`independent_colab_a100/`](independent_colab_a100/README.md) |
+| **Independent** | Community `RTX 5060 Laptop` & `Colab A100` | Third-party verification runs | [`independent_rtx5060_inkling/`](independent_rtx5060_inkling/README.md) · [`independent_rtx5060_t2/`](independent_rtx5060_t2/README.md) · [`independent_colab_a100/`](independent_colab_a100/README.md) |
 
 ## 3. Published Negative Results (What Did *Not* Work)
 

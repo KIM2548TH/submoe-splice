@@ -1,0 +1,199 @@
+{
+ "measured": "2026-12-30",
+ "command": "submoe-serve -m SubMoE-Inkling-v1.gguf --llama-server llama-server.exe --ctx N --auto-tune --retune --dry-run",
+ "commit": "e9a8ef3",
+ "runs": [
+  {
+   "context": 16384,
+   "chosen": {
+    "offload_count": 1,
+    "moe_cache_mib": 0,
+    "moe_cache_cpu_share": null,
+    "load_mode": null,
+    "ub_size": 256,
+    "effective_free_mib": 142,
+    "code_tps": 8.41,
+    "prose_tps": 8.42,
+    "score": 8.41
+   },
+   "probes_in_order": [
+    {
+     "ok": false,
+     "offload_count": 0,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 68,
+     "pp_tps": 53.49,
+     "code_tps": 7.75,
+     "prose_tps": 8.14,
+     "error": "exceeded VRAM safety floor (effective_free=68 MiB < 100 MiB)"
+    },
+    {
+     "ok": true,
+     "offload_count": 1,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 142,
+     "pp_tps": 61.09,
+     "code_tps": 8.41,
+     "prose_tps": 8.42
+    }
+   ]
+  },
+  {
+   "context": 65536,
+   "chosen": {
+    "offload_count": 12,
+    "moe_cache_mib": 1500,
+    "moe_cache_cpu_share": 0.0,
+    "load_mode": "none",
+    "ub_size": 1024,
+    "effective_free_mib": 102,
+    "code_tps": 60.05,
+    "prose_tps": 57.43,
+    "score": 58.73
+   },
+   "probes_in_order": [
+    {
+     "ok": true,
+     "offload_count": 3,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 138,
+     "pp_tps": 58.07,
+     "code_tps": 8.16,
+     "prose_tps": 8.21
+    },
+    {
+     "ok": true,
+     "offload_count": 12,
+     "cache_mib": 1500,
+     "cpu_share": 0.0,
+     "load_mode": "none",
+     "ub_size": 1024,
+     "free_mib": 102,
+     "pp_tps": 656.82,
+     "code_tps": 60.05,
+     "prose_tps": 57.43
+    },
+    {
+     "ok": false,
+     "offload_count": 12,
+     "cache_mib": 1500,
+     "cpu_share": 0.9,
+     "ub_size": 1024,
+     "free_mib": 86,
+     "pp_tps": 659.02,
+     "code_tps": 53.61,
+     "prose_tps": 48.8,
+     "error": "exceeded VRAM safety floor (effective_free=86 MiB < 100 MiB)"
+    },
+    {
+     "ok": true,
+     "offload_count": 12,
+     "cache_mib": 1100,
+     "cpu_share": 0.9,
+     "ub_size": 1024,
+     "free_mib": 497,
+     "pp_tps": 636.46,
+     "code_tps": 51.52,
+     "prose_tps": 50.11
+    }
+   ]
+  },
+  {
+   "context": 126976,
+   "chosen": {
+    "offload_count": 12,
+    "moe_cache_mib": 400,
+    "moe_cache_cpu_share": 0.9,
+    "load_mode": null,
+    "ub_size": 1024,
+    "effective_free_mib": 297,
+    "code_tps": 45.71,
+    "prose_tps": 44.19,
+    "score": 44.94
+   },
+   "probes_in_order": [
+    {
+     "ok": false,
+     "offload_count": 6,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 85,
+     "pp_tps": 350.11,
+     "code_tps": 38.45,
+     "prose_tps": 41.43,
+     "error": "exceeded VRAM safety floor (effective_free=85 MiB < 100 MiB)"
+    },
+    {
+     "ok": false,
+     "offload_count": 7,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 87,
+     "pp_tps": 342.64,
+     "code_tps": 39.64,
+     "prose_tps": 39.69,
+     "error": "exceeded VRAM safety floor (effective_free=87 MiB < 100 MiB)"
+    },
+    {
+     "ok": true,
+     "offload_count": 8,
+     "cache_mib": 0,
+     "ub_size": 256,
+     "free_mib": 281,
+     "pp_tps": 318.01,
+     "code_tps": 37.16,
+     "prose_tps": 37.96
+    },
+    {
+     "ok": true,
+     "offload_count": 8,
+     "cache_mib": 0,
+     "ub_size": 512,
+     "free_mib": 131,
+     "pp_tps": 392.57,
+     "code_tps": 35.66,
+     "prose_tps": 37.78
+    },
+    {
+     "ok": false,
+     "offload_count": 12,
+     "cache_mib": 800,
+     "cpu_share": 0.0,
+     "load_mode": "none",
+     "ub_size": 1024,
+     "free_mib": 91,
+     "pp_tps": 605.67,
+     "code_tps": 55.51,
+     "prose_tps": 51.11,
+     "error": "exceeded VRAM safety floor (effective_free=91 MiB < 100 MiB)"
+    },
+    {
+     "ok": true,
+     "offload_count": 12,
+     "cache_mib": 400,
+     "cpu_share": 0.0,
+     "load_mode": "none",
+     "ub_size": 1024,
+     "free_mib": 297,
+     "pp_tps": 629.98,
+     "code_tps": 44.53,
+     "prose_tps": 41.08
+    },
+    {
+     "ok": true,
+     "offload_count": 12,
+     "cache_mib": 400,
+     "cpu_share": 0.9,
+     "ub_size": 1024,
+     "free_mib": 297,
+     "pp_tps": 644.56,
+     "code_tps": 45.71,
+     "prose_tps": 44.19
+    }
+   ]
+  }
+ ]
+}
