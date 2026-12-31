@@ -184,11 +184,14 @@ jobs:
         if: matrix.platform == 'windows' && matrix.backend == 'cuda'
         shell: cmd
         run: |
-          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath`) do set "VSINSTALLDIR=%%i"
-          echo Using Visual Studio at: %VSINSTALLDIR%
-          call "%VSINSTALLDIR%\VC\Auxiliary\Build\vcvarsall.bat" x64
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvarsall.bat" x64
+          if errorlevel 1 exit /b 1
+          where cl.exe
           if errorlevel 1 exit /b 1
           cmake -S llama-src -B build -G "Ninja Multi-Config" ^
+            -DCMAKE_C_COMPILER=cl ^
+            -DCMAKE_CXX_COMPILER=cl ^
+            -DBUILD_SHARED_LIBS=ON ^
             -DGGML_CUDA=ON ^
             -DGGML_CUDA_CCCL_VERSION=v3.4.3 ^
             -DCMAKE_CUDA_ARCHITECTURES="61-real;75-real;80-real;86-real;89-real;89-virtual" ^
