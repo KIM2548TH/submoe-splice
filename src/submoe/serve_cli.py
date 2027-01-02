@@ -242,12 +242,14 @@ def llama_supports_engram_threshold(bin_path: str) -> bool:
 
 
 def resolve_engram_gate_threshold(engram_file: Optional[str], gate_threshold: Optional[float]) -> Optional[float]:
-    """Defaults to tau=0.25 for SubMoE-Inkling v2 Engram sidecars unless explicitly overridden."""
+    """Defaults to tau=0.15 for v3 Engram sidecars and tau=0.25 for v2 Engram sidecars unless explicitly overridden."""
     if not engram_file:
         return None
     if gate_threshold is not None:
         return float(gate_threshold)
     base = os.path.basename(str(engram_file)).lower()
+    if "v3" in base:
+        return 0.15
     if "v2" in base or "kl-sparse" in base or "kl_sparse" in base:
         return 0.25
     return None
@@ -1938,9 +1940,9 @@ def main() -> None:
     parser.add_argument("--moe-cache-cpu-share", type=float, default=None, help="Override --moe-cache-cpu-share (default 0.90; 0 with -lm none)")
     parser.add_argument("--load-mode", default=None, help="Override -lm ('none' keeps experts in RAM on CUDA)")
     parser.add_argument("--mtp-n-max", type=int, default=None, help="Override --spec-draft-n-max (Qwen4)")
-    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v2-memory.engram; requires patched llama.cpp)")
+    parser.add_argument("--engram-file", default=None, help="Optional RAM-resident Engram sidecar for Inkling-2-Mini (e.g. SubMoE-Inkling-v3-memory.engram; requires patched llama.cpp)")
     parser.add_argument("--engram-layer-scales", default=None, help="Optional Engram layer scale spec (e.g. '*:0.7' for a weaker effect)")
-    parser.add_argument("--engram-gate-threshold", type=float, default=None, help="Optional Donoho soft-threshold tau for Engram Q-gate ReLU((g-tau)/(1-tau)) (auto-defaults to 0.25 for v2 Engram sidecars; pass 0 to disable)")
+    parser.add_argument("--engram-gate-threshold", type=float, default=None, help="Optional Donoho soft-threshold tau for Engram Q-gate ReLU((g-tau)/(1-tau)) (auto-defaults to 0.15 for v3 and 0.25 for v2 Engram sidecars; pass 0 to disable)")
     parser.add_argument("--reasoning-budget", type=int, default=None, help="Optional thinking token budget for Inkling-2-Mini (e.g. 768 or -1 for unlimited)")
     parser.add_argument("--offload-layers", type=int, default=None, help="Override number of outer MoE layers offloaded to CPU RAM for Inkling-2-Mini")
     parser.add_argument("--ngram", action="store_true", help="Inkling-2-Mini: guess ahead from text already in the chat. Much faster when it repeats long code or text, a little slower at times otherwise")

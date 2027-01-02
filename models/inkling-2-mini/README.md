@@ -1,6 +1,6 @@
-# SubMoE-Inkling v2 — 26.4B Looped MoE in `7.16–7.98 GB` + Sparse-Gated RAM Engram (`4–8 GB` GPUs)
+# SubMoE-Inkling v3 — 26.4B Looped MoE in `7.16–7.98 GB` + Low-Collision Static-Only RAM Engram (`4–8 GB` GPUs)
 
-**Smaller (`7.65 GB` Lite with `-18.75%` experts pruned via ECRP + Looped Sigmoid-Router KD; `7.16 GB` UltraLite; `7.98 GB` v1 Flagship) · Smarter (`+6.00 pp` Thai Exam & `98.0%` Thai Agent via Cross-Tokenizer Qwen4-FP8 RAM Engram + 2-op Donoho Soft-Thresholding `τ*=0.25`) · Plug-and-Play (100% stock `llama.cpp`, Ollama, LM Studio for `.gguf`; 1-command `submoe-serve` with auto `τ=0.25` for `.engram`).**
+**Compact (`7.65 GB` Lite with `-18.75%` experts pruned via ECRP + Looped Sigmoid-Router KD; `7.16 GB` UltraLite; `7.98 GB` Flagship) · High-Parity Memory (`v3` Low-Collision Static-Only RAM Engram rescues `IFEval +9.61 pp` over v2, reaching `92.25%` Macro5 & `88.92%` Pooled 1,255 at `0 MiB` extra GPU VRAM) · Plug-and-Play (100% stock `llama.cpp`, Ollama, LM Studio for `.gguf`; 1-command `submoe-serve` with auto `τ=0.15` for `v3` `.engram`).**
 
 [![See inside the model](https://img.shields.io/badge/Explorer-see%20inside%20the%20model-teal.svg)](https://kim2548th.github.io/submoe-explorer/?f=ink)
 [![Paper: SubMoE-Inkling v2 PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20v2%20PDF-red.svg)](paper/submoe_loop_engram.pdf)
@@ -10,7 +10,19 @@
 
 ---
 
-## What's New in `SubMoE-Inkling v2` (30 December 2026)
+## What's New in `SubMoE-Inkling v3` (2 January 2027) — Low-Collision Static-Only Engram Grafting
+
+- **`SubMoE-Inkling-v3-memory.engram` (`3.28 GB` RAM/mmap, `0 MiB` extra GPU VRAM [`7,734 MiB` total], `--engram-gate-threshold 0.15`):**
+  - **Root-Cause Fix for v2's `IFEval` Trade-off:** v2 mixed Python code into a saturated `2.10M`-bucket table (`98%` occupancy), causing hash collisions on English formatting and logic tokens. **`v3`** uses **Low-Collision Static-Only Engram Grafting**: (1) **`21.50M` decontaminated static prose tokens** (`th_wiki + th_news + en_wiki`, `0%` code/tool/math/IFEval, `0%` test overlap), (2) **4× wider `8,388,593`-bucket table** (`orders=[3,4,5]`, `head_dim=32`, `min_hits=2`, `19×` higher raw structural separation, `2.67×` fewer CPU FLOPs, **0 code changes to `llama-engram.cpp`**), and (3) **Phase 1 + Phase 2 Joint Table & Negative-Domain Q-Gate Lock (`τ = 0.15`)**.
+  - **Full `1,805`-item verified (`Exp 72 = 1,255` + `ThaiExam = 250` + `Unseen = 300`):**
+    - **`IFEval 541`:** jumps **`+9.61 pp`** over v2 (`74.12% → 83.73% @768`, `82.99% @unlim`, `p = 0.00013***`), beating both Standalone-OFF (`81.52%`) and `20.92 GB Qwen4 Q4_K_S` (`79.48% / 80.59%`).
+    - **`Macro5 = 92.25%` (`92.10% @unlim`) & `Pooled 1,255 = 88.92%` (`1,116/1,255`):** leads Standalone-OFF (`88.21%`) and `20.92 GB Qwen4 Q4_K_S` (`87.65% / 88.13%`), winning **`+3.39 pp` (`+51` net items, `p = 0.0036**`)** over v2 across all `1,505` paired items (`BFCL 89.0%`, `HumanEval 94.51% / HE+ 87.80%`, `GSM8K 96.0%`, `ThaiAgent 98.0%`).
+    - **Native `llama-perplexity` & Speed:** improves all three corpora (`th_16k -1.33%`, `py_16k -0.17%`, `en_24k -0.005%`) at identical **`7,734 MiB` GPU VRAM** and slightly faster decode (`85.21` vs `84.22 tok/s`).
+    - **Unseen `300`:** `MATH-500 (100) = 75.00%`, `MMLU-Pro (200) = 71.00%` (`Unseen Pooled = 72.33%`).
+    - **Honest notes:** `ThaiExam 250` scores `72.00% (180/250)` vs `v2 74.00% (185/250)` (`-2.00 pp, p = 0.458 ns`, statistically indistinguishable), and RAM table size is `3.28 GB` vs `v2`'s `2.17 GB`.
+- **`submoe-serve` Auto-Threshold Update:** Automatically applies `--engram-gate-threshold 0.15` for `v3` Engram files and `0.25` for `v2` Engram files (`97/97` tests passing).
+
+### Previous Release: `SubMoE-Inkling v2` (30 December 2026)
 
 1. **`SubMoE-Inkling-v2-memory.engram` (`2.17 GB` RAM, `+10 MiB` GPU VRAM, `--engram-gate-threshold 0.25`):**
    - Cross-tokenizer grafted from `Qwen4-35B-A3B-FP8` (`L15→L2, Final→L5`) + KL-Budget Sparsity + our **2-op GGML inference-time Donoho soft threshold** $\tilde{\alpha}_t = \operatorname{ReLU}((\alpha_t - \tau)/(1-\tau))$ (`0.00 MiB` extra VRAM, native Vulkan/CUDA/Metal/CPU).
@@ -31,8 +43,9 @@
 
 | Released File | Size | VRAM (4K) | Stock `llama.cpp`? | Best Use Case |
 |---|---:|---:|:---:|---|
-| **`SubMoE-Inkling-v1.gguf`** *(unchanged!)* | `7.98 GB` | `7,724 MiB` | ✅ Yes | **Default all-round 8 GB flagship** (`91.87%` Full 1,255 Macro5, ties 20.92 GB Qwen4, `IFEval 81.52%`) |
-| **`SubMoE-Inkling-v2-memory.engram`** | `2.17 GB` *(RAM)* | `+10–13 MiB` | Patched `llama-server` | **Optional Thai Knowledge & Thai Agent sidecar** (`ThaiExam 74.0%`, `ThaiAgent 98.0%`, `BFCL 89.0%`, auto `τ=0.25`) |
+| **`SubMoE-Inkling-v3-memory.engram`** *(recommended sidecar)* | `3.28 GB` *(RAM)* | `+10 MiB` (`7,734 MiB`) | Patched `llama-server` | **v3 Low-Collision Static-Only RAM Engram** (`IFEval 83.73%`, `Macro5 92.25%`, `Pooled 1,255 88.92%`, `ThaiAgent 98.0%`, auto `τ=0.15`) |
+| **`SubMoE-Inkling-v1.gguf`** *(unchanged!)* | `7.98 GB` | `7,724 MiB` | ✅ Yes | **Default all-round 8 GB flagship** (`91.87%` Full 1,255 Macro5 standalone; pairs directly with `v3-memory.engram`) |
+| `SubMoE-Inkling-v2-memory.engram` | `2.17 GB` *(RAM)* | `+10–13 MiB` | Patched `llama-server` | Previous v2 KL-sparse sidecar (`ThaiExam 74.0%`, `ThaiAgent 98.0%`, auto `τ=0.25`; kept for tighter-RAM setups) |
 | **`SubMoE-Inkling-v2-Lite-K104.gguf`** | `7.65 GB` | `7,413 MiB` | ✅ Yes | **Best compact Standalone (`-18.8%` experts + Router KD)** — **`89.49%` Full 1,255 (`IFEval 80.59%`, `GSM8K 97.0%`)**, fits **`32K` 100% in 8 GB** & **`+35%` faster `64K`!** |
 | **`SubMoE-Inkling-v2-K108.gguf`** | `7.90 GB` | `7,649 MiB` | ✅ Yes | Full 1,505-verified `ECRP` (`GSM8K 97.50%` 🏆, best Thai PPL `3.573` with Engram, `ThaiExam 73.6%`) |
 | **`SubMoE-Inkling-v2-UltraLite-K96.gguf`** | `7.16 GB` | `6,941 MiB` | ✅ Yes | **Ultra-Lite (`-25%` experts + Router KD)** — fits **`64K` 100% in 8 GB (`7,934 MiB`, `+54%` faster decode `74.6 t/s`!)**, `90.17%` Quick-220 |
@@ -53,10 +66,10 @@ submoe-serve --hf kim2548TH/SubMoE-Inkling-GGUF --ctx 16384 --auto-tune
 # 2) New Compact Lite Model (7.65 GB, -18.8% experts + Router KD, 100% stock llama.cpp!)
 submoe-serve -m SubMoE-Inkling-v2-Lite-K104.gguf --ctx 16384 --auto-tune
 
-# 3) Flagship + v2 Thai RAM Engram (auto-applies --engram-gate-threshold 0.25!)
+# 3) Flagship + v3 Low-Collision RAM Engram (auto-applies --engram-gate-threshold 0.15!)
 submoe-serve \
   -m SubMoE-Inkling-v1.gguf \
-  --engram-file SubMoE-Inkling-v2-memory.engram \
+  --engram-file SubMoE-Inkling-v3-memory.engram \
   --ctx 16384 --reasoning-budget 768
 ```
 *(Need a patched `llama-server` for `--engram-file`? Grab the prebuilt Linux x86\_64 Vulkan binary from our [GitHub Releases](https://github.com/KIM2548TH/submoe-splice/releases) or build CUDA/Vulkan in 2 minutes using [`llama_cpp_engram/README.md`](llama_cpp_engram/README.md).)*
@@ -91,7 +104,8 @@ llama-server -m SubMoE-Inkling-v2-Lite-K104.gguf \
 | Base `Inkling-2-Mini` (`UD-Q2_K_XL`) | `9.14 GB` | `8,832 MiB` | — | — | `81.67%` | **`85.21%`** | `92.68 / 88.41%` | **`97.50%`** | **`98.0%`** | `90.78%` | `91.01%` |
 | **`SubMoE-Inkling-v1.gguf` (OFF)** | **`7.98 GB`** | **`7,724 MiB`** | `3.744` | `73.20%` | `89.00%` | **`81.52%`** | **`96.34`** / `87.80%` | `96.50%` | `96.0%` | **`93.78%`** | **`91.87%`** |
 | `v1 + v1-memory` *(old scratch)* | `7.98+2.17G` | `7,737 MiB` | `-2.54%` | `68.00%` | **`89.67%`** | `79.48%` | `93.29 / 87.20%` | `95.50%` | `92.0%` | `91.65%` | `89.99%` |
-| **`v1 + v2-memory (τ*=0.25)` 🏆** | **`7.98+2.17G`** | **`7,734 MiB`** | `-2.33%` | **`74.00%`** | **`89.00%`** | `74.12%` | `92.07` / **`88.41%`** | `96.00%` | **`98.0%`** | **`93.02%`** | `89.84%` |
+| **`v1 + v3-memory (τ=0.15)`** | **`7.98+3.28G`** | **`7,734 MiB`** | `-1.33%` | `72.00%` | **`89.00%`** | **`83.73%`** | **`94.51`** / `87.80%` | `96.00%` | **`98.0%`** | **`93.84%`** | **`92.25%`** |
+| `v1 + v2-memory (τ*=0.25)` | `7.98+2.17G` | `7,734 MiB` | `-2.33%` | **`74.00%`** | **`89.00%`** | `74.12%` | `92.07` / **`88.41%`** | `96.00%` | **`98.0%`** | `93.02%` | `89.84%` |
 | **`v2-Lite-K104` (OFF, Router KD) 🏆** | **`7.65 GB`** | **`7,413 MiB`** | `3.708` | `70.40%` | `85.00%` | **`80.59%`** | `90.85` / **`87.80%`** | **`97.00%`** | `94.0%` | `89.95%` | **`89.49%`** |
 | **`v2-K108` + `v2-memory (τ*=0.25)`** | **`7.90+2.17G`** | **`7,662 MiB`** | **`3.573`** 🏆 | `73.60%` | `85.67%` | `73.75%` | `92.07 / 87.20%` | **`97.50%`** 🏆 | `92.0%` | `89.91%` | `88.20%` |
 

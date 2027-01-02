@@ -208,7 +208,19 @@ class InklingDetectionAndOffload(unittest.TestCase):
         self.assertNotIn("--spec-type", cmd)
         self.assertNotIn("--engram-gate-threshold", cmd)
 
-    def test_v2_engram_auto_defaults_soft_threshold_and_allows_override(self):
+    def test_v2_and_v3_engram_auto_default_soft_threshold_and_allow_override(self):
+        # v3 Engram automatically defaults to Donoho soft-threshold tau=0.15
+        cmd_v3, prof_v3, _ = S.build_llama_command(
+            vram_mib=8192,
+            model="SubMoE-Inkling-v1.gguf",
+            ctx=16384,
+            backend="CUDA",
+            engram_file="SubMoE-Inkling-v3-memory.engram",
+        )
+        self.assertAlmostEqual(prof_v3["engram_gate_threshold"], 0.15)
+        self.assertIn("--engram-gate-threshold", cmd_v3)
+        self.assertEqual(cmd_v3[cmd_v3.index("--engram-gate-threshold") + 1], "0.15")
+
         # v2 Engram automatically defaults to Donoho soft-threshold tau=0.25
         cmd_v2, prof_v2, _ = S.build_llama_command(
             vram_mib=8192,

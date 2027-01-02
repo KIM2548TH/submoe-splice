@@ -4,7 +4,7 @@
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
 [![Technique: Auto-MLF Engram Pruning](https://img.shields.io/badge/Technique-Auto--MLF%20Engram%20Pruning-purple.svg)](#engram-conditioned-moe-pruning-auto-mlf--harc)
 [![Models: SubMoE-Qwen4 & SubMoE-Inkling](https://img.shields.io/badge/Models-SubMoE--Qwen4%20%26%20SubMoE--Inkling-orange.svg)](#the-models)
-[![Tests: 93/93 Passing](https://img.shields.io/badge/tests-93%2F93%20passing-brightgreen.svg)](tests)
+[![Tests: 97/97 Passing](https://img.shields.io/badge/tests-97%2F97%20passing-brightgreen.svg)](tests)
 [![Paper: Qwen4 Auto-MLF PDF](https://img.shields.io/badge/Paper-Qwen4%20Auto--MLF%20PDF-red.svg)](paper/submoe_splice.pdf)
 [![Paper: SubMoE-Inkling v2 PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20v2%20PDF-red.svg)](models/inkling-2-mini/paper/submoe_loop_engram.pdf)
 [![HF: Qwen4-Auto-MLF-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--MLF-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
@@ -53,7 +53,7 @@ flowchart LR
 | Name | Size | Technique | Made for | Based on | Download |
 |---|---:|---|---|---|---|
 | **SubMoE-Qwen4-MLF-v2.1-12GB** *(flagship)* | **`11.71 GB`** *(+lazy PLE Shard-2)* | **`SubMoE-Splice` + `Auto-MLF` + `HARC`** | **12 GB full-GPU up to 128K** | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [Paper PDF](paper/submoe_splice.pdf) · [details](models/qwen4-35b-a3b/README.md) |
-| **SubMoE-Inkling v2** | `7.16–7.98 GB` *(+2.17 GB RAM Engram opt.)* | `SubMoE-Splice` + `ECRP` + Grafted Engram | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
+| **SubMoE-Inkling v3** *(new)* | `7.16–7.98 GB` *(+3.28 GB Low-Collision RAM Engram)* | `SubMoE-Splice` + **Low-Collision Static-Only Engram Grafting (`v3`)** | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
 | **SubMoE-Qwen4 v2** | 15.28 GB | `SubMoE-Splice` (whole-tensor) | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
 | SubMoE-Qwen4 v1 | 15.12 GB | `SubMoE-Splice` (whole-tensor) | the same | Qwen4-35B-A3B | same page |
 | SubMoE-Qwen3 v1 | 12.11 GB | `SubMoE-Splice` (whole-tensor) | the same | Qwen3-30B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
@@ -64,8 +64,10 @@ All experiments are listed in [`results/README.md`](results/README.md).
 
 ---
 
-## What's new (2 January 2027) — `SubMoE-Qwen4-MLF-v2.1-12GB` (`Auto-MLF` + `0.8s` Closed-Form `HARC025`, 12 GB Full-GPU up to `128K`)
+## What's new (2 January 2027) — `SubMoE-Inkling v3` (Low-Collision Static-Only Engram) & `SubMoE-Qwen4-MLF-v2.1-12GB` (`Auto-MLF` + `HARC`)
 
+- **`SubMoE-Inkling-v3-memory.engram` (`3.28 GB` RAM/mmap, `0 MiB` extra GPU VRAM [`7,734 MiB` total], `--engram-gate-threshold 0.15`):** Replaces v2's `2.1M`-bucket mixed table with **Low-Collision Static-Only Engram Grafting** (`21.50M` decontaminated static prose tokens, `0%` code/tool/math/IFEval, `8.39M` prime buckets, `head_dim=32`, Phase 1 + Phase 2 Joint Table & Negative-Domain Q-Gate Lock, `0` code changes to `llama-engram.cpp`).
+  - **Eliminates v2's `IFEval` trade-off & wins `+51` net items over v2 across `1,505` paired items (`p = 0.0036**`):** **`IFEval 541` jumps `+9.61 pp`** (`74.12% → 83.73% @768`, `82.99% @unlim`, `p = 0.00013***`), reaching **`Macro5 = 92.25%`** and **`Pooled 1,255 = 88.92%`** (`1,116/1,255`, ahead of both Standalone-OFF `88.21%` and `20.92 GB Qwen4 Q4_K_S 87.65%`!), **`BFCL 300 = 89.00%`**, **`HumanEval 164 = 94.51% (HE+ 87.80%)`**, **`GSM8K 200 = 96.00%`**, **`ThaiAgent 50 = 98.00%`**, **`Unseen 300 = 72.33%`** (`MATH-500 75.0%`, `MMLU-Pro 71.0%`), and faster single-GPU decode than v2 (`85.2` vs `84.2 tok/s`). *Honest note:* `ThaiExam 250` scores `72.00%` vs `v2 74.00%` (`-2.00 pp, p = 0.458 ns`, statistically indistinguishable), and host RAM/mmap size is `3.28 GB` vs `v2`'s `2.17 GB`. `submoe-serve` now auto-applies `τ=0.15` for `v3` Engram files.
 - **`SubMoE-Qwen4-MLF-v2.1-12GB` (`11.71 GB` active Shard-1, `$0` retraining, `0` extra bytes, 100% stock `llama.cpp`):** Combines our finer multi-bit knapsack base (`B13.5`, `13.50 GB`), **Engram-Conditioned Memory–Logic Factorization (`Auto-MLF`, `256 → 216` experts, `0.742%` orth. error)**, and a **0.8-second single-pass closed-form `HARC` router calibration patch (`η=0.25`)**. Slashes 6-domain held-out PPL **`GM6` by `-8.65%`** vs. `MLF-v1` (`3.7619 → 3.4366`, beating unpruned `15.28 GB T2-Fast-v2` `3.6375`!).
 - **Statistical Parity with `1.78×` Larger `20.92 GB Q4_K_S` Across ALL `1,505` Shared Items (`temp=0.0, seed=42`):**
   - **`Core 1,255 @768 = 87.09%`** (`1,093/1,255`, **`p = 0.579 ns` vs. `Q4_K_S 87.65%`**), **`@unlim = 86.93%`** (**`p = 0.195 ns` vs. `Q4_K_S 88.13%`**), **`Pooled 1,505 = 85.71%`** (`p = 0.453 ns` vs. `Q4_K_S 86.38%`), zero statistically significant loss on any task!
