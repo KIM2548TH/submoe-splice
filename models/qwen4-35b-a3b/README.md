@@ -1,6 +1,6 @@
 # SubMoE-Qwen4 (`Auto-MLF` Engram-Conditioned Pruning & `SubMoE-Splice`) and SubMoE-Qwen3
 
-> **Our Original Breakthrough Built on `SubMoE-Splice`: Engram-Conditioned MoE Pruning (`Auto-MLF` + `0.8s` Closed-Form `HARC`) — zero retraining, zero re-quantization, 100% stock `llama.cpp`.**  
+> **Engram-Conditioned MoE Pruning (`Auto-MLF` + `0.8s` Closed-Form `HARC`) built on top of `SubMoE-Splice` — zero retraining, zero re-quantization, stock `llama.cpp`.**  
 > **Flagship 12 GB Release:** **`SubMoE-Qwen4-MLF-v2.1-12GB`** (**`11.71 GB`** active Shard-1) — exploits Qwen4's native `21.76 GB` PLE Engram (`0 MiB` GPU VRAM) as the 257th protected memory atom inside a `257 × 257` Schur-Complement OMP pruner (`256 → 216` experts) + `0.8s` closed-form `HARC025` router calibration. Fits **`4K–128K` full-GPU under `12.0 GiB` (`10.54–11.87 GiB`, `113–127 tok/s` pure non-MTP, `30/30 = 100%` Bilingual NIAH up to `128K` @ `11.73 GiB`)** while achieving **statistical parity with `1.78×` larger `20.92 GB Q4_K_S` across all `1,505` shared items** (`Pooled 1,255`: `87.09%` @768 `p = 0.579`, `86.93%` @unlim `p = 0.195`; `IFEval 541`: `80.41%` beating `Q4_K_S`; unseen `MATH-500`: `79.0%` beating `15.28 GB` Base!).
 
 *(For a looped-MoE model that fits an 8 GB card, see [SubMoE-Inkling](../inkling-2-mini/README.md).)*

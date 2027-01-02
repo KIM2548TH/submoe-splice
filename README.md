@@ -2,7 +2,7 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
-[![Technique: Auto-MLF Engram Pruning](https://img.shields.io/badge/Technique-Auto--MLF%20Engram%20Pruning-purple.svg)](#core-breakthrough-engram-conditioned-moe-pruning-auto-mlf--harc)
+[![Technique: Auto-MLF Engram Pruning](https://img.shields.io/badge/Technique-Auto--MLF%20Engram%20Pruning-purple.svg)](#engram-conditioned-moe-pruning-auto-mlf--harc)
 [![Models: SubMoE-Qwen4 & SubMoE-Inkling](https://img.shields.io/badge/Models-SubMoE--Qwen4%20%26%20SubMoE--Inkling-orange.svg)](#the-models)
 [![Tests: 93/93 Passing](https://img.shields.io/badge/tests-93%2F93%20passing-brightgreen.svg)](tests)
 [![Paper: Qwen4 Auto-MLF PDF](https://img.shields.io/badge/Paper-Qwen4%20Auto--MLF%20PDF-red.svg)](paper/submoe_splice.pdf)
@@ -17,13 +17,13 @@
 
 ---
 
-## Core Breakthrough: Engram-Conditioned MoE Pruning (`Auto-MLF` + `HARC`)
+## Engram-Conditioned MoE Pruning (`Auto-MLF` + `HARC`)
 
-Built directly on top of our zero-requantize **`SubMoE-Splice`** foundation, **`Auto-MLF`** (*Automatic Memory–Logic Factorization*) is our original, **training-free, domain-weight-free MoE expert pruning method** that exploits a model's native **Engram / Per-Layer-Embedding (PLE) n-gram memory table** to break the **12 GB full-GPU VRAM barrier** on `Qwen4-35B-A3B` in **100% stock `llama.cpp`**.
+Building directly on top of **`SubMoE-Splice`**'s zero-requantize GGUF splicing, **`Auto-MLF`** (*Automatic Memory–Logic Factorization*) is a **training-free, domain-weight-free MoE expert pruning approach** that accounts for a model's native **Engram / Per-Layer-Embedding (PLE) n-gram memory table** so `Qwen4-35B-A3B` can run full-GPU under **12 GB VRAM** in **stock `llama.cpp`**.
 
-### Why It's New (And Why Standard MoE Pruners Lose Reasoning)
-- **The Structural Insight:** Modern hybrid-memory MoEs like `Qwen4-35B-A3B` already store static lexical and encyclopedic facts in a `21.76 GB` native **PLE Engram table** (`blk.1.ple_*`, streamed lazily from host RAM/NVMe at **`0 MiB` GPU VRAM** via `-lzm auto -lm none`). Standard MoE pruners (frequency/magnitude REAP or fixed domain mixtures) ignore this Engram channel and blindly delete irreplaceable reasoning experts.
-- **Our 3-Stage Pipeline Built on `SubMoE-Splice` (`$0` Retraining, Zero Re-Quantization, Zero Custom Runtime):**
+### Motivation & Method
+- **The Structural Observation:** Hybrid-memory MoEs like `Qwen4-35B-A3B` already store static lexical and encyclopedic facts in a `21.76 GB` native **PLE Engram table** (`blk.1.ple_*`, streamed lazily from host RAM/NVMe at **`0 MiB` GPU VRAM** via `-lzm auto -lm none`). Standard MoE pruners (frequency/magnitude REAP or fixed domain mixtures) ignore this Engram channel and can delete reasoning experts instead of memory-redundant ones.
+- **3-Stage Pipeline Built on `SubMoE-Splice` (`$0` Retraining, Zero Re-Quantization, Zero Custom Runtime):**
   1. **Foundation (`SubMoE-Splice` Knapsack Base `B13.5`, `13.50 GB`):** Whole-tensor bit-exact GGUF splicing combines `GSQ-RCO` 2/3/4-bit donor tensors without re-quantizing, so reaching sub-12 GB requires only a gentle **`-15.6%` expert cut (`256 → 216`)** instead of destructive `-28%` to `-50%` pruning.
   2. **Engram-Conditioned Pruning (`Auto-MLF`):** Three forward passes over a flat unlabeled text pool (zero hardcoded domain weights) measure: (a) Full `PLE-ON` Gram correlations across all 40 layers, (b) `Local-16` **Context Sensitivity (`CtxSens`)** to distinguish long-range compositional logic from local lexical lookups, and (c) **Causal `PLE-OFF`** intervention (zeroing `ple_gated_value` & `ple_conv_out`) to measure exact Engram substitution (`ΔPLE`, empirically **`58.6%` global causal shift**). Treating the PLE Engram as the **protected 257th memory atom** inside an exact **`257 × 257` Gram matrix**, Rank-1 **Schur-Complement OMP** (`e_orth = 1 / P_ii`) slices redundant *memory-like* experts straight out of raw quantized GGUF tensors while protecting orthogonal *logic* experts (**`0.742%` mean residual error** across all 40 layers).
   3. **`0.8s` Closed-Form `HARC` Router Calibration (`0` Extra Bytes):** A single-pass non-negative ridge projection of pruned experts onto surviving neighbors patches `ffn_gate_inp.weight` in-place in `0.8` seconds (`$0` SGD), rescuing **`+2.96 pp` on `IFEval 541`** (`77.45% → 80.41%`, beating `20.92 GB Q4_K_S`!).
@@ -34,7 +34,7 @@ flowchart LR
         D["Official GSQ-RCO GGUFs\n(Q4_K_S 20.92 GB + IQ2_S 13.39 GB)"] --> SP["SubMoE-Splice Knapsack\nBit-Exact Whole-Tensor Base\nT2-Fast-v2 (15.28 GB) -> B13.5 (13.50 GB)"]
     end
 
-    subgraph Stage2["Stage 2: Our Original Auto-MLF + HARC (Zero Training)"]
+    subgraph Stage2["Stage 2: Auto-MLF + HARC Pruning (Zero Training)"]
         SP --> P3["3-Pass Domain-Agnostic Profiler\nPLE-ON + Local-16 CtxSens + Causal PLE-OFF"]
         EN["Native 21.76 GB PLE Engram\n(blk.1.ple_*, 0 MiB GPU VRAM)"] -->|"257th Protected Memory Atom"| OMP
         P3 --> OMP["257x257 Schur-Complement OMP\nPrune Memory-Redundant Experts (256 -> 216)\nProtect Orthogonal Logic Experts (0.74% err)"]
