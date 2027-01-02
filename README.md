@@ -1,13 +1,14 @@
-# SubMoE: Frontier MoE & Looped-MoE Inference for 4 GB–16 GB Consumer GPUs
+# SubMoE: Engram-Conditioned MoE Pruning (`Auto-MLF`) & Zero-Requantize Splicing for 4–16 GB GPUs
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/)
-[![Models: SubMoE-Inkling & SubMoE-Qwen4](https://img.shields.io/badge/Models-SubMoE--Inkling%20%26%20SubMoE--Qwen4-orange.svg)](#the-models)
+[![Technique: Auto-MLF Engram Pruning](https://img.shields.io/badge/Technique-Auto--MLF%20Engram%20Pruning-purple.svg)](#core-breakthrough-engram-conditioned-moe-pruning-auto-mlf--harc)
+[![Models: SubMoE-Qwen4 & SubMoE-Inkling](https://img.shields.io/badge/Models-SubMoE--Qwen4%20%26%20SubMoE--Inkling-orange.svg)](#the-models)
 [![Tests: 93/93 Passing](https://img.shields.io/badge/tests-93%2F93%20passing-brightgreen.svg)](tests)
-[![Paper: Qwen4 PDF](https://img.shields.io/badge/Paper-Qwen4%20PDF-red.svg)](paper/submoe_splice.pdf)
+[![Paper: Qwen4 Auto-MLF PDF](https://img.shields.io/badge/Paper-Qwen4%20Auto--MLF%20PDF-red.svg)](paper/submoe_splice.pdf)
 [![Paper: SubMoE-Inkling v2 PDF](https://img.shields.io/badge/Paper-SubMoE--Inkling%20v2%20PDF-red.svg)](models/inkling-2-mini/paper/submoe_loop_engram.pdf)
+[![HF: Qwen4-Auto-MLF-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--MLF-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: SubMoE-Inkling](https://img.shields.io/badge/%F0%9F%A4%97%20HF-SubMoE--Inkling--GGUF-yellow.svg)](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF)
-[![HF: Qwen4-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen4--35B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF)
 [![HF: Qwen3-T2-GGUF](https://img.shields.io/badge/%F0%9F%A4%97%20HF-Qwen3--30B--A3B--SubMoE--T2-yellow.svg)](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF)
 
 [![Interactive explorer: see what is inside the models and what runs on your card](https://raw.githubusercontent.com/KIM2548TH/submoe-explorer/main/assets/preview.webp)](https://kim2548th.github.io/submoe-explorer/)
@@ -16,15 +17,46 @@
 
 ---
 
+## Core Breakthrough: Engram-Conditioned MoE Pruning (`Auto-MLF` + `HARC`)
+
+Built directly on top of our zero-requantize **`SubMoE-Splice`** foundation, **`Auto-MLF`** (*Automatic Memory–Logic Factorization*) is our original, **training-free, domain-weight-free MoE expert pruning method** that exploits a model's native **Engram / Per-Layer-Embedding (PLE) n-gram memory table** to break the **12 GB full-GPU VRAM barrier** on `Qwen4-35B-A3B` in **100% stock `llama.cpp`**.
+
+### Why It's New (And Why Standard MoE Pruners Lose Reasoning)
+- **The Structural Insight:** Modern hybrid-memory MoEs like `Qwen4-35B-A3B` already store static lexical and encyclopedic facts in a `21.76 GB` native **PLE Engram table** (`blk.1.ple_*`, streamed lazily from host RAM/NVMe at **`0 MiB` GPU VRAM** via `-lzm auto -lm none`). Standard MoE pruners (frequency/magnitude REAP or fixed domain mixtures) ignore this Engram channel and blindly delete irreplaceable reasoning experts.
+- **Our 3-Stage Pipeline Built on `SubMoE-Splice` (`$0` Retraining, Zero Re-Quantization, Zero Custom Runtime):**
+  1. **Foundation (`SubMoE-Splice` Knapsack Base `B13.5`, `13.50 GB`):** Whole-tensor bit-exact GGUF splicing combines `GSQ-RCO` 2/3/4-bit donor tensors without re-quantizing, so reaching sub-12 GB requires only a gentle **`-15.6%` expert cut (`256 → 216`)** instead of destructive `-28%` to `-50%` pruning.
+  2. **Engram-Conditioned Pruning (`Auto-MLF`):** Three forward passes over a flat unlabeled text pool (zero hardcoded domain weights) measure: (a) Full `PLE-ON` Gram correlations across all 40 layers, (b) `Local-16` **Context Sensitivity (`CtxSens`)** to distinguish long-range compositional logic from local lexical lookups, and (c) **Causal `PLE-OFF`** intervention (zeroing `ple_gated_value` & `ple_conv_out`) to measure exact Engram substitution (`ΔPLE`, empirically **`58.6%` global causal shift**). Treating the PLE Engram as the **protected 257th memory atom** inside an exact **`257 × 257` Gram matrix**, Rank-1 **Schur-Complement OMP** (`e_orth = 1 / P_ii`) slices redundant *memory-like* experts straight out of raw quantized GGUF tensors while protecting orthogonal *logic* experts (**`0.742%` mean residual error** across all 40 layers).
+  3. **`0.8s` Closed-Form `HARC` Router Calibration (`0` Extra Bytes):** A single-pass non-negative ridge projection of pruned experts onto surviving neighbors patches `ffn_gate_inp.weight` in-place in `0.8` seconds (`$0` SGD), rescuing **`+2.96 pp` on `IFEval 541`** (`77.45% → 80.41%`, beating `20.92 GB Q4_K_S`!).
+
+```mermaid
+flowchart LR
+    subgraph Stage1["Stage 1: SubMoE-Splice Foundation (Zero Re-Quant)"]
+        D["Official GSQ-RCO GGUFs\n(Q4_K_S 20.92 GB + IQ2_S 13.39 GB)"] --> SP["SubMoE-Splice Knapsack\nBit-Exact Whole-Tensor Base\nT2-Fast-v2 (15.28 GB) -> B13.5 (13.50 GB)"]
+    end
+
+    subgraph Stage2["Stage 2: Our Original Auto-MLF + HARC (Zero Training)"]
+        SP --> P3["3-Pass Domain-Agnostic Profiler\nPLE-ON + Local-16 CtxSens + Causal PLE-OFF"]
+        EN["Native 21.76 GB PLE Engram\n(blk.1.ple_*, 0 MiB GPU VRAM)"] -->|"257th Protected Memory Atom"| OMP
+        P3 --> OMP["257x257 Schur-Complement OMP\nPrune Memory-Redundant Experts (256 -> 216)\nProtect Orthogonal Logic Experts (0.74% err)"]
+        OMP --> HARC["0.8s Closed-Form HARC Router Patch\n0 Extra Bytes · +2.96 pp IFEval Rescue"]
+    end
+
+    subgraph Deploy["Stock llama.cpp Deployment (Zero Custom Code)"]
+        HARC --> OUT["SubMoE-Qwen4-MLF-v2.1-12GB (11.71 GB)\n4K-128K Full-GPU < 12.0 GiB (10.54-11.87 GiB)\n113-127 tok/s (No MTP) · 30/30 100% Bilingual NIAH\nParity vs 20.92 GB Q4_K_S across 1,505 items"]
+    end
+```
+
+---
+
 ## The models
 
-| Name | Size | Made for | Based on | Download |
-|---|---:|---|---|---|
-| **SubMoE-Qwen4-MLF-v2.1-12GB** *(new)* | **`11.71 GB`** *(+lazy Shard-2)* | **12 GB full-GPU up to 128K** | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [Paper PDF](paper/submoe_splice.pdf) |
-| **SubMoE-Inkling v2** | `7.16–7.98 GB` *(+2.17 GB RAM Engram opt.)* | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
-| **SubMoE-Qwen4 v2** | 15.28 GB | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
-| SubMoE-Qwen4 v1 | 15.12 GB | the same | Qwen4-35B-A3B | same page |
-| SubMoE-Qwen3 v1 | 12.11 GB | the same | Qwen3-30B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
+| Name | Size | Technique | Made for | Based on | Download |
+|---|---:|---|---|---|---|
+| **SubMoE-Qwen4-MLF-v2.1-12GB** *(flagship)* | **`11.71 GB`** *(+lazy PLE Shard-2)* | **`SubMoE-Splice` + `Auto-MLF` + `HARC`** | **12 GB full-GPU up to 128K** | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [Paper PDF](paper/submoe_splice.pdf) · [details](models/qwen4-35b-a3b/README.md) |
+| **SubMoE-Inkling v2** | `7.16–7.98 GB` *(+2.17 GB RAM Engram opt.)* | `SubMoE-Splice` + `ECRP` + Grafted Engram | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
+| **SubMoE-Qwen4 v2** | 15.28 GB | `SubMoE-Splice` (whole-tensor) | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
+| SubMoE-Qwen4 v1 | 15.12 GB | `SubMoE-Splice` (whole-tensor) | the same | Qwen4-35B-A3B | same page |
+| SubMoE-Qwen3 v1 | 12.11 GB | `SubMoE-Splice` (whole-tensor) | the same | Qwen3-30B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen3-30B-A3B-SubMoE-T2-GGUF) |
 
 Names are `SubMoE-<base model> v<number>`; a higher number replaces the one before it. **Files you already have keep working:** on the Qwen4 page v2 is there under both its new name, `SubMoE-Qwen4-v2`, and its first name, `SubMoE-T2-Fast-v2`. They are the same file. v1 is `SubMoE-T2`. The older notes and commands further down this page use the first names.
 
@@ -41,7 +73,7 @@ All experiments are listed in [`results/README.md`](results/README.md).
   - **`ThaiAgent 50 = 98.0%`** (beats `Q4_K_S/v1/v2`), **`ThaiExam 250 = 78.80%`** (`IC 78.2%`, `p = 0.701 ns` vs. `Q4_K_S`), **`BFCL 300 = 88.0%`**, **`HumanEval 164 = 93.90% (HE+ 87.20%)`**, **`Macro5 = 91.16% / 91.12%`**. *(Honest caveat: `GSM8K 200 = 95.5%` shows a minor `-3` item non-significant variance vs. `MLF-v2 97.0%`, `p = 0.250 ns`.)*
   - **`Unseen 300` (`MMLU-Pro 200` + `MATH-500 100`) = `79.33%`** (`p = 1.000` tie vs. unpruned `15.28 GB` Base; **`MATH-500 = 79.0%`** new record beating Base `78.0%`; `MMLU-Pro = 79.5%`, `law 14.3% → 50.0%`).
   - **`Pooled 1,805 = 84.65%` (`1,528/1,805`)** — **statistically significant win over `MLF-v1` (`82.94%`, `+31` net items, `p = 0.0306*` @768; `p = 0.0400*` @unlim)!**
-- **Single-GPU `< 12.0 GiB` Proof (RX 9070 XT DRM VRAM, pure non-MTP, `-lzm auto -lm none`, works on 16 GB RAM + NVMe):** `4K Q4_0` = **`10.54 GiB`** (`104.8 t/s`), `64K Q4_0` = **`11.18 GiB`** (`126.9 t/s` short, `3,217 pp / 114.6 tg` @ 60K), `64K Q8_0` = **`11.43 GiB`** (`3,335 pp / 123.2 tg` @ 32K), **`128K Q4_0` = `11.87 GiB`** (`126.9 t/s` short, `2,976 pp / 113.6 tg` @ 117K). (`MTP blk.40` inactive; `HARC025` adds 0 bytes so VRAM & speed are bit-identical to `MLF-v2`.)
+- **Single-GPU `< 12.0 GiB` Proof + `30/30 = 100%` Bilingual Long-Context NIAH (RX 9070 XT DRM VRAM, pure non-MTP, `-lzm auto -lm none`, works on 16 GB RAM + NVMe):** `4K Q4_0` = **`10.54 GiB`** (`104.8 t/s`), `64K Q4_0` = **`11.18 GiB`** (`126.9 t/s` short, `3,217 pp / 114.6 tg` @ 60K), `64K Q8_0` = **`11.43 GiB`** (`3,335 pp / 123.2 tg` @ 32K), **`128K Q4_0` = `11.87 GiB`** (`126.9 t/s` short, `2,976 pp / 113.6 tg` @ 117K). Verified **`30/30 = 100.0%` Multi-Key Bilingual NIAH** (EN 15/15, TH 15/15, 10–90% depths) across **`32K` (`10.83 GiB`, `115.0 t/s`)**, **`64K` (`11.12 GiB`, `118.8 t/s`)**, and **`128K` (`11.73 GiB`, `114.6 t/s`)** on a single GPU under `12.0 GiB`. (`MTP blk.40` inactive; `HARC025` adds 0 bytes so VRAM & speed are bit-identical to `MLF-v2`.)
 - **Updated Paper & ArXiv Package:** Complete `Auto-MLF` + `HARC025` derivation, equations, ablations, `1,805`-item Paired Exact McNemar table, and 1-GPU VRAM table in [`paper/submoe_splice.pdf`](paper/submoe_splice.pdf) (16 pages, 0 errors / 0 overfull hboxes) and [`paper/submoe_splice_arxiv.tar.gz`](paper/submoe_splice_arxiv.tar.gz).
 
 ### Previous update (30 December 2026) — SubMoE-Inkling v2
