@@ -20,7 +20,7 @@
 
 | Name | Size | Made for | Based on | Download |
 |---|---:|---|---|---|
-| **SubMoE-Qwen4-MLF-v2-12GB** *(new)* | **`11.71 GB`** *(+lazy Shard-2)* | **12 GB full-GPU up to 128K** | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [Paper PDF](paper/submoe_splice.pdf) |
+| **SubMoE-Qwen4-MLF-v2.1-12GB** *(new)* | **`11.71 GB`** *(+lazy Shard-2)* | **12 GB full-GPU up to 128K** | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [Paper PDF](paper/submoe_splice.pdf) |
 | **SubMoE-Inkling v2** | `7.16–7.98 GB` *(+2.17 GB RAM Engram opt.)* | 4–8 GB cards | Inkling-2-Mini | [Hugging Face](https://huggingface.co/kim2548TH/SubMoE-Inkling-GGUF) · [details](models/inkling-2-mini/README.md) · [audit](models/inkling-2-mini/results/README.md) |
 | **SubMoE-Qwen4 v2** | 15.28 GB | 4 to 16 GB cards, experts in RAM | Qwen4-35B-A3B | [Hugging Face](https://huggingface.co/kim2548TH/Qwen4-35B-A3B-SubMoE-T2-GGUF) · [details](models/qwen4-35b-a3b/README.md) |
 | SubMoE-Qwen4 v1 | 15.12 GB | the same | Qwen4-35B-A3B | same page |
@@ -32,12 +32,17 @@ All experiments are listed in [`results/README.md`](results/README.md).
 
 ---
 
-## What's new (2 January 2027) — `SubMoE-Qwen4-MLF-v2-12GB` (`Auto-MLF`, 12 GB Full-GPU up to `128K`)
+## What's new (2 January 2027) — `SubMoE-Qwen4-MLF-v2.1-12GB` (`Auto-MLF` + `0.8s` Closed-Form `HARC025`, 12 GB Full-GPU up to `128K`)
 
-- **`SubMoE-Qwen4-MLF-v2-12GB` (`11.71 GB` active Shard-1, `$0` retraining, 100% stock `llama.cpp`):** Combines our finer multi-bit knapsack base (`B13.5`, `13.50 GB`) with **Engram-Conditioned Memory–Logic Factorization (`Auto-MLF`)** — treating `Qwen4`'s lazy-streamed 20.5B PLE n-gram table as the 257th protected memory atom in an exact $257\times 257$ rank-1 Schur-complement OMP (`256 → 216` experts, `-15.6%`, `0.742%` orth. residual error). Slashes 6-domain held-out PPL **`GM6` by `-8.62%`** vs. `MLF-v1` (`3.7619 → 3.4375`, beating unpruned `15.28 GB T2-Fast-v2` `3.6375`!).
-- **Single-GPU `< 12.0 GiB` Proof (RX 9070 XT DRM VRAM, pure non-MTP, `-lzm auto -lm none`, works on 16 GB RAM + NVMe):** `4K Q4_0` = **`10.54 GiB`** (`104.8 t/s`), `64K Q4_0` = **`11.18 GiB`** (`126.9 t/s` short, `3,217 pp / 114.6 tg` @ 60K), `64K Q8_0` = **`11.43 GiB`** (`3,335 pp / 123.2 tg` @ 32K), **`128K Q4_0` = `11.87 GiB`** (`126.9 t/s` short, `2,976 pp / 113.6 tg` @ 117K). (`MTP blk.40` inactive.)
-- **Full `1,805`-Item Audited Parity (`temp=0.0, seed=42`):** **`84.10%` Pooled 1,805** (`1,518/1,805`, `+21` net items over `MLF-v1 82.94%`), **`79.33%` Strictly Unseen 300** (`MMLU-Pro 80.50%` [`law 14.3% → 57.1%`], `MATH-500 77.0%`; **`+5.67 pp` vs. `MLF-v1`, `p = 0.0115*`**, exact **`p = 1.000` tie** with unpruned `15.28 GB` Base!), **`78.80%` `ThaiExam 250`** (`IC 67.3% → 78.2%`, `p = 0.701 ns` vs. `Q4_K_S`), **`89.0%` `BFCL`**, **`94.51% / 88.41%` `HumanEval/+`**, **`97.0%` `GSM8K`**, **`96.0%` `ThaiAgent`**, **`86.29%` Core 1,255 @768** (`p = 0.145 ns` vs. `20.92 GB Q4_K_S`). Honest caveat: `IFEval 541` trails `MLF-v1` by `-1.29 pp` (`77.45% / 77.08%` vs. `78.74%`).
-- **Updated Paper & ArXiv Package:** Full `Auto-MLF` derivation, equations, controlled ablations (`L2` vs. `sqrt`, `Data-Free`, `HARC`), 1,805-item McNemar table, and 1-GPU VRAM table added to [`paper/submoe_splice.pdf`](paper/submoe_splice.pdf) (16 pages, 0 errors / 0 overfull hboxes) and [`paper/submoe_splice_arxiv.tar.gz`](paper/submoe_splice_arxiv.tar.gz).
+- **`SubMoE-Qwen4-MLF-v2.1-12GB` (`11.71 GB` active Shard-1, `$0` retraining, `0` extra bytes, 100% stock `llama.cpp`):** Combines our finer multi-bit knapsack base (`B13.5`, `13.50 GB`), **Engram-Conditioned Memory–Logic Factorization (`Auto-MLF`, `256 → 216` experts, `0.742%` orth. error)**, and a **0.8-second single-pass closed-form `HARC` router calibration patch (`η=0.25`)**. Slashes 6-domain held-out PPL **`GM6` by `-8.65%`** vs. `MLF-v1` (`3.7619 → 3.4366`, beating unpruned `15.28 GB T2-Fast-v2` `3.6375`!).
+- **Statistical Parity with `1.78×` Larger `20.92 GB Q4_K_S` Across ALL `1,505` Shared Items (`temp=0.0, seed=42`):**
+  - **`Core 1,255 @768 = 87.09%`** (`1,093/1,255`, **`p = 0.579 ns` vs. `Q4_K_S 87.65%`**), **`@unlim = 86.93%`** (**`p = 0.195 ns` vs. `Q4_K_S 88.13%`**), **`Pooled 1,505 = 85.71%`** (`p = 0.453 ns` vs. `Q4_K_S 86.38%`), zero statistically significant loss on any task!
+  - **`IFEval 541` (`HARC` rescue `+2.96 pp` vs. `MLF-v2`):** **`80.41% @768`** (beats `Q4_K_S 79.48%` & ties unpruned `T2-Fast-v2 80.41%`, `p = 1.000`) / **`80.04% @unlim`** (`80.22%` official rerun, `p = 0.830` tie vs. `Q4_K_S`).
+  - **`ThaiAgent 50 = 98.0%`** (beats `Q4_K_S/v1/v2`), **`ThaiExam 250 = 78.80%`** (`IC 78.2%`, `p = 0.701 ns` vs. `Q4_K_S`), **`BFCL 300 = 88.0%`**, **`HumanEval 164 = 93.90% (HE+ 87.20%)`**, **`Macro5 = 91.16% / 91.12%`**. *(Honest caveat: `GSM8K 200 = 95.5%` shows a minor `-3` item non-significant variance vs. `MLF-v2 97.0%`, `p = 0.250 ns`.)*
+  - **`Unseen 300` (`MMLU-Pro 200` + `MATH-500 100`) = `79.33%`** (`p = 1.000` tie vs. unpruned `15.28 GB` Base; **`MATH-500 = 79.0%`** new record beating Base `78.0%`; `MMLU-Pro = 79.5%`, `law 14.3% → 50.0%`).
+  - **`Pooled 1,805 = 84.65%` (`1,528/1,805`)** — **statistically significant win over `MLF-v1` (`82.94%`, `+31` net items, `p = 0.0306*` @768; `p = 0.0400*` @unlim)!**
+- **Single-GPU `< 12.0 GiB` Proof (RX 9070 XT DRM VRAM, pure non-MTP, `-lzm auto -lm none`, works on 16 GB RAM + NVMe):** `4K Q4_0` = **`10.54 GiB`** (`104.8 t/s`), `64K Q4_0` = **`11.18 GiB`** (`126.9 t/s` short, `3,217 pp / 114.6 tg` @ 60K), `64K Q8_0` = **`11.43 GiB`** (`3,335 pp / 123.2 tg` @ 32K), **`128K Q4_0` = `11.87 GiB`** (`126.9 t/s` short, `2,976 pp / 113.6 tg` @ 117K). (`MTP blk.40` inactive; `HARC025` adds 0 bytes so VRAM & speed are bit-identical to `MLF-v2`.)
+- **Updated Paper & ArXiv Package:** Complete `Auto-MLF` + `HARC025` derivation, equations, ablations, `1,805`-item Paired Exact McNemar table, and 1-GPU VRAM table in [`paper/submoe_splice.pdf`](paper/submoe_splice.pdf) (16 pages, 0 errors / 0 overfull hboxes) and [`paper/submoe_splice_arxiv.tar.gz`](paper/submoe_splice_arxiv.tar.gz).
 
 ### Previous update (30 December 2026) — SubMoE-Inkling v2
 
